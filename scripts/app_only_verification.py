@@ -74,7 +74,7 @@ def drive(mobile, binary, upgrade, arguments):
     try:
         for line in process.stdout:
             print(line, end='', flush=True)
-            match = re.search(r'MEALSHOP_VERIFY_(EXPORT|IMPORT|DAMAGED|CRASH|SCREEN)(?: ([0-9a-f]+))?', line)
+            match = re.search(r'MEALSHOP_VERIFY_(EXPORT|IMPORT|DAMAGED|CRASH|ASSISTANT|SCREEN)(?: ([0-9a-f]+))?', line)
             if not match: continue
             phase, value = match.groups()
             phases.add(phase)
@@ -101,10 +101,12 @@ def drive(mobile, binary, upgrade, arguments):
                 if 'libmealshop_core.so\x00--device-stdio\x00' not in executable:
                     raise RuntimeError('Refusing to kill an unrelated process')
                 adb('shell', 'run-as', PACKAGE, 'kill', '-9', value)
+            elif phase == 'ASSISTANT':
+                shot('assistant.png')
             else:
                 shot('backups.png')
         if process.wait() != 0: raise RuntimeError('Native app-only integration failed')
-        if phases != {'EXPORT', 'IMPORT', 'DAMAGED', 'CRASH', 'SCREEN'}:
+        if phases != {'EXPORT', 'IMPORT', 'DAMAGED', 'CRASH', 'ASSISTANT', 'SCREEN'}:
             raise RuntimeError('Native app-only verification skipped required phases')
     finally:
         timeout.cancel()
@@ -118,6 +120,11 @@ def drive(mobile, binary, upgrade, arguments):
         consecutive = 0
         for _ in range(35):
             tree = screen()
+            # The emptied Flutter records also forget the skipped start assistant; it may return once.
+            skip = next((n for n in tree.iter('node') if n.attrib.get('content-desc') == 'Skip for now'), None)
+            if skip is not None:
+                if attempt: raise RuntimeError('Start assistant returned after it was skipped')
+                shot('assistant-after-update.png'); tap(skip); continue
             if any('Synthetic durable item' in n.attrib.get('content-desc','') or
                    'Synthetic durable item' in n.attrib.get('text','') for n in tree.iter('node')):
                 consecutive += 1
