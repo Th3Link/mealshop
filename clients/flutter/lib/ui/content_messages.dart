@@ -400,6 +400,50 @@ const contentMessages = <String, (String, String)>{
   "allergen_mollusc": ("Molluscs", "Weichtiere"),
   "allergen_sulphites": ("Sulphites", "Sulfite"),
   'goal': ('Goal', 'Ziel'),
+  'taste': ('Dishes you like', 'Gerichte, die du magst'),
+  'taste_intro': (
+    'Say what you think of a few dishes. This is your own starting statement for suggestions, not a record of what was cooked. You can repeat or remove it at any time.',
+    'Sag, was du von ein paar Gerichten hältst. Das ist deine eigene Startangabe für Vorschläge, kein Protokoll von Gekochtem. Du kannst sie jederzeit wiederholen oder entfernen.',
+  ),
+  'taste_network': (
+    'The dishes are loaded from mealshoprecipes.luehr.dev when you tap the button. Nothing about you or your rules is sent; the dishes are checked against your rules on this device.',
+    'Die Gerichte werden von mealshoprecipes.luehr.dev geladen, wenn du den Knopf antippst. Über dich oder deine Regeln wird nichts gesendet; die Gerichte werden auf diesem Gerät gegen deine Regeln geprüft.',
+  ),
+  'taste_fetch': ('Load dishes', 'Gerichte laden'),
+  'taste_again': ('Train again', 'Neu einschätzen'),
+  'taste_unreachable': (
+    'The recipe server cannot be reached right now. You can skip this step and come back later.',
+    'Der Rezept-Server ist gerade nicht erreichbar. Du kannst diesen Schritt überspringen und später wiederkommen.',
+  ),
+  'taste_none': (
+    'There are no dishes to show yet. You can skip this step and come back later.',
+    'Es gibt noch keine Gerichte zum Anzeigen. Du kannst diesen Schritt überspringen und später wiederkommen.',
+  ),
+  'taste_hidden': (
+    'Not shown because they break one of your rules or cannot be checked',
+    'Nicht gezeigt, weil sie gegen eine deiner Regeln verstoßen oder nicht prüfbar sind',
+  ),
+  'taste_rules_note': (
+    'Only dishes whose every ingredient passed your rules are shown. The check uses the listed ingredients; it is not an allergy clearance.',
+    'Gezeigt werden nur Gerichte, bei denen jede Zutat deine Regeln bestanden hat. Geprüft wird die Zutatenliste; das ist keine Allergie-Freigabe.',
+  ),
+  'taste_like': ('Like', 'Mag ich'),
+  'taste_neutral': ('Neutral', 'Neutral'),
+  'taste_dislike': ('Not for me', 'Nichts für mich'),
+  'taste_declared': ('Stated at setup', 'Beim Einrichten angegeben'),
+  'taste_declared_note': (
+    'Your own statement, not observed cooking. Suggestions do not use it yet.',
+    'Deine eigene Angabe, kein beobachtetes Kochen. Vorschläge nutzen sie noch nicht.',
+  ),
+  'taste_replace_note': (
+    'Saving replaces your earlier statement. Your cooking history is not touched.',
+    'Speichern ersetzt deine frühere Angabe. Dein Kochverlauf bleibt unberührt.',
+  ),
+  'taste_remove': ('Remove statement', 'Angabe entfernen'),
+  'taste_remove_body': (
+    'Your statement about these dishes is removed. Your cooking history is not touched.',
+    'Deine Angabe zu diesen Gerichten wird entfernt. Dein Kochverlauf bleibt unberührt.',
+  ),
   'goal_body': (
     'Optional: what would you like your eating to do for you? A rough direction is enough.',
     'Optional: Was soll dein Essen für dich tun? Eine grobe Richtung genügt.',

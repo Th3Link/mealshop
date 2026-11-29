@@ -10,6 +10,7 @@ import 'goal.dart';
 import 'messages.dart';
 import 'person_tour.dart';
 import 'privacy.dart';
+import 'taste.dart';
 
 /// First-start guide: yourself first, then the people you cook for. Every part is optional.
 class StartAssistant extends StatefulWidget {
@@ -89,7 +90,12 @@ class _StartAssistantState extends State<StartAssistant> {
     // The main user's optional goal follows their own profile; it stays skippable.
     final me = (members ?? []).where((m) => m['id'] == saved).toList();
     if (mounted && main && me.isNotEmpty) await goal(me.first);
+    // Then a few starter dishes to rate; also skippable and repeatable later.
+    if (mounted && main && me.isNotEmpty) await taste(me.first);
   }
+
+  Future<void> taste(Json member) =>
+      openPage<void>(context, TasteScreen(widget.api, member));
 
   Future<void> goal(Json member) =>
       openPage<void>(context, GoalScreen(widget.api, member));
@@ -202,10 +208,20 @@ class _StartAssistantState extends State<StartAssistant> {
                                   ),
                                 ].join(' · '),
                               ),
-                              trailing: IconButton(
-                                tooltip: context.t('goal'),
-                                icon: const Icon(Icons.flag_outlined),
-                                onPressed: () => goal(member),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: context.t('taste'),
+                                    icon: const Icon(Icons.restaurant_outlined),
+                                    onPressed: () => taste(member),
+                                  ),
+                                  IconButton(
+                                    tooltip: context.t('goal'),
+                                    icon: const Icon(Icons.flag_outlined),
+                                    onPressed: () => goal(member),
+                                  ),
+                                ],
                               ),
                               onTap: widget.api.writable
                                   ? () => person(existing: member)

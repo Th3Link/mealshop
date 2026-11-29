@@ -45,8 +45,8 @@ Slice 2 — start assistant and people:
 7. Every free-text answer can be dictated (slice 4) or typed. Dictated text is shown and editable
    before it is used; nothing is interpreted silently into a hard rule without confirmation.
 
-Slice 3 — goals and taste calibration (goals delivered; calibration waits for a read API of the
-recipe server, which today only accepts uploads):
+Slice 3 — goals and taste calibration (goals delivered; calibration records the statement, the
+ranking does not use it yet):
 8. An optional goal step records a coarse intention (none, eat more balanced, lose, gain, keep)
    and, only when the person chooses to, current and target weight. No calorie target, diet plan
    or health claim is derived. Goal and weight data is stored in on-device and in connected
@@ -85,7 +85,12 @@ targets, loading/empty/error states; exact evidence in [plan.md](plan.md).
   recipes belong to F20 and the customer's parallel session. This feature only records consent.
 
 Delivered so far: slices 1 and 2, acceptance 7 (dictation of the free-text answers, F42 slice B),
-8 (goals), 11 and 12. Open: 9 and 10 (calibration).
+8 (goals), 11 and 12, and of 9 and 10 the calibration step itself (ADR 0048): dishes fetched
+from the recipe server on an explicit tap, filtered by the person's hard rules, rated like /
+neutral / not for me, stored as a statement "declared at setup" that can be inspected, repeated
+and removed for every person. Open in 9 and 10: suggestions do not read the statement yet, the
+liked dishes cannot be ordered by hand, and on 2026-11-29 the customer's recipe server had no
+published recipe, so the step currently explains that there is nothing to show.
 
 ## Customer decisions, 2026-11-28
 

@@ -53,6 +53,15 @@ void main() {
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
       expect(f.goals, isEmpty);
+      // So is the starter-dish step; nothing is fetched unless its button is tapped.
+      expect(find.text('Load dishes'), findsOneWidget);
+      await tester.tap(find.text('Skip for now'));
+      await tester.pumpAndSettle();
+      expect(f.taste, isEmpty);
+      expect(
+        f.requests.where((r) => r.url.host == 'mealshoprecipes.luehr.dev'),
+        isEmpty,
+      );
       expect(find.text('Who else eats with you?'), findsOneWidget);
       expect(find.text('You · No dietary preset'), findsOneWidget);
       expect(find.text('Add myself'), findsNothing);

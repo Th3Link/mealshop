@@ -175,11 +175,14 @@ starting point for suggestions, and recorded consent for public recipe sharing. 
 guided Add-recipe assistant with on-device text recognition, handwriting and dictation using
 embeddable open models. Numbers F39/F40 are used by parallel Nextcloud work. F41 delivers the
 invisible household, the start assistant, an optional protected goal with exact weights (ADR 0043),
-the sharing question and a privacy summary. F42 delivers on-device dictation for free-text
+the sharing question, a privacy summary and the calibration step that records rated starter
+dishes from the recipe server as a declared statement per person (ADR 0048; suggestions do not
+read it yet). F42 delivers on-device dictation for free-text
 answers and recipe steps (ADR 0046: whisper.cpp, a model fetched after consent) and the
 Add-recipe assistant for typed, pasted or dictated text with the F39 reading rules as a twin
-held equal by shared test vectors, also applied to printed text recognised from a photo; dish
-calibration, handwriting and the single shared reader are specified, not delivered. N01/N03/N04/N05/N06/N09 apply; see
+held equal by shared test vectors, also applied to printed text recognised from a photo; the
+use of the declared dishes in suggestions, handwriting and the single shared reader are
+specified, not delivered. N01/N03/N04/N05/N06/N09 apply; see
 [F41](../specs/0041-flutter-guided-onboarding/specification.md) and
 [F42](../specs/0042-flutter-guided-capture/specification.md).
 

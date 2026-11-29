@@ -132,6 +132,7 @@ mod capture;
 mod imports;
 mod mcp;
 mod suggestions;
+mod taste;
 
 mod brewing;
 mod inventory;

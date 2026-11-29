@@ -27,8 +27,18 @@ that confirmation before they are saved.
 Finishing the assistant asks once whether your own recipes may be shared publicly. Nothing is
 preselected, skipping counts as no, and nothing is sent: the app cannot upload yet.
 **More → Privacy** shows where your data is, what a backup contains, how to export and erase, and
-lets you change or withdraw the sharing answer. Dish ranking is specified in F41 and not available
-yet.
+lets you change or withdraw the sharing answer.
+
+After your own goal the assistant offers **Dishes you like**. Tapping **Load dishes** fetches
+published recipes from `mealshoprecipes.luehr.dev`; nothing about you is sent. If you have
+allergies, intolerances, exclusions or a diet, only dishes whose every ingredient passed those
+rules are shown — the check uses the listed ingredients and is not an allergy clearance — and
+the screen says how many were left out. Mark dishes as *Like*, *Neutral* or *Not for me* and
+save. The result is shown as "Stated at setup" with its date: it is your own statement, not a
+record of cooking. **Train again** replaces it and **Remove statement** deletes it; neither
+touches your cooking history. The fork-and-knife button in the assistant's people overview and
+under **People & rules** opens it for any person. Suggestions do not use the statement yet, and
+without a network or published dishes the step says so and can be skipped.
 
 ## Add a recipe
 
