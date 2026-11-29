@@ -192,8 +192,10 @@ upload secret admits uploads until registration exists. Slice 1 delivers intake 
 ([guide](guides/interdata.md), ADR 0040) and runs at the customer's `mealshoprecipes.luehr.dev`;
 slice 2 adds a rule report per submission and a closed tag vocabulary (ADR 0041); slice 3 adds
 moderation as a REST API behind a separate moderator secret (ADR 0044; customer decision of
-2026-11-29: not in the app, a view at most in the existing web client). Nutrition, derived
-tags, model checks and reading accepted content as a published data set are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
+2026-11-29: not in the app, a view at most in the existing web client); slice 4 publishes
+accepted submissions for reading by tag and language and lets a moderator withdraw them
+(ADR 0045; reading without a secret is a proposal). Nutrition, derived tags and model checks
+are not implemented; published tags are the declared ones. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see
 [F43](../specs/0043-interdata-intake/specification.md).

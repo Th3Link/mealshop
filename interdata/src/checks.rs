@@ -280,6 +280,11 @@ impl Rules {
         })
     }
 
+    /// The class of a tag of the vocabulary.
+    pub(crate) fn tag_class(&self, tag: &str) -> Option<&str> {
+        self.tags.get(tag).map(String::as_str)
+    }
+
     /// The closed tag vocabulary as published to clients.
     pub(crate) fn vocabulary(&self) -> &Value {
         &self.vocabulary

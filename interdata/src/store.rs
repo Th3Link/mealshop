@@ -1,5 +1,5 @@
-//! Append-only file store. One JSON record per submission and at most one per decision;
-//! nothing is edited or removed.
+//! Append-only file store. One JSON record per submission, at most one per decision and at
+//! most one per withdrawal; nothing is edited or removed.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -28,6 +28,8 @@ pub(crate) enum Status {
     Accepted,
     Rejected,
     Returned,
+    /// Accepted and later taken out of the published data set.
+    Withdrawn,
 }
 
 /// What a moderator decided about a submission.
@@ -75,10 +77,31 @@ impl Decision {
     }
 }
 
-/// A submission with its decision, if a moderator made one.
+/// Takes an accepted submission out of the published data set, for good.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Withdrawal {
+    pub(crate) schema_version: u32,
+    pub(crate) submission: String,
+    pub(crate) withdrawn_at: u64,
+    pub(crate) reviewer: String,
+    pub(crate) reason: String,
+}
+
+/// A submission with its decision and withdrawal, if a moderator made them.
 pub(crate) struct Entry {
     pub(crate) record: Record,
     pub(crate) decision: Option<Decision>,
+    pub(crate) withdrawal: Option<Withdrawal>,
+}
+
+impl Entry {
+    /// The accepted decision while it is published.
+    pub(crate) fn published(&self) -> Option<&Decision> {
+        self.decision
+            .as_ref()
+            .filter(|d| d.verdict == Verdict::Accept && self.withdrawal.is_none())
+    }
 }
 
 /// A buffered upload. `original` is the request body exactly as received.
@@ -103,6 +126,8 @@ pub(crate) enum Error {
     NotFound,
     /// A different decision was already stored for this submission.
     Decided,
+    /// Only an accepted submission can be withdrawn.
+    NotPublished,
     Storage,
 }
 
@@ -120,6 +145,7 @@ pub(crate) struct Store {
     submissions: PathBuf,
     keys: PathBuf,
     decisions: PathBuf,
+    withdrawals: PathBuf,
     limits: Limits,
     /// Undecided submissions, oldest first, as `(received_at, id)`.
     pending: BTreeSet<(u64, String)>,
@@ -190,11 +216,14 @@ impl Store {
         fs::create_dir_all(&submissions)?;
         let decisions = root.join("decisions");
         fs::create_dir_all(&keys)?;
+        let withdrawals = root.join("withdrawals");
         fs::create_dir_all(&decisions)?;
+        fs::create_dir_all(&withdrawals)?;
         let mut store = Self {
             submissions,
             keys,
             decisions,
+            withdrawals,
             limits,
             pending: BTreeSet::new(),
             window: (0, 0),
@@ -240,14 +269,68 @@ impl Store {
             .ok_or(Error::Storage)
     }
 
-    /// A submission with its current status and decision.
+    fn withdrawal(&self, id: &str) -> Result<Option<Withdrawal>, Error> {
+        match read(&self.withdrawals.join(format!("{id}.json"))) {
+            Ok(text) => serde_json::from_str::<Withdrawal>(&text)
+                .ok()
+                .filter(|w| w.submission == id)
+                .map(Some)
+                .ok_or(Error::Storage),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(Error::Storage),
+        }
+    }
+
+    /// A submission with its current status, decision and withdrawal.
     pub(crate) fn get(&self, id: &str) -> Result<Entry, Error> {
         let mut record = self.load(id)?;
         let decision = self.decision(id)?;
+        let withdrawal = self.withdrawal(id)?;
         if let Some(decision) = &decision {
             record.status = decision.verdict.status();
         }
-        Ok(Entry { record, decision })
+        if withdrawal.is_some() {
+            record.status = Status::Withdrawn;
+        }
+        Ok(Entry {
+            record,
+            decision,
+            withdrawal,
+        })
+    }
+
+    /// Calls `each` for every published submission. Records a crash left unreadable are
+    /// skipped; they stay reachable by id and report the storage error there.
+    pub(crate) fn published(&self, each: &mut dyn FnMut(&Record, &Decision)) -> io::Result<()> {
+        for id in ids(&self.decisions)? {
+            if let Ok(entry) = self.get(&id)
+                && let Some(decision) = entry.published()
+            {
+                each(&entry.record, decision);
+            }
+        }
+        Ok(())
+    }
+
+    /// Withdraws an accepted submission once; a repeat returns the stored withdrawal.
+    pub(crate) fn withdraw(
+        &mut self,
+        withdrawal: Withdrawal,
+    ) -> Result<Outcome<Withdrawal>, Error> {
+        let entry = self.get(&withdrawal.submission)?;
+        if let Some(stored) = entry.withdrawal {
+            return Ok(Outcome::Replayed(stored));
+        }
+        if entry.published().is_none() {
+            return Err(Error::NotPublished);
+        }
+        let json = serde_json::to_vec(&withdrawal).map_err(|_| Error::Storage)?;
+        write_new(
+            &self.withdrawals.join(format!("{}.json", entry.record.id)),
+            &json,
+        )
+        .map_err(|_| Error::Storage)?;
+        Ok(Outcome::Created(withdrawal))
     }
 
     pub(crate) fn pending(&self) -> usize {

@@ -2,18 +2,19 @@
 //! ingredients (F43).
 //!
 //! Uploads are validated for shape and size and stored unchanged. A rule report can be read
-//! per submission, and a moderator decides each one once. Nothing is readable as published
-//! data yet.
+//! per submission, and a moderator decides each one once. Accepted submissions are readable
+//! without a secret as the published data set until a moderator withdraws them.
 mod checks;
 mod decimal;
 mod model;
 mod moderation;
+mod published;
 mod store;
 
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path as Segment, State},
+    extract::{DefaultBodyLimit, Path as Segment, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -54,6 +55,8 @@ struct Shared {
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
     store: Mutex<Store>,
+    /// What the list endpoints read; follows the decisions and withdrawals in the store.
+    published: Mutex<published::Index>,
 }
 
 /// Builds the HTTP API.
@@ -93,12 +96,18 @@ pub fn router(config: Config) -> Result<Router, String> {
         },
     )
     .map_err(|e| format!("Cannot prepare the data directory: {e}"))?;
+    let rules = checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?;
+    let mut index = published::Index::default();
+    store
+        .published(&mut |record, decision| index.insert(&rules, record, decision))
+        .map_err(|e| format!("Cannot read the decisions: {e}"))?;
     let shared = Arc::new(Shared {
         secret: config.upload_secret.into_bytes(),
         moderator: config.moderator_secret.map(String::into_bytes),
         cdn,
-        rules: checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?,
+        rules,
         store: Mutex::new(store),
+        published: Mutex::new(index),
     });
     Ok(Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
@@ -127,6 +136,30 @@ pub fn router(config: Config) -> Result<Router, String> {
         .route(
             "/v1/moderation/submissions/{id}/decision",
             post(moderation::decide),
+        )
+        .route(
+            "/v1/moderation/submissions/{id}/withdrawal",
+            post(moderation::withdraw),
+        )
+        .route(
+            "/v1/recipes",
+            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
+                published::list(&s, Kind::Recipe, q)
+            }),
+        )
+        .route(
+            "/v1/recipes/{id}",
+            get(|s, p| published::read(s, p, Kind::Recipe)),
+        )
+        .route(
+            "/v1/ingredients",
+            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
+                published::list(&s, Kind::Ingredient, q)
+            }),
+        )
+        .route(
+            "/v1/ingredients/{id}",
+            get(|s, p| published::read(s, p, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(shared))
@@ -215,6 +248,11 @@ fn storage(error: &store::Error) -> Response {
             StatusCode::CONFLICT,
             "already_decided",
             "This submission already has a different decision; decisions are final",
+        ),
+        store::Error::NotPublished => problem(
+            StatusCode::CONFLICT,
+            "not_published",
+            "Only an accepted submission can be withdrawn",
         ),
         store::Error::Storage => problem(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -320,9 +358,16 @@ async fn read(
             };
             let mut body = summary(&entry.record);
             body["content"] = content;
+            if entry.published().is_some() {
+                body["published"] = json!(published::public_id(&entry.record));
+            }
             if let Some(decision) = entry.decision {
                 body["decided_at"] = json!(decision.decided_at);
                 body["reason"] = json!(decision.reason);
+            }
+            if let Some(withdrawal) = entry.withdrawal {
+                body["withdrawn_at"] = json!(withdrawal.withdrawn_at);
+                body["withdrawal_reason"] = json!(withdrawal.reason);
             }
             Json(body).into_response()
         }

@@ -80,3 +80,5 @@ A proposal is not customer acceptance of an unresolved choice.
 - [0043: A person's goal and weight as a protected record beside activities](0043-person-goal-and-weight.md) — One optional goal per person under the activity grants; exact weights, stored consent, nothing derived.
 
 - [0044: Interdata moderation decisions are immutable files beside the buffer](0044-interdata-moderation-records.md) — One final decision per submission with its corrected version and rule report; separate moderator secret; no database.
+
+- [0045: Interdata publishes accepted decisions directly, read without a secret](0045-interdata-published-data-set.md) — Published items are the accepted decisions; in-memory list index; declared tags only; final withdrawal.

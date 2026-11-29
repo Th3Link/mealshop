@@ -34,9 +34,12 @@ final decision per submission (accept with an optional corrected version, reject
 with a reason), stored with the rule report of what was decided on. The uploader reads status
 and reason on the submission.
 
-Not implemented: nutrition calculation and derived tags (8, 10), the model stages of 5, and
-publication (12). An accepted submission is recorded but not yet readable as a published
-revision; criterion 9 is complete only with slice 4. See the
+Slice 4 (2026-11-29): criterion 12 and the rest of criterion 9 (ADR 0045). An accepted
+submission is a published item, readable without a secret under `/v1/recipes` and
+`/v1/ingredients` with filtering by tag and language; a moderator can withdraw it.
+
+Not implemented: nutrition calculation and derived tags (8, 10) and the model stages of 5.
+Published tags are the declared ones, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
@@ -66,8 +69,8 @@ a household boundary; AI checking is not implemented anywhere (F39 only records 
 
 ## Behaviour
 Criteria 1–4 and 13 are delivered with slice 1; 5 (rules stage), 6, 7 and the vocabulary of 10
-with slice 2; the decisions of 9 and criterion 11 with slice 3. The rest remain proposals until
-their slice is Ready.
+with slice 2; the decisions of 9 and criterion 11 with slice 3; the published revision of 9 and
+criterion 12 with slice 4. The rest remain proposals until their slice is Ready.
 
 ### Acceptance criteria
 1. Given an upload presenting the configured upload secret (F43-ADMISSION) and, for a recipe,
@@ -158,6 +161,10 @@ servers to consume the data set is a later slice.
   will be one is not decided.
 
 ## Open customer decisions
+- **F43-READ** (blocks nothing): slice 4 serves the published data set without a secret,
+  because the recipes are CC0 and apps would otherwise ship a secret that also admits
+  uploads. Proposal until the customer confirms; the alternative is a secret check on the
+  four read routes.
 - **F43-THRESHOLDS** (blocks slice 5): the rule behind each nutrition tag; "low carb" has no
   regulatory definition.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
@@ -169,6 +176,13 @@ servers to consume the data set is a later slice.
 - "Returned" has no follow-up link: the uploader sends a corrected recipe as a new submission.
 - "The applied findings" of criterion 9 are recorded as the whole rule report of the accepted
   version, not as a per-finding choice.
+
+## Limits of slice 4
+- Every published item is revision 1. A changed recipe is a new submission and a new item.
+- Tags are declared, not derived or verified (slice 5); tags outside the vocabulary are not
+  published.
+- A withdrawal is final and keeps the records on disk.
+- No search, no CORS headers, no rate limit on reading.
 
 ## UX notes
 Slice 3 is API-only. A moderator view in the web client (F43-MODERATION) is its own slice and

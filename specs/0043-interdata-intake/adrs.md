@@ -6,6 +6,7 @@
 - [ADR 0040](../../docs/adr/0040-interdata-intake-service.md) — second workspace crate, file buffer, upload secret
 - [ADR 0041](../../docs/adr/0041-interdata-rule-checks.md) — rule checks computed on request, embedded reference data
 - [ADR 0044](../../docs/adr/0044-interdata-moderation-records.md) — decisions as immutable files, moderator secret, no database
+- [ADR 0045](../../docs/adr/0045-interdata-published-data-set.md) — published items are accepted decisions, public reading, withdrawal
 - [ADR 0023](../../docs/adr/0023-reviewed-recipe-link-import.md)
 - ADR 0039 (unweighed recipe quantities; arrives with F39, PR #88, not on main yet)
 
@@ -76,8 +77,6 @@ Options that were offered:
   operator-configured secret until registration exists (customer decision F43-ADMISSION).
 
 ## Decisions required before later slices (need an ADR in `docs/adr/`)
-- Persistence for publication (slice 4): published revisions, their identifiers and reading by
-  tag and language. Decisions are files (ADR 0044).
 - Which micro model is self-hosted and where, which frontier provider, and what data each stage
   receives (order decided in F43-AI).
 - A published container image, if the customer wants one; the deployment builds locally today.

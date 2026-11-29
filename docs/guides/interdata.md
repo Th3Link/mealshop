@@ -1,10 +1,10 @@
 # Interdata service
 
 Interdata is a separate service that receives recipes and ingredients for a shared data set
-([F43](../../specs/0043-interdata-intake/specification.md)). **Intake, the rule checks and moderation exist today:**
+([F43](../../specs/0043-interdata-intake/specification.md)). **Intake, the rule checks, moderation and the published data set exist today:**
 uploads are validated for shape and size and buffered unchanged, a rule report can be read for
-each, and a moderator decides each one. Accepted content is not yet readable as a published
-data set; no model is involved.
+each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is not
+calculated, tags are not derived and no model is involved.
 Accepted recipes will be published under CC0 1.0.
 
 ## Run locally
@@ -40,7 +40,8 @@ The upload secret admits uploads and identifies nobody; who uploaded what is not
 owns the data directory.
 
 ## API
-All `/v1` requests need `Authorization: Bearer <secret>`: the upload secret, or the moderator
+Reading the published data set (`/v1/recipes`, `/v1/ingredients`) needs no secret. All other
+`/v1` requests need `Authorization: Bearer <secret>`: the upload secret, or the moderator
 secret under `/v1/moderation`. Uploads also need
 `Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
 underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
@@ -61,6 +62,9 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /v1/moderation/queue` | Undecided submissions, see Moderation. |
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
 | `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |
+| `POST /v1/moderation/submissions/{id}/withdrawal` | Take an accepted submission out again. |
+| `GET /v1/recipes`, `GET /v1/ingredients` | Published items, no secret needed. |
+| `GET /v1/recipes/{id}`, `GET /v1/ingredients/{id}` | One published item, no secret needed. |
 
 Repeating an upload with the same key and body returns `200` and the first submission; the same
 key with a different body returns `409`. Errors are `{"error": {"code", "message"}}` with a
@@ -172,4 +176,37 @@ curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
 - `reviewer` is a stated name, not a login. Everyone with the moderator secret can decide.
 - Decided submissions no longer count against `INTERDATA_CAPACITY`.
 
-Accepting records the decision. Nothing serves accepted recipes to apps yet.
+**Accepting publishes.** The answer names the public id in `published`.
+
+To take a published item out again:
+```sh
+curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
+  -d '{"reviewer": "Your name", "reason": "Rights complaint"}' \
+  https://<host>/v1/moderation/submissions/<id>/withdrawal
+```
+A withdrawal is final. The item answers `410 withdrawn` and leaves the lists; its files stay
+in the data volume until the operator removes them.
+
+## Published data set
+```sh
+curl 'https://<host>/v1/recipes?tag=vegan&language=de'
+curl https://<host>/v1/recipes/rec-<n>
+```
+No secret is needed. Lists are ordered oldest first and return `id`, `revision`,
+`published_at`, `title`, `language` and `tags`. Repeat `tag` to require several; page with
+`limit` (1–100, default 50) and `after=<next>`. Ingredients work the same under
+`/v1/ingredients`.
+
+One item holds:
+- `content`: the accepted version in the upload shape (the moderator's corrected version if
+  there was one), including `source_url` and `author` if stated.
+- `checks`: the rule report stored at acceptance: matched ingredient ids, normalized amounts,
+  masses with their evidence, findings that were still open, and the rule-set and catalogue
+  versions.
+- `tags`: the declared tags that are in the vocabulary, each with its `class` and
+  `basis: "declared"`. They are not derived or verified. A condition tag is an unverified
+  suitability hint, not a medical statement; a "free from" tag is never an allergy clearance.
+- `license: "CC0-1.0"` for recipes. An ingredient keeps the licence named in its `source`.
+
+The reviewer, the moderator's reason and a replaced original are never part of it. The public
+id is `rec-` or `ing-` plus the number of the submission id; `revision` is always 1.

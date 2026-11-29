@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake, the first check stage and moderation exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. Accepted content is not readable as a published data set yet: there is no endpoint that lists or serves recipes to apps.\n\nUpload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable without a secret under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it. Nutrition is not calculated and no tag is derived yet; published tags are the declared ones.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -280,6 +280,18 @@
                         "null"
                       ],
                       "description": "Present once decided: why it was rejected or returned, or a note on an acceptance."
+                    },
+                    "published": {
+                      "type": "string",
+                      "description": "The public id while the submission is published."
+                    },
+                    "withdrawn_at": {
+                      "type": "integer",
+                      "description": "Present once withdrawn."
+                    },
+                    "withdrawal_reason": {
+                      "type": "string",
+                      "description": "Present once withdrawn."
                     }
                   }
                 }
@@ -533,6 +545,23 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id while published."
+                    },
+                    "withdrawal": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Withdrawal"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -565,7 +594,7 @@
       "post": {
         "operationId": "decideSubmission",
         "summary": "Accept, reject or return a submission",
-        "description": "A submission gets one decision and it is final. Repeating the same decision returns the stored one (`200`); a different one is refused (`409`). Accepting stores the decision, the optional corrected version and the rule report of what was accepted; it does not make the content readable for apps yet.",
+        "description": "A submission gets one decision and it is final. Repeating the same decision returns the stored one (`200`); a different one is refused (`409`). Accepting publishes: the accepted version becomes readable without a secret under the `published` id of the answer.",
         "security": [
           {
             "moderatorSecret": []
@@ -647,6 +676,13 @@
                   "properties": {
                     "decision": {
                       "$ref": "#/components/schemas/Decision"
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id when this request published the submission."
                     }
                   }
                 }
@@ -669,6 +705,13 @@
                   "properties": {
                     "decision": {
                       "$ref": "#/components/schemas/Decision"
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id when this request published the submission."
                     }
                   }
                 }
@@ -710,6 +753,380 @@
           },
           "401": {
             "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModerationUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/recipes": {
+      "get": {
+        "operationId": "listPublishedRecipes",
+        "summary": "Published recipes, oldest first",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "A tag id from `GET /v1/tags`. Repeat it to require several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language code stated in the content, for example `de`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` value of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_query`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/recipes/{id}": {
+      "get": {
+        "operationId": "readPublishedRecipes",
+        "summary": "One published item",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The published item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRecipe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`withdrawn`: it was published and has been taken out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/ingredients": {
+      "get": {
+        "operationId": "listPublishedIngredients",
+        "summary": "Published ingredients, oldest first",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "A tag id from `GET /v1/tags`. Repeat it to require several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language code stated in the content, for example `de`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` value of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_query`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/ingredients/{id}": {
+      "get": {
+        "operationId": "readPublishedIngredients",
+        "summary": "One published item",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The published item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedIngredient"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`withdrawn`: it was published and has been taken out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/moderation/submissions/{id}/withdrawal": {
+      "post": {
+        "operationId": "withdrawSubmission",
+        "summary": "Take an accepted submission out of the published data set",
+        "description": "Final. The item answers `410` afterwards and leaves the lists; its records are kept. A repeat returns the stored withdrawal (`200`).",
+        "security": [
+          {
+            "moderatorSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reviewer",
+                  "reason"
+                ],
+                "properties": {
+                  "reviewer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "The uploader can read it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "status",
+                    "withdrawal"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "withdrawn"
+                    },
+                    "withdrawal": {
+                      "$ref": "#/components/schemas/Withdrawal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "It was already withdrawn; the stored withdrawal."
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_published`: the submission is not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "description": "`invalid_withdrawal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/StorageFailed"
@@ -935,9 +1352,10 @@
               "received",
               "accepted",
               "rejected",
-              "returned"
+              "returned",
+              "withdrawn"
             ],
-            "description": "`received` until a moderator decides. `returned` means: upload a changed version as a new submission. `accepted` content is not served to apps yet."
+            "description": "`received` until a moderator decides. `accepted` means published. `returned` means: upload a changed version as a new submission. `withdrawn` was accepted and later taken out of the published data set."
           },
           "received_at": {
             "type": "integer",
@@ -1613,6 +2031,207 @@
           },
           "open_findings": {
             "type": "integer"
+          }
+        }
+      },
+      "PublishedEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "published_at",
+          "title",
+          "language",
+          "tags"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(rec|ing)-[0-9a-f]{32}$"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Always 1; later revisions are not built yet."
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "title": {
+            "type": "string",
+            "description": "Recipe title or ingredient name."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Declared tags that are in the vocabulary."
+          }
+        }
+      },
+      "PublishedList": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedEntry"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` for the next page; `null` on the last."
+          }
+        }
+      },
+      "PublishedTag": {
+        "type": "object",
+        "required": [
+          "id",
+          "class",
+          "basis"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class": {
+            "enum": [
+              "composition",
+              "nutrition",
+              "condition"
+            ]
+          },
+          "basis": {
+            "enum": [
+              "declared"
+            ],
+            "description": "`declared`: stated by the contributor or moderator, not derived from ingredients or nutrition and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+          }
+        }
+      },
+      "PublishedRecipe": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "revision",
+          "published_at",
+          "tags",
+          "checks",
+          "content",
+          "license"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedTag"
+            }
+          },
+          "checks": {
+            "type": "object",
+            "description": "The rule report stored when the item was accepted (see `CheckReport`, without `id` and `kind`): matched ingredient ids, normalized amounts, masses with evidence, findings that were open, and the rule-set and catalogue versions."
+          },
+          "content": {
+            "$ref": "#/components/schemas/Recipe",
+            "description": "The accepted version in the upload shape."
+          },
+          "license": {
+            "const": "CC0-1.0"
+          }
+        }
+      },
+      "PublishedIngredient": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "revision",
+          "published_at",
+          "tags",
+          "checks",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedTag"
+            }
+          },
+          "checks": {
+            "type": "object",
+            "description": "The rule report stored when the item was accepted (see `CheckReport`, without `id` and `kind`): matched ingredient ids, normalized amounts, masses with evidence, findings that were open, and the rule-set and catalogue versions."
+          },
+          "content": {
+            "$ref": "#/components/schemas/Ingredient",
+            "description": "The accepted version in the upload shape."
+          }
+        }
+      },
+      "Withdrawal": {
+        "type": "object",
+        "required": [
+          "withdrawn_at",
+          "reviewer",
+          "reason"
+        ],
+        "properties": {
+          "withdrawn_at": {
+            "type": "integer"
+          },
+          "reviewer": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       }

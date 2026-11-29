@@ -1,4 +1,4 @@
-//! Acceptance tests for F43 slices 1–3.
+//! Acceptance tests for F43 slices 1–4.
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
 use axum::{
@@ -453,9 +453,14 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
         [
             "/health",
             "/openapi.json",
+            "/v1/ingredients",
+            "/v1/ingredients/{id}",
             "/v1/moderation/queue",
             "/v1/moderation/submissions/{id}",
             "/v1/moderation/submissions/{id}/decision",
+            "/v1/moderation/submissions/{id}/withdrawal",
+            "/v1/recipes",
+            "/v1/recipes/{id}",
             INGREDIENTS,
             RECIPES,
             "/v1/submissions/{id}",
@@ -800,4 +805,266 @@ async fn capacity_counts_only_undecided_submissions() {
         post(&app, RECIPES, second, &body).await.0,
         StatusCode::CREATED
     );
+}
+
+/// Reads without any secret, as an app would.
+async fn public(app: &Router, path: &str) -> (StatusCode, Value) {
+    get(app, path, false).await
+}
+
+fn published_id(prefix: &str, submission: &str) -> String {
+    format!("{prefix}-{}", submission.trim_start_matches("sub-"))
+}
+
+async fn withdraw(app: &Router, id: &str, body: &Value) -> (StatusCode, Value) {
+    let request = Request::post(format!("/v1/moderation/submissions/{id}/withdrawal"))
+        .header("authorization", format!("Bearer {MODERATOR}"))
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    send(app, request).await
+}
+
+fn ids_of(list: &Value) -> Vec<String> {
+    list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn an_accepted_submission_is_published_and_read_without_a_secret() {
+    let app = app("published");
+    let id = submitted(&app, RECIPES, KEY, &recipe()).await;
+    let public_id = published_id("rec", &id);
+
+    // Nothing is visible before a moderator accepts.
+    assert_eq!(public(&app, "/v1/recipes").await.1["items"], json!([]));
+    let (status, body) = public(&app, &format!("/v1/recipes/{public_id}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(code(&body), "not_found");
+
+    let mut corrected = recipe();
+    corrected["ingredients"] = json!([
+        {"text": "250 g Olivenöl", "ingredient_id": "olive-oil", "amount": "250", "unit": "g"}
+    ]);
+    corrected["tags"] = json!(["vegan", "made-up", "fatty-liver"]);
+    corrected["source_url"] = json!("https://example.org/original");
+    let ruling = json!({
+        "decision": "accept",
+        "reviewer": "Test moderator",
+        "reason": "Internal note",
+        "content": corrected
+    });
+    let (status, answer) = decide(&app, &id, &ruling).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    assert_eq!(answer["published"], public_id.as_str());
+
+    let (status, item) = public(&app, &format!("/v1/recipes/{public_id}")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(item["id"], public_id.as_str());
+    assert_eq!(item["kind"], "recipe");
+    assert_eq!(item["revision"], 1);
+    assert_eq!(item["license"], "CC0-1.0");
+    assert_eq!(item["published_at"], answer["decision"]["decided_at"]);
+    // The accepted version is published, with its source URL; the upload as sent is not.
+    assert_eq!(item["content"], corrected);
+    // Only vocabulary tags are published, each marked as declared, not derived.
+    assert_eq!(
+        item["tags"],
+        json!([
+            {"id": "fatty-liver", "class": "condition", "basis": "declared"},
+            {"id": "vegan", "class": "composition", "basis": "declared"}
+        ])
+    );
+    assert_eq!(item["checks"]["lines"][0]["ingredient"]["id"], "olive-oil");
+    assert_eq!(item["checks"]["lines"][0]["grams"], "250");
+    assert!(item["checks"]["versions"]["catalogue"].is_string());
+    // Neither the reviewer nor the moderator's note nor the submission id is public.
+    let text = item.to_string();
+    assert!(!text.contains("Test moderator"));
+    assert!(!text.contains("Internal note"));
+    assert!(!text.contains(&id));
+
+    let (_, list) = public(&app, "/v1/recipes").await;
+    assert_eq!(
+        list,
+        json!({"next": null, "items": [{
+            "id": public_id,
+            "revision": 1,
+            "published_at": item["published_at"],
+            "title": "Linsensuppe",
+            "language": "de",
+            "tags": ["fatty-liver", "vegan"]
+        }]})
+    );
+
+    // The id is bound to its kind; a rejected submission is never published.
+    let other = published_id("ing", &id);
+    let (status, _) = public(&app, &format!("/v1/ingredients/{other}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let rejected = submitted(&app, RECIPES, "0123456789abcdef-2", &recipe()).await;
+    let reject = json!({"decision": "reject", "reviewer": "x", "reason": "Test"});
+    assert_eq!(
+        decide(&app, &rejected, &reject).await.0,
+        StatusCode::CREATED
+    );
+    let path = format!("/v1/recipes/{}", published_id("rec", &rejected));
+    assert_eq!(public(&app, &path).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        public(&app, "/v1/recipes/nonsense").await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    // The uploader finds the published id on the submission.
+    let (_, seen) = get(&app, &format!("/v1/submissions/{id}"), true).await;
+    assert_eq!(seen["published"], public_id.as_str());
+}
+
+#[tokio::test]
+async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
+    let app = app("published-list");
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    let variants = [
+        ("Suppe", "de", json!(["vegan"])),
+        ("Salad", "en", json!(["vegan", "low-fat"])),
+        ("Brot", "de", json!([])),
+    ];
+    let mut by_title = std::collections::BTreeMap::new();
+    for (number, (title, language, tags)) in variants.iter().enumerate() {
+        let mut body = recipe();
+        body["title"] = json!(title);
+        body["language"] = json!(language);
+        body["tags"] = tags.clone();
+        let key = format!("published-list-{number:04}");
+        let id = submitted(&app, RECIPES, &key, &body).await;
+        assert_eq!(decide(&app, &id, &accept).await.0, StatusCode::CREATED);
+        by_title.insert(*title, published_id("rec", &id));
+    }
+    let lentil = submitted(&app, INGREDIENTS, KEY, &json!({"name": "Red lentils"})).await;
+    assert_eq!(decide(&app, &lentil, &accept).await.0, StatusCode::CREATED);
+
+    let listed = |query: &'static str| {
+        let app = app.clone();
+        async move {
+            let mut ids = ids_of(&public(&app, &format!("/v1/recipes{query}")).await.1);
+            ids.sort();
+            ids
+        }
+    };
+    let of = |titles: &[&str]| {
+        let mut ids: Vec<String> = titles.iter().map(|t| by_title[t].clone()).collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(listed("").await, of(&["Suppe", "Salad", "Brot"]));
+    assert_eq!(listed("?tag=vegan").await, of(&["Suppe", "Salad"]));
+    assert_eq!(listed("?tag=vegan&tag=low-fat").await, of(&["Salad"]));
+    assert_eq!(listed("?language=de").await, of(&["Suppe", "Brot"]));
+    assert_eq!(listed("?language=de&tag=vegan").await, of(&["Suppe"]));
+    assert_eq!(listed("?tag=diabetes").await, of(&[]));
+
+    for query in ["tag=made-up", "limit=0", "limit=101", "page=2", "after=x"] {
+        let (status, body) = public(&app, &format!("/v1/recipes?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(code(&body), "invalid_query");
+    }
+
+    // Paging walks the same order without gaps or repeats.
+    let (_, all) = public(&app, "/v1/recipes").await;
+    let (_, first) = public(&app, "/v1/recipes?limit=2").await;
+    let cursor = first["next"].as_str().unwrap();
+    let (_, second) = public(&app, &format!("/v1/recipes?limit=2&after={cursor}")).await;
+    assert_eq!(second["next"], Value::Null);
+    let mut paged = ids_of(&first);
+    paged.extend(ids_of(&second));
+    assert_eq!(paged, ids_of(&all));
+
+    // Recipes and ingredients are separate lists.
+    let (_, ingredients) = public(&app, "/v1/ingredients").await;
+    assert_eq!(ids_of(&ingredients), [published_id("ing", &lentil)]);
+    assert_eq!(ingredients["items"][0]["title"], "Red lentils");
+    let path = format!("/v1/ingredients/{}", published_id("ing", &lentil));
+    let (status, item) = public(&app, &path).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(item["content"], json!({"name": "Red lentils"}));
+    assert_eq!(item.get("license"), None);
+
+    let restarted = app_in(
+        dir_path("published-list"),
+        Some("https://cdn.example"),
+        100,
+        100,
+    );
+    assert_eq!(public(&restarted, "/v1/recipes").await.1, all);
+    assert_eq!(public(&restarted, "/v1/ingredients").await.1, ingredients);
+}
+
+#[tokio::test]
+async fn a_withdrawal_takes_a_published_item_out_for_good() {
+    let app = app("withdrawal");
+    let id = submitted(&app, RECIPES, KEY, &recipe()).await;
+    let waiting = submitted(&app, RECIPES, "0123456789abcdef-2", &recipe()).await;
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    assert_eq!(decide(&app, &id, &accept).await.0, StatusCode::CREATED);
+    let path = format!("/v1/recipes/{}", published_id("rec", &id));
+    assert_eq!(public(&app, &path).await.0, StatusCode::OK);
+
+    let removal = json!({"reviewer": "Test moderator", "reason": "Rights complaint"});
+    let request = Request::post(format!("/v1/moderation/submissions/{id}/withdrawal"))
+        .header("authorization", format!("Bearer {SECRET}"))
+        .header("content-type", "application/json")
+        .body(Body::from(removal.to_string()))
+        .unwrap();
+    assert_eq!(send(&app, request).await.0, StatusCode::UNAUTHORIZED);
+    for body in [
+        json!({"reviewer": "x"}),
+        json!({"reviewer": "", "reason": "r"}),
+        json!({"reviewer": "x", "reason": "r", "undo": true}),
+    ] {
+        let (status, answer) = withdraw(&app, &id, &body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(code(&answer), "invalid_withdrawal");
+    }
+    let (status, answer) = withdraw(&app, &waiting, &removal).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&answer), "not_published");
+    assert_eq!(
+        withdraw(&app, NOBODY, &removal).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(public(&app, &path).await.0, StatusCode::OK);
+
+    let (status, answer) = withdraw(&app, &id, &removal).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(answer["status"], "withdrawn");
+    assert_eq!(answer["withdrawal"]["reason"], "Rights complaint");
+    let (status, again) = withdraw(&app, &id, &json!({"reviewer": "y", "reason": "z"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(again, answer);
+
+    // Replaying the acceptance does not publish it again, and neither does a restart.
+    assert_eq!(decide(&app, &id, &accept).await.0, StatusCode::OK);
+    let restarted = app_in(
+        dir_path("withdrawal"),
+        Some("https://cdn.example"),
+        100,
+        100,
+    );
+    for app in [&app, &restarted] {
+        let (status, body) = public(app, &path).await;
+        assert_eq!(status, StatusCode::GONE);
+        assert_eq!(code(&body), "withdrawn");
+        assert_eq!(public(app, "/v1/recipes").await.1["items"], json!([]));
+    }
+
+    let (_, seen) = get(&app, &format!("/v1/submissions/{id}"), true).await;
+    assert_eq!(seen["status"], "withdrawn");
+    assert_eq!(seen["withdrawal_reason"], "Rights complaint");
+    assert_eq!(seen.get("published"), None);
+    let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert_eq!(review["published"], Value::Null);
+    assert_eq!(review["withdrawal"]["reviewer"], "Test moderator");
 }
