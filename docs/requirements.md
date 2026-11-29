@@ -208,7 +208,8 @@ condition and an amount per serving, with the legal definitions shown for compar
 transparency in documentation and clients). The operator chooses the access: separate upload
 and moderator secrets or one general token, and public or token-only reading (ADR 0048,
 F43-ACCESS). Slice 5c derives the composition tags from a curated identity of each catalogue
-ingredient (ADR 0049) and publishes them only when derived. Contradiction rules for condition
+ingredient (ADR 0049) and publishes them only when derived. A correction of a published item
+is an upload that names it and becomes its next revision when accepted (ADR 0050). Contradiction rules for condition
 tags and model checks are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see

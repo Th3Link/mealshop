@@ -316,8 +316,9 @@ in the data volume until the operator removes them.
 curl 'https://<host>/v1/recipes?tag=vegan&language=de'
 curl https://<host>/v1/recipes/rec-<n>
 ```
-No secret is needed unless the operator limits reading (see Access). Lists are ordered oldest first and return `id`, `revision`,
-`published_at`, `title`, `language` and `tags`. Repeat `tag` to require several; page with
+No secret is needed unless the operator limits reading (see Access). Lists are ordered by first
+publication, oldest first, and return `id`, `revision`, `published_at`, `revised_at`, `title`,
+`language` and `tags` of the newest revision. Repeat `tag` to require several; page with
 `limit` (1–100, default 50) and `after=<next>`. Ingredients work the same under
 `/v1/ingredients`.
 
@@ -336,4 +337,25 @@ One item holds:
 - `license: "CC0-1.0"` for recipes. An ingredient keeps the licence named in its `source`.
 
 The reviewer, the moderator's reason and a replaced original are never part of it. The public
-id is `rec-` or `ing-` plus the number of the submission id; `revision` is always 1.
+id is `rec-` or `ing-` plus the number of the submission that started the item.
+
+### Revisions
+A correction of a published item is an ordinary upload that names it:
+`"revises": "rec-<n>"` (or `ing-<n>` for an ingredient). It is buffered, checked and
+moderated like every upload; the queue row shows `revises`. When a moderator accepts it, it
+becomes the next revision of that item: same id, `revision` one higher, `published_at`
+unchanged, `revised_at` set. Lists and `GET /v1/recipes/{id}` show the newest revision;
+`?revision=<number>` reads an earlier one, which never changes. The item also states
+`latest_revision`. `revises` is the link, not content, and is left out of the published
+`content`.
+
+- Accepting needs a published item of the same kind under that id, otherwise
+  `409 revision_target_not_published`: a revision cannot itself be revised by its own
+  submission number, and a fully withdrawn item takes no further revision. The moderator can
+  accept a corrected version without `revises` as a new item instead.
+- A withdrawal takes out one revision. The item then shows its newest remaining revision;
+  numbers do not move, and reading the withdrawn number answers `410`. When no revision is
+  left the item answers `410`.
+- Anyone who may upload may propose a revision of any item; nobody owns an item, because no
+  contributor is recorded. The moderator decides.
+- The uploader reads `published` (the item's id) and `revision` on the submission.

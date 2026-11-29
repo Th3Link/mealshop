@@ -65,6 +65,10 @@ pub(crate) struct Decision {
     pub(crate) reason: Option<String>,
     pub(crate) content: Option<String>,
     pub(crate) report: Value,
+    /// For an acceptance: the number of the revision it published, 1 for a new item. Absent
+    /// in decisions stored before revisions existed, which all started an item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) revision: Option<u32>,
 }
 
 impl Decision {
@@ -299,14 +303,19 @@ impl Store {
         })
     }
 
-    /// Calls `each` for every published submission. Records a crash left unreadable are
-    /// skipped; they stay reachable by id and report the storage error there.
-    pub(crate) fn published(&self, each: &mut dyn FnMut(&Record, &Decision)) -> io::Result<()> {
+    /// Calls `each` for every accepted submission and whether it is still published (not
+    /// withdrawn). Records a crash left unreadable are skipped; they stay reachable by id and
+    /// report the storage error there.
+    pub(crate) fn published(
+        &self,
+        each: &mut dyn FnMut(&Record, &Decision, bool),
+    ) -> io::Result<()> {
         for id in ids(&self.decisions)? {
             if let Ok(entry) = self.get(&id)
-                && let Some(decision) = entry.published()
+                && let Some(decision) = &entry.decision
+                && decision.verdict == Verdict::Accept
             {
-                each(&entry.record, decision);
+                each(&entry.record, decision, entry.withdrawal.is_none());
             }
         }
         Ok(())

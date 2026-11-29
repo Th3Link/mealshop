@@ -82,6 +82,8 @@ fn row(shared: &Shared, record: &Record) -> Option<Value> {
     };
     let mut row = summary(record);
     row["title"] = title.clone();
+    // The published item this upload wants to replace as its next revision, if any.
+    row["revises"] = content["revises"].clone();
     row["settled"] = report["settled"].clone();
     row["open_findings"] = json!(open);
     Some(row)
@@ -151,11 +153,9 @@ pub(crate) async fn read(
             Some(decision) => decision_body(decision)?,
             None => Value::Null,
         };
-        body["published"] = json!(
-            entry
-                .published()
-                .map(|_| published::public_id(&entry.record))
-        );
+        let located = crate::located(&shared, &entry.record);
+        body["published"] = json!(located.as_ref().map(|(public, _)| public));
+        body["revision"] = json!(located.map(|(_, revision)| revision));
         body["withdrawal"] = json!(entry.withdrawal.as_ref().map(withdrawal_body));
         Some(body)
     })();
@@ -212,6 +212,23 @@ fn ruling(body: &[u8]) -> Result<Ruling, (&'static str, String)> {
     Ok(ruling)
 }
 
+/// Whether the content can be accepted as it links: it starts a new item, or the item it
+/// revises is published.
+fn revisable(shared: &Shared, decided_on: &Record) -> bool {
+    let Ok(content) = serde_json::from_str::<Value>(&decided_on.original) else {
+        return false;
+    };
+    if content["revises"].is_null() {
+        return true;
+    }
+    published::revised(decided_on.kind, &content).is_some_and(|root| {
+        shared
+            .published
+            .lock()
+            .is_ok_and(|index| index.revisable(decided_on.kind, &root))
+    })
+}
+
 pub(crate) async fn decide(
     State(shared): State<Arc<Shared>>,
     headers: HeaderMap,
@@ -233,10 +250,11 @@ pub(crate) async fn decide(
         Err((code, message)) => return invalid(code, &message),
     };
     let lookup = id.clone();
-    let mut record = match with_store(shared.clone(), move |store| store.get(&lookup)).await {
-        Ok(entry) => entry.record,
-        Err(error) => return storage(&error),
-    };
+    let (mut record, undecided) =
+        match with_store(shared.clone(), move |store| store.get(&lookup)).await {
+            Ok(entry) => (entry.record, entry.decision.is_none()),
+            Err(error) => return storage(&error),
+        };
     let content = ruling.content.map(|content| content.to_string());
     if let Some(content) = &content {
         let checked = match record.kind {
@@ -255,6 +273,14 @@ pub(crate) async fn decide(
     let Some(report) = shared.rules.report(&decided_on) else {
         return storage(&store::Error::Storage);
     };
+    // A repeated request for a stored decision is answered from the store, not judged again.
+    if undecided && ruling.decision == Verdict::Accept && !revisable(&shared, &decided_on) {
+        return problem(
+            StatusCode::CONFLICT,
+            "revision_target_not_published",
+            "\"revises\" does not name a published item of this kind: accept a corrected version without it as a new item, or reject or return the submission",
+        );
+    }
     let decision = Decision {
         schema_version: 1,
         submission: id,
@@ -264,18 +290,33 @@ pub(crate) async fn decide(
         reason: ruling.reason,
         content,
         report,
+        revision: None,
     };
-    let stored = with_store(shared.clone(), move |store| store.decide(decision)).await;
-    let (status, decision) = match stored {
-        Ok(Outcome::Created(decision)) => {
-            // Only a new acceptance publishes; a replay must not undo a withdrawal.
-            if decision.verdict == Verdict::Accept
-                && let Ok(mut index) = shared.published.lock()
-            {
-                index.insert(&shared.rules, &record, &decision);
+    // Numbering, storing and publishing happen under the store lock, so two acceptances never
+    // get the same revision number. Only a new acceptance publishes; a replay must not undo a
+    // withdrawal.
+    let stored = with_store(shared.clone(), {
+        let shared = shared.clone();
+        let record = record.clone();
+        let accepted = decided_on.original;
+        move |store| {
+            let mut decision = decision;
+            let mut index = shared.published.lock().map_err(|_| store::Error::Storage)?;
+            if decision.verdict == Verdict::Accept {
+                decision.revision = Some(index.next_revision(&record, &accepted));
             }
-            (StatusCode::CREATED, decision)
+            let outcome = store.decide(decision)?;
+            if let Outcome::Created(decision) = &outcome
+                && decision.verdict == Verdict::Accept
+            {
+                index.insert(&shared.rules, &record, decision, true);
+            }
+            Ok(outcome)
         }
+    })
+    .await;
+    let (status, decision) = match stored {
+        Ok(Outcome::Created(decision)) => (StatusCode::CREATED, decision),
         Ok(Outcome::Replayed(decision)) => (StatusCode::OK, decision),
         Err(error) => return storage(&error),
     };
@@ -285,10 +326,11 @@ pub(crate) async fn decide(
     };
     let mut body = summary(&record);
     body["decision"] = decided;
-    body["published"] = json!(
-        (decision.verdict == Verdict::Accept && status == StatusCode::CREATED)
-            .then(|| published::public_id(&record))
-    );
+    let located = (decision.verdict == Verdict::Accept && status == StatusCode::CREATED)
+        .then(|| crate::located(&shared, &record))
+        .flatten();
+    body["published"] = json!(located.as_ref().map(|(public, _)| public));
+    body["revision"] = json!(located.map(|(_, revision)| revision));
     (status, Json(body)).into_response()
 }
 
@@ -355,7 +397,7 @@ pub(crate) async fn withdraw(
         Err(error) => return storage(&error),
     };
     if let Ok(mut index) = shared.published.lock() {
-        index.remove(&id);
+        index.withdraw(&id);
     }
     (
         status,

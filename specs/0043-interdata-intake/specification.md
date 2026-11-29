@@ -53,6 +53,9 @@ Slice 5c (2026-11-29): the composition class of criterion 10 (ADR 0049). Each ca
 ingredient is classified by identity in `data/composition.json`; the six composition tags
 are derived from the matched ingredients and published only when derived.
 
+Revisions (2026-11-29, ADR 0050): an upload that names a published item in `revises` becomes,
+once accepted, the next revision under the same public id; earlier revisions stay readable.
+
 Not implemented: contradiction rules for condition tags (10) and the model stages of 5.
 Condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
@@ -205,6 +208,7 @@ servers to consume the data set is a later slice.
 - A decision is final; there is no undo and no second review.
 - `reviewer` is a stated name. One shared moderator secret cannot tell moderators apart.
 - "Returned" has no follow-up link: the uploader sends a corrected recipe as a new submission.
+  (`revises` links to a published item, not to a returned submission.)
 - "The applied findings" of criterion 9 are recorded as the whole rule report of the accepted
   version, not as a per-finding choice.
 
@@ -222,7 +226,8 @@ the Nextcloud client or the standalone client shows a derived tag, that feature 
 These are acceptance criteria of that client feature and need its `ux-notes.md`.
 
 ## Limits of slice 4
-- Every published item is revision 1. A changed recipe is a new submission and a new item.
+- A changed recipe is a new submission; since ADR 0050 it can name the item it revises and
+  becomes its next revision.
 - Tags outside the vocabulary are not published. Since slices 5b and 5c nutrition and
   composition tags are published only when derived; condition tags stay declared.
 - A withdrawal is final and keeps the records on disk.

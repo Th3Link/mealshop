@@ -148,6 +148,8 @@ pub(crate) struct Recipe {
     pub(crate) tags: Vec<String>,
     #[serde(default)]
     image_links: Vec<ImageLink>,
+    /// The published recipe this upload is meant to replace as its next revision.
+    revises: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -186,6 +188,31 @@ pub(crate) struct Ingredient {
     #[serde(default)]
     tags: Vec<String>,
     note: Option<String>,
+    /// The published ingredient this upload is meant to replace as its next revision.
+    revises: Option<String>,
+}
+
+/// Checks that `revises`, if stated, has the shape of a published id of this kind. Whether
+/// that item exists is the moderator's question at acceptance.
+fn revises(value: Option<&String>, prefix: &str) -> Result<(), Invalid> {
+    let well_formed = value.is_none_or(|id| {
+        id.strip_prefix(prefix).is_some_and(|number| {
+            number.len() == 32
+                && number
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+    });
+    if well_formed {
+        Ok(())
+    } else {
+        invalid(
+            "invalid_revises",
+            format!(
+                "revises must be the id of a published item, {prefix} followed by 32 hex digits, as returned by the read API"
+            ),
+        )
+    }
 }
 
 fn parse<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T, Invalid> {
@@ -214,6 +241,7 @@ pub(crate) fn stored_ingredient(original: &str) -> Option<Ingredient> {
 /// Checks an uploaded recipe; `cdn` is the configured image origin, if any.
 pub(crate) fn recipe(body: &[u8], cdn: Option<&CdnOrigin>) -> Result<(), Invalid> {
     let r: Recipe = parse(body)?;
+    revises(r.revises.as_ref(), "rec-")?;
     if r.license.as_deref() != Some(RECIPE_LICENSE) {
         return invalid(
             "license_required",
@@ -316,6 +344,7 @@ fn image_links(links: &[ImageLink], cdn: Option<&CdnOrigin>) -> Result<(), Inval
 /// Checks an uploaded ingredient.
 pub(crate) fn ingredient(body: &[u8]) -> Result<(), Invalid> {
     let i: Ingredient = parse(body)?;
+    revises(i.revises.as_ref(), "ing-")?;
     if !text(&i.name, 200)
         || !optional(i.form.as_ref(), 200)
         || !optional(i.note.as_ref(), 4000)

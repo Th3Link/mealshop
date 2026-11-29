@@ -154,7 +154,7 @@ pub fn router(config: Config) -> Result<Router, String> {
     let rules = checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?;
     let mut index = published::Index::default();
     store
-        .published(&mut |record, decision| index.insert(&rules, record, decision))
+        .published(&mut |record, decision, live| index.insert(&rules, record, decision, live))
         .map_err(|e| format!("Cannot read the decisions: {e}"))?;
     let shared = Arc::new(Shared {
         secret: config.upload_secret.map(String::into_bytes),
@@ -209,7 +209,7 @@ pub fn router(config: Config) -> Result<Router, String> {
         )
         .route(
             "/v1/recipes/{id}",
-            get(|s, h, p| published::read(s, h, p, Kind::Recipe)),
+            get(|s, h, p, q| published::read(s, h, p, q, Kind::Recipe)),
         )
         .route(
             "/v1/ingredients",
@@ -221,7 +221,7 @@ pub fn router(config: Config) -> Result<Router, String> {
         )
         .route(
             "/v1/ingredients/{id}",
-            get(|s, h, p| published::read(s, h, p, Kind::Ingredient)),
+            get(|s, h, p, q| published::read(s, h, p, q, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(shared))
@@ -364,6 +364,15 @@ fn summary(record: &Record) -> Value {
     })
 }
 
+/// The public id and revision number under which a submission is published, if it is.
+fn located(shared: &Shared, record: &Record) -> Option<(String, usize)> {
+    shared
+        .published
+        .lock()
+        .ok()?
+        .locate(record.kind, &record.id)
+}
+
 /// Runs a store operation off the async workers; file I/O and the lock are blocking.
 async fn with_store<T: Send + 'static>(
     shared: Arc<Shared>,
@@ -444,15 +453,16 @@ async fn read(
     if !admitted(&shared, &headers) {
         return unauthorized();
     }
-    match with_store(shared, move |store| store.get(&id)).await {
+    match with_store(shared.clone(), move |store| store.get(&id)).await {
         Ok(entry) => {
             let Ok(content) = serde_json::from_str::<Value>(&entry.record.original) else {
                 return storage(&store::Error::Storage);
             };
             let mut body = summary(&entry.record);
             body["content"] = content;
-            if entry.published().is_some() {
-                body["published"] = json!(published::public_id(&entry.record));
+            if let Some((public, revision)) = located(&shared, &entry.record) {
+                body["published"] = json!(public);
+                body["revision"] = json!(revision);
             }
             if let Some(decision) = entry.decision {
                 body["decided_at"] = json!(decision.decided_at);

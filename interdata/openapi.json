@@ -286,7 +286,7 @@
                     },
                     "published": {
                       "type": "string",
-                      "description": "The public id while the submission is published."
+                      "description": "The public id of the item while the submission is published as one of its revisions."
                     },
                     "withdrawn_at": {
                       "type": "integer",
@@ -295,6 +295,10 @@
                     "withdrawal_reason": {
                       "type": "string",
                       "description": "Present once withdrawn."
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "description": "The revision number under that id."
                     }
                   }
                 }
@@ -709,7 +713,14 @@
                         "string",
                         "null"
                       ],
-                      "description": "The public id when this request published the submission."
+                      "description": "The public id of the item when this request published the submission: its own, or the item it revises."
+                    },
+                    "revision": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The revision number it was published as."
                     }
                   }
                 }
@@ -738,7 +749,14 @@
                         "string",
                         "null"
                       ],
-                      "description": "The public id when this request published the submission."
+                      "description": "The public id of the item when this request published the submission: its own, or the item it revises."
+                    },
+                    "revision": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The revision number it was published as."
                     }
                   }
                 }
@@ -756,7 +774,7 @@
             }
           },
           "409": {
-            "description": "`already_decided`: a different decision is stored.",
+            "description": "`already_decided`: a different decision is stored. `revision_target_not_published`: the accepted content names in `revises` an item that is not published.",
             "content": {
               "application/json": {
                 "schema": {
@@ -907,6 +925,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Read this revision instead of the newest one that is not withdrawn."
           }
         ],
         "responses": {
@@ -921,7 +949,7 @@
             }
           },
           "404": {
-            "description": "`not_found`.",
+            "description": "`not_found`: nothing is published under this id, or the item has no revision of that number.",
             "content": {
               "application/json": {
                 "schema": {
@@ -931,7 +959,7 @@
             }
           },
           "410": {
-            "description": "`withdrawn`: it was published and has been taken out.",
+            "description": "`withdrawn`: the item, or the revision asked for, was withdrawn.",
             "content": {
               "application/json": {
                 "schema": {
@@ -945,6 +973,9 @@
           },
           "401": {
             "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           }
         }
       }
@@ -1066,6 +1097,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Read this revision instead of the newest one that is not withdrawn."
           }
         ],
         "responses": {
@@ -1080,7 +1121,7 @@
             }
           },
           "404": {
-            "description": "`not_found`.",
+            "description": "`not_found`: nothing is published under this id, or the item has no revision of that number.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1090,7 +1131,7 @@
             }
           },
           "410": {
-            "description": "`withdrawn`: it was published and has been taken out.",
+            "description": "`withdrawn`: the item, or the revision asked for, was withdrawn.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1104,6 +1145,9 @@
           },
           "401": {
             "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           }
         }
       }
@@ -1898,6 +1942,11 @@
               "$ref": "#/components/schemas/ImageLink"
             },
             "description": "Rejected with `image_links_unavailable` while the operator has not configured a CDN origin."
+          },
+          "revises": {
+            "type": "string",
+            "pattern": "^rec-[0-9a-f]{32}$",
+            "description": "The id of the published item this upload is meant to replace as its next revision. Whether that item is published is checked when a moderator accepts; it is not part of the published content."
           }
         }
       },
@@ -2038,6 +2087,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "revises": {
+            "type": "string",
+            "pattern": "^ing-[0-9a-f]{32}$",
+            "description": "The id of the published item this upload is meant to replace as its next revision. Whether that item is published is checked when a moderator accepts; it is not part of the published content."
           }
         }
       },
@@ -2197,6 +2251,13 @@
           },
           "open_findings": {
             "type": "integer"
+          },
+          "revises": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The published item this upload wants to revise."
           }
         }
       },
@@ -2208,7 +2269,8 @@
           "published_at",
           "title",
           "language",
-          "tags"
+          "tags",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2217,11 +2279,12 @@
           },
           "revision": {
             "type": "integer",
-            "description": "Always 1; later revisions are not built yet."
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "title": {
             "type": "string",
@@ -2239,6 +2302,10 @@
               "type": "string"
             },
             "description": "Declared tags that are in the vocabulary."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },
@@ -2305,7 +2372,9 @@
           "tags",
           "checks",
           "content",
-          "license"
+          "license",
+          "latest_revision",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2318,11 +2387,13 @@
             ]
           },
           "revision": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "tags": {
             "type": "array",
@@ -2340,6 +2411,14 @@
           },
           "license": {
             "const": "CC0-1.0"
+          },
+          "latest_revision": {
+            "type": "integer",
+            "description": "Number of the newest revision that is not withdrawn."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },
@@ -2352,7 +2431,9 @@
           "published_at",
           "tags",
           "checks",
-          "content"
+          "content",
+          "latest_revision",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2365,11 +2446,13 @@
             ]
           },
           "revision": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "tags": {
             "type": "array",
@@ -2384,6 +2467,14 @@
           "content": {
             "$ref": "#/components/schemas/Ingredient",
             "description": "The accepted version in the upload shape."
+          },
+          "latest_revision": {
+            "type": "integer",
+            "description": "Number of the newest revision that is not withdrawn."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },

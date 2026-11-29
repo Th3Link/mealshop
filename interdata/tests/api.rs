@@ -906,6 +906,7 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
             "id": public_id,
             "revision": 1,
             "published_at": item["published_at"],
+            "revised_at": item["published_at"],
             "title": "Linsensuppe",
             "language": "de",
             "tags": ["fatty-liver", "gluten-free", "lactose-free", "low-carb", "vegan", "vegetarian"]
@@ -1472,4 +1473,182 @@ async fn a_read_token_reads_and_does_nothing_else() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+async fn accept(app: &Router, id: &str, content: Option<&Value>) -> (StatusCode, Value) {
+    let mut ruling = json!({"decision": "accept", "reviewer": "me"});
+    if let Some(content) = content {
+        ruling["content"] = content.clone();
+    }
+    decide(app, id, &ruling).await
+}
+
+fn titled(title: &str, revises: Option<&str>) -> Value {
+    let mut recipe = plain_recipe();
+    recipe["title"] = json!(title);
+    if let Some(item) = revises {
+        recipe["revises"] = json!(item);
+    }
+    recipe
+}
+
+#[tokio::test]
+async fn a_corrected_recipe_becomes_the_next_revision_of_the_same_item() {
+    let app = app("revisions");
+    let first = submitted(&app, RECIPES, "revisions-key-0001", &titled("Ei", None)).await;
+    let (_, answer) = accept(&app, &first, None).await;
+    let item = published_id("rec", &first);
+    assert_eq!(answer["published"], item.as_str());
+    assert_eq!(answer["revision"], 1);
+    let path = format!("/v1/recipes/{item}");
+
+    // A correction is an upload that names the item. It waits like every upload.
+    let second = submitted(
+        &app,
+        RECIPES,
+        "revisions-key-0002",
+        &titled("Ei, weich", Some(&item)),
+    )
+    .await;
+    let (_, queue) = moderator(&app, QUEUE).await;
+    assert_eq!(queue["submissions"][0]["revises"], item.as_str());
+    assert_eq!(public(&app, &path).await.1["content"]["title"], "Ei");
+
+    let (status, answer) = accept(&app, &second, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    assert_eq!(answer["published"], item.as_str());
+    assert_eq!(answer["revision"], 2);
+    let revised_at = answer["decision"]["decided_at"].clone();
+
+    // One item under the same id, showing the new revision; the link is not content.
+    let (_, list) = public(&app, "/v1/recipes").await;
+    assert_eq!(ids_of(&list), std::slice::from_ref(&item));
+    assert_eq!(list["items"][0]["revision"], 2);
+    assert_eq!(list["items"][0]["title"], "Ei, weich");
+    assert_eq!(list["items"][0]["revised_at"], revised_at);
+    let (_, latest) = public(&app, &path).await;
+    assert_eq!(latest["revision"], 2);
+    assert_eq!(latest["latest_revision"], 2);
+    assert_eq!(latest["content"], titled("Ei, weich", None));
+    assert!(latest["published_at"].as_u64() <= latest["revised_at"].as_u64());
+    // The first revision stays readable and unchanged.
+    let (status, old) = public(&app, &format!("{path}?revision=1")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(old["revision"], 1);
+    assert_eq!(old["latest_revision"], 2);
+    assert_eq!(old["content"]["title"], "Ei");
+    for (query, expected) in [
+        ("revision=3", StatusCode::NOT_FOUND),
+        ("revision=0", StatusCode::NOT_FOUND),
+        ("revision=x", StatusCode::BAD_REQUEST),
+        ("version=1", StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(
+            public(&app, &format!("{path}?{query}")).await.0,
+            expected,
+            "{query}"
+        );
+    }
+    // The correction is not an item of its own, and its uploader learns where it went.
+    let own = format!("/v1/recipes/{}", published_id("rec", &second));
+    assert_eq!(public(&app, &own).await.0, StatusCode::NOT_FOUND);
+    let (_, submission) = get(&app, &format!("/v1/submissions/{second}"), true).await;
+    assert_eq!(submission["published"], item.as_str());
+    assert_eq!(submission["revision"], 2);
+
+    // The same after a restart.
+    let again = app_in(dir_path("revisions"), Some("https://cdn.example"), 100, 100);
+    assert_eq!(public(&again, &path).await.1, latest);
+    assert_eq!(public(&again, "/v1/recipes").await.1, list);
+
+    // Withdrawing the correction shows the first revision again; numbers do not move.
+    let gone = json!({"reviewer": "me", "reason": "wrong"});
+    assert_eq!(withdraw(&app, &second, &gone).await.0, StatusCode::CREATED);
+    let (_, back) = public(&app, &path).await;
+    assert_eq!(back["revision"], 1);
+    assert_eq!(back["latest_revision"], 1);
+    assert_eq!(
+        public(&app, &format!("{path}?revision=2")).await.0,
+        StatusCode::GONE
+    );
+    let third = submitted(
+        &app,
+        RECIPES,
+        "revisions-key-0003",
+        &titled("Ei, hart", Some(&item)),
+    )
+    .await;
+    assert_eq!(accept(&app, &third, None).await.1["revision"], 3);
+    assert_eq!(public(&app, &path).await.1["revision"], 3);
+}
+
+#[tokio::test]
+async fn a_revision_needs_a_published_item_of_its_kind() {
+    let app = app("revision-target");
+    for (path, body, expected) in [
+        (RECIPES, titled("Ei", Some("rec-1")), "invalid_revises"),
+        (
+            RECIPES,
+            titled("Ei", Some(&format!("ing-{}", "0".repeat(32)))),
+            "invalid_revises",
+        ),
+        (
+            INGREDIENTS,
+            json!({"name": "Egg", "revises": "rec-x"}),
+            "invalid_revises",
+        ),
+    ] {
+        let (status, answer) = post(&app, path, "revision-target-0000", &body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+        assert_eq!(code(&answer), expected);
+    }
+
+    let first = submitted(&app, RECIPES, "revision-target-0001", &titled("Ei", None)).await;
+    accept(&app, &first, None).await;
+    let item = published_id("rec", &first);
+    let second = submitted(
+        &app,
+        RECIPES,
+        "revision-target-0002",
+        &titled("Ei 2", Some(&item)),
+    )
+    .await;
+    accept(&app, &second, None).await;
+
+    // Nothing published under the id, and a revision is not an item to revise.
+    let nothing = format!("rec-{}", "0".repeat(32));
+    let revision = published_id("rec", &second);
+    for (number, target) in [nothing, revision].iter().enumerate() {
+        let key = format!("revision-target-1{number:03}");
+        let id = submitted(&app, RECIPES, &key, &titled("Ei 3", Some(target))).await;
+        let (status, answer) = accept(&app, &id, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+        assert_eq!(code(&answer), "revision_target_not_published");
+        // The moderator can still publish it as a new item by dropping the link.
+        let (status, answer) = accept(&app, &id, Some(&titled("Ei 3", None))).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+        assert_eq!(answer["published"], published_id("rec", &id).as_str());
+        assert_eq!(answer["revision"], 1);
+    }
+
+    // A withdrawn item takes no further revision.
+    let gone = json!({"reviewer": "me", "reason": "wrong"});
+    withdraw(&app, &first, &gone).await;
+    withdraw(&app, &second, &gone).await;
+    assert_eq!(
+        public(&app, &format!("/v1/recipes/{item}")).await.0,
+        StatusCode::GONE
+    );
+    let late = submitted(
+        &app,
+        RECIPES,
+        "revision-target-0003",
+        &titled("Ei 4", Some(&item)),
+    )
+    .await;
+    assert_eq!(accept(&app, &late, None).await.0, StatusCode::CONFLICT);
+    // Rejecting it needs no published item.
+    let reject =
+        json!({"decision": "reject", "reviewer": "me", "reason": "The recipe was withdrawn"});
+    assert_eq!(decide(&app, &late, &reject).await.0, StatusCode::CREATED);
 }
