@@ -29,6 +29,8 @@ fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32
         read_token: None,
         micro_model: None,
         frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -176,6 +178,8 @@ async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
         read_token: None,
         micro_model: None,
         frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -574,6 +578,8 @@ async fn moderation_needs_its_own_secret() {
         read_token: None,
         micro_model: None,
         frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir("moderator-start"),
         cdn_origin: None,
         capacity: 1,
@@ -1255,6 +1261,8 @@ fn access_with(
         read_token: reader.map(str::to_owned),
         micro_model: None,
         frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir(name),
         cdn_origin: None,
         capacity: 10,
@@ -1705,6 +1713,8 @@ fn with_models(name: &str, micro: Option<ModelConfig>, frontier: Option<ModelCon
         read_token: None,
         micro_model: micro,
         frontier_model: frontier,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir(name),
         cdn_origin: None,
         capacity: 10,
@@ -1991,6 +2001,8 @@ fn model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start() {
                 model: model.to_owned(),
                 key: key.map(str::to_owned),
             }),
+            reads_per_minute: 0,
+            cors_origins: None,
             data_dir: dir("model-start"),
             cdn_origin: None,
             capacity: 1,
@@ -2007,4 +2019,195 @@ fn model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start() {
     assert_eq!("openai".parse(), Ok(ModelApi::OpenAi));
     assert_eq!("anthropic".parse(), Ok(ModelApi::Anthropic));
     assert!("ollama".parse::<ModelApi>().is_err());
+}
+
+fn read_side(name: &str, reads_per_minute: u32, cors: Option<&str>) -> Result<Router, String> {
+    router(Config {
+        upload_secret: Some(SECRET.to_owned()),
+        moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute,
+        cors_origins: cors.map(str::to_owned),
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+}
+
+#[tokio::test]
+async fn published_titles_can_be_searched() {
+    let app = app("search");
+    let mut ids = std::collections::BTreeMap::new();
+    for (number, title) in ["Rote Linsensuppe", "Linsensalat mit Feta", "Ofengemüse"]
+        .iter()
+        .enumerate()
+    {
+        let key = format!("search-key-{number:06}");
+        let id = submitted(&app, RECIPES, &key, &titled(title, None)).await;
+        accept(&app, &id, None).await;
+        ids.insert(*title, published_id("rec", &id));
+    }
+    let found = |query: &'static str| {
+        let app = app.clone();
+        async move {
+            let (status, list) = public(&app, &format!("/v1/recipes?{query}")).await;
+            assert_eq!(status, StatusCode::OK, "{query}");
+            let mut titles: Vec<String> = list["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| item["title"].as_str().unwrap().to_owned())
+                .collect();
+            titles.sort();
+            titles
+        }
+    };
+    // Part of a word, any case; every word must occur; other filters still apply.
+    assert_eq!(
+        found("q=linsen").await,
+        ["Linsensalat mit Feta", "Rote Linsensuppe"]
+    );
+    assert_eq!(found("q=LINSEN%20rote").await, ["Rote Linsensuppe"]);
+    assert_eq!(found("q=%20ofengem%C3%BCse%20").await, ["Ofengemüse"]);
+    assert_eq!(found("q=linsen&language=en").await, Vec::<String>::new());
+    assert_eq!(found("q=pizza").await, Vec::<String>::new());
+    for query in ["q=", "q=%20", "q=a&q=b", &format!("q={}", "a".repeat(101))] {
+        let (status, body) = public(&app, &format!("/v1/recipes?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(code(&body), "invalid_query");
+    }
+    // A revision is found by its own title, not by the one it replaced.
+    let item = &ids["Ofengemüse"];
+    let next = submitted(
+        &app,
+        RECIPES,
+        "search-key-revision",
+        &titled("Blechgemüse", Some(item)),
+    )
+    .await;
+    accept(&app, &next, None).await;
+    assert_eq!(found("q=ofen").await, Vec::<String>::new());
+    assert_eq!(found("q=blech").await, ["Blechgemüse"]);
+}
+
+#[tokio::test]
+async fn reading_has_a_ceiling_per_minute() {
+    let app = read_side("read-limit", 3, None).unwrap();
+    for path in ["/v1/recipes", "/v1/tags", "/v1/ingredients"] {
+        assert_eq!(public(&app, path).await.0, StatusCode::OK, "{path}");
+    }
+    let response = app
+        .clone()
+        .oneshot(Request::get("/v1/recipes").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(response.headers()["retry-after"], "60");
+    assert_eq!(code(&public(&app, "/v1/tags").await.1), "too_many_reads");
+    // Uploading, moderating and the service description are not readers.
+    assert_eq!(public(&app, "/health").await.0, StatusCode::OK);
+    assert_eq!(public(&app, "/openapi.json").await.0, StatusCode::OK);
+    assert_eq!(moderator(&app, QUEUE).await.0, StatusCode::OK);
+    submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+}
+
+async fn from_origin(
+    app: &Router,
+    request: axum::http::request::Builder,
+    origin: &str,
+) -> axum::response::Response {
+    app.clone()
+        .oneshot(
+            request
+                .header("origin", origin)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn browsers_of_configured_origins_may_call_the_api() {
+    const APP: &str = "https://app.example";
+    let header = |response: &axum::response::Response, name: &str| {
+        response
+            .headers()
+            .get(name)
+            .map(|value| value.to_str().unwrap().to_owned())
+    };
+    // Off by default: no header, and a preflight is just an unknown method.
+    let off = read_side("cors-off", 0, None).unwrap();
+    let response = from_origin(&off, Request::get("/v1/recipes"), APP).await;
+    assert_eq!(header(&response, "access-control-allow-origin"), None);
+
+    let listed = read_side(
+        "cors-list",
+        0,
+        Some("https://app.example, http://localhost:5173"),
+    )
+    .unwrap();
+    let response = from_origin(&listed, Request::get("/v1/recipes"), APP).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some(APP)
+    );
+    assert_eq!(header(&response, "vary").as_deref(), Some("origin"));
+    let response = from_origin(&listed, Request::get("/v1/recipes"), "https://evil.example").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(header(&response, "access-control-allow-origin"), None);
+    // The preflight of an upload or a moderation call, and an error answer, carry it too.
+    let preflight = Request::builder()
+        .method("OPTIONS")
+        .uri(RECIPES)
+        .header("access-control-request-method", "POST")
+        .header(
+            "access-control-request-headers",
+            "authorization,content-type,idempotency-key",
+        );
+    let response = from_origin(&listed, preflight, "http://localhost:5173").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some("http://localhost:5173")
+    );
+    assert_eq!(
+        header(&response, "access-control-allow-headers").as_deref(),
+        Some("authorization, content-type, idempotency-key")
+    );
+    let response = from_origin(&listed, Request::get(QUEUE), APP).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some(APP)
+    );
+
+    let any = read_side("cors-any", 0, Some("*")).unwrap();
+    let response = from_origin(
+        &any,
+        Request::get("/v1/recipes"),
+        "https://anything.example",
+    )
+    .await;
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some("*")
+    );
+    assert_eq!(header(&response, "access-control-allow-credentials"), None);
+
+    for wrong in [
+        "app.example",
+        "https://app.example/path",
+        "https://app.example/",
+        "ftp://x",
+        "https://a.example,",
+    ] {
+        assert!(read_side("cors-wrong", 0, Some(wrong)).is_err(), "{wrong}");
+    }
 }

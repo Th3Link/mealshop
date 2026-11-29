@@ -28,6 +28,8 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 | `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
 | `INTERDATA_CAPACITY` | `10000` | Buffered submissions after which uploads are refused. |
 | `INTERDATA_UPLOADS_PER_MINUTE` | `60` | New submissions per minute across all uploaders. |
+| `INTERDATA_READS_PER_MINUTE` | `6000` | Reads of published items and the vocabulary per minute across all readers; `0` switches the ceiling off. |
+| `INTERDATA_CORS_ORIGINS` | unset | Web origins whose pages may call the API from a browser: `*`, or a comma-separated list such as `https://app.example,http://localhost:5173`. Unset: no cross-origin headers. |
 
 ## Run in a container
 ```sh
@@ -381,8 +383,20 @@ curl https://<host>/v1/recipes/rec-<n>
 No secret is needed unless the operator limits reading (see Access). Lists are ordered by first
 publication, oldest first, and return `id`, `revision`, `published_at`, `revised_at`, `title`,
 `language` and `tags` of the newest revision. Repeat `tag` to require several; page with
-`limit` (1–100, default 50) and `after=<next>`. Ingredients work the same under
-`/v1/ingredients`.
+`limit` (1–100, default 50) and `after=<next>`. `q=<words>` keeps the items whose title
+contains every word; case is ignored and a word may be part of a longer one (`q=linsen` finds
+"Rote Linsensuppe"). Only the title of the newest revision is searched, not ingredients or
+steps, and nothing is ranked. Ingredients work the same under `/v1/ingredients`.
+
+Reading has one ceiling per minute for all readers together (`INTERDATA_READS_PER_MINUTE`);
+above it the answer is `429 too_many_reads` with `Retry-After: 60`. It protects the service
+and does not share it fairly: one busy client can use it up. Limit per client in the reverse
+proxy, which knows the client address.
+
+A web page on another origin can call the API only when its origin is listed in
+`INTERDATA_CORS_ORIGINS`. That covers the whole API including uploads and moderation,
+because the tokens travel in the `Authorization` header and never in cookies; a page can
+only use a token it was given. Credentials mode is not offered.
 
 One item holds:
 - `content`: the accepted version in the upload shape (the moderator's corrected version if

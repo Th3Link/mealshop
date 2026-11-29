@@ -25,6 +25,7 @@ use std::{
 
 const DEFAULT_PAGE: usize = 50;
 const MAX_PAGE: usize = 100;
+const MAX_SEARCH_BYTES: usize = 100;
 fn prefix(kind: Kind) -> &'static str {
     match kind {
         Kind::Recipe => "rec-",
@@ -90,6 +91,8 @@ struct Revision {
     /// False once a moderator withdrew it; it keeps its number.
     live: bool,
     title: String,
+    /// The title as it is searched: lower case, single spaces.
+    search: String,
     language: Option<String>,
     tags: Vec<String>,
 }
@@ -130,6 +133,8 @@ struct Filter {
     kind: Kind,
     tags: Vec<String>,
     language: Option<String>,
+    /// Words that must all occur in the title.
+    words: Vec<String>,
     after: Option<(u64, String)>,
     limit: usize,
 }
@@ -163,6 +168,7 @@ impl Index {
             decided_at: decision.decided_at,
             live,
             title: title.as_str().unwrap_or_default().to_owned(),
+            search: checks::normalize(title.as_str().unwrap_or_default()),
             language: content["language"].as_str().map(str::to_owned),
             tags: tags(rules, &content, &decision.report)
                 .into_iter()
@@ -254,6 +260,10 @@ impl Index {
             };
             if filter.tags.iter().any(|tag| !listing.tags.contains(tag))
                 || filter
+                    .words
+                    .iter()
+                    .any(|word| !listing.search.contains(word))
+                || filter
                     .language
                     .as_ref()
                     .is_some_and(|language| listing.language.as_ref() != Some(language))
@@ -294,6 +304,7 @@ fn filter(
         kind,
         tags: Vec::new(),
         language: None,
+        words: Vec::new(),
         after: None,
         limit: DEFAULT_PAGE,
     };
@@ -304,6 +315,15 @@ fn filter(
             "language" if filter.language.is_none() => {
                 filter.language = Some(value.to_ascii_lowercase());
             }
+            "q" if filter.words.is_empty()
+                && (1..=MAX_SEARCH_BYTES).contains(&value.trim().len()) =>
+            {
+                filter.words = checks::normalize(&value)
+                    .split(' ')
+                    .map(str::to_owned)
+                    .collect();
+            }
+            "q" => return Err("q must be 1–100 bytes of text and may be given once"),
             "after" => {
                 let cursor = value
                     .split_once('.')
@@ -320,7 +340,7 @@ fn filter(
             },
             _ => {
                 return Err(
-                    "Use tag=<id> (repeatable), language=<code>, after=<next> and limit=1–100",
+                    "Use tag=<id> (repeatable), language=<code>, q=<words in the title>, after=<next> and limit=1–100",
                 );
             }
         }

@@ -61,6 +61,9 @@ operator-configured endpoints. The micro stage runs by itself for lines the rule
 the frontier stage runs only on a moderator's request per submission. Both store
 suggestions and change nothing. Verified against a stand-in endpoint, not a real model.
 
+Read side (2026-11-29, ADR 0052): title search (`q`), a ceiling on reads per minute and
+cross-origin headers for configured web origins.
+
 Not implemented: contradiction rules for condition tags (10).
 Condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
@@ -238,7 +241,8 @@ These are acceptance criteria of that client feature and need its `ux-notes.md`.
 - Tags outside the vocabulary are not published. Since slices 5b and 5c nutrition and
   composition tags are published only when derived; condition tags stay declared.
 - A withdrawal is final and keeps the records on disk.
-- No search, no CORS headers, no rate limit on reading.
+- Since ADR 0052: search on titles only, one read ceiling for all readers, cross-origin
+  headers for configured origins. No search in ingredients or steps, no limit per client.
 
 ## UX notes
 Slice 3 is API-only. A moderator view in the web client (F43-MODERATION) is its own slice and

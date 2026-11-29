@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it, without a secret unless the operator limits reading to token holders (`INTERDATA_READ_ACCESS=token`). An operator may also set one general access token that is accepted wherever the upload or the moderator secret is. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it, and composition tags from the identity of the matched ingredients, by the rules in `GET /v1/tags`; only condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it, without a secret unless the operator limits reading to token holders (`INTERDATA_READ_ACCESS=token`). An operator may also set one general access token that is accepted wherever the upload or the moderator secret is. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it, and composition tags from the identity of the matched ingredients, by the rules in `GET /v1/tags`; only condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.\n\nReads of the published data set and the vocabulary share one ceiling per minute (`429 too_many_reads` with `Retry-After`). Cross-origin headers are sent only for the web origins the operator configured; tokens are sent in the `Authorization` header, never in cookies.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -387,6 +387,9 @@
           },
           "401": {
             "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         },
         "security": [
@@ -873,6 +876,17 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Words that must all occur in the title of the newest revision; case is ignored and a word may be part of a longer one. Once per request."
           }
         ],
         "responses": {
@@ -901,6 +915,9 @@
           },
           "401": {
             "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -983,6 +1000,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -1045,6 +1065,17 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Words that must all occur in the title of the newest revision; case is ignored and a word may be part of a longer one. Once per request."
           }
         ],
         "responses": {
@@ -1073,6 +1104,9 @@
           },
           "401": {
             "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -1155,6 +1189,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -1600,6 +1637,23 @@
             "schema": {
               "type": "string",
               "const": "Bearer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyReads": {
+        "description": "`too_many_reads`: the ceiling for all readers of this minute is reached.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
             }
           }
         },

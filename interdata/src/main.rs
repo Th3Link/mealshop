@@ -72,6 +72,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         cdn_origin: optional("INTERDATA_CDN_ORIGIN")?,
         capacity: number("INTERDATA_CAPACITY", 10_000)?,
         uploads_per_minute: number("INTERDATA_UPLOADS_PER_MINUTE", 60)?,
+        reads_per_minute: number("INTERDATA_READS_PER_MINUTE", 6000)?,
+        cors_origins: optional("INTERDATA_CORS_ORIGINS")?,
     })?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("Interdata listening on {}", listener.local_addr()?);

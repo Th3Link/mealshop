@@ -211,7 +211,8 @@ F43-ACCESS). Slice 5c derives the composition tags from a curated identity of ea
 ingredient (ADR 0049) and publishes them only when derived. A correction of a published item
 is an upload that names it and becomes its next revision when accepted (ADR 0050). The model stages exist as optional, operator-configured endpoints that only suggest
 (ADR 0051): a self-hosted micro model by itself, a frontier model per moderator approval;
-they were tested against a stand-in endpoint. Contradiction rules for condition tags are not
+they were tested against a stand-in endpoint. Published titles can be searched, reading has
+a ceiling per minute and web origins are admitted by configuration (ADR 0052). Contradiction rules for condition tags are not
 implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see

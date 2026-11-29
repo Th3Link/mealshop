@@ -16,8 +16,9 @@ mod store;
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path as Segment, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    extract::{DefaultBodyLimit, Path as Segment, Query, Request, State},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -84,6 +85,12 @@ pub struct Config {
     pub capacity: usize,
     /// New submissions accepted per minute across all uploaders.
     pub uploads_per_minute: u32,
+    /// Reads of the published data set and the vocabulary answered per minute across all
+    /// readers; 0 switches the ceiling off.
+    pub reads_per_minute: u32,
+    /// Web origins whose pages may call the API from a browser: `*` for any, or a
+    /// comma-separated list of origins. No cross-origin headers are sent without it.
+    pub cors_origins: Option<String>,
 }
 
 struct Shared {
@@ -92,6 +99,10 @@ struct Shared {
     general: Option<Vec<u8>>,
     reader: Option<Vec<u8>>,
     read_access: ReadAccess,
+    cors: Cors,
+    reads_per_minute: u32,
+    /// The minute being counted and the reads answered in it.
+    reads: Mutex<(u64, u32)>,
     micro: Option<models::Model>,
     frontier: Option<models::Model>,
     /// Submissions waiting for the automatic micro stage; absent without a micro model.
@@ -186,6 +197,9 @@ pub fn router(config: Config) -> Result<Router, String> {
         None => (None, None),
     };
     let shared = Arc::new(Shared {
+        cors: Cors::parse(config.cors_origins.as_deref())?,
+        reads_per_minute: config.reads_per_minute,
+        reads: Mutex::new((0, 0)),
         micro,
         frontier,
         micro_queue,
@@ -270,6 +284,7 @@ fn routes(shared: Arc<Shared>) -> Router {
             get(|s, h, p, q| published::read(s, h, p, q, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn_with_state(shared.clone(), cors))
         .with_state(shared)
 }
 
@@ -325,12 +340,125 @@ fn unread(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
                 &shared.reader,
             ],
         );
-    (!allowed).then(|| {
-        challenge(
+    if !allowed {
+        return Some(challenge(
             "access_token_required",
             "This service is not public: send a token as \"Authorization: Bearer <token>\"",
-        )
-    })
+        ));
+    }
+    // One ceiling for all readers: it protects the service, it does not share it fairly.
+    if shared.reads_per_minute > 0 {
+        let minute = now() / 60;
+        let mut reads = shared.reads.lock().ok()?;
+        if reads.0 != minute {
+            *reads = (minute, 0);
+        }
+        if reads.1 >= shared.reads_per_minute {
+            let mut response = problem(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_reads",
+                "Too many reads right now; try again in a minute",
+            );
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
+            return Some(response);
+        }
+        reads.1 += 1;
+    }
+    None
+}
+
+/// Which web origins may call the API from a browser.
+enum Cors {
+    Off,
+    Any,
+    Origins(Vec<String>),
+}
+
+impl Cors {
+    fn parse(setting: Option<&str>) -> Result<Self, String> {
+        match setting.map(str::trim) {
+            None | Some("") => Ok(Self::Off),
+            Some("*") => Ok(Self::Any),
+            Some(list) => list
+                .split(',')
+                .map(|origin| {
+                    let origin = origin.trim();
+                    // An origin is scheme, host and port: what a browser sends, no path.
+                    url::Url::parse(origin)
+                        .ok()
+                        .filter(|url| {
+                            matches!(url.scheme(), "http" | "https")
+                                && url.origin().ascii_serialization() == origin
+                        })
+                        .map(|_| origin.to_owned())
+                        .ok_or_else(|| {
+                            format!(
+                                "CORS origin \"{origin}\" is not an origin like https://app.example"
+                            )
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(Self::Origins),
+        }
+    }
+
+    /// The value of `Access-Control-Allow-Origin` for a request from this origin, if allowed.
+    fn allow(&self, origin: &HeaderValue) -> Option<HeaderValue> {
+        match self {
+            Self::Off => None,
+            Self::Any => Some(HeaderValue::from_static("*")),
+            Self::Origins(origins) => origins
+                .iter()
+                .any(|allowed| allowed.as_bytes() == origin.as_bytes())
+                .then(|| origin.clone()),
+        }
+    }
+}
+
+/// Lets pages of the configured origins call the API. Tokens travel in the `Authorization`
+/// header, never in cookies, so no credentials mode is offered.
+async fn cors(State(shared): State<Arc<Shared>>, request: Request, next: Next) -> Response {
+    let allowed = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|origin| shared.cors.allow(origin));
+    let preflight = request.method() == Method::OPTIONS
+        && request
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
+    let mut response = if preflight && allowed.is_some() {
+        let mut response = StatusCode::NO_CONTENT.into_response();
+        let headers = response.headers_mut();
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST, OPTIONS"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("authorization, content-type, idempotency-key"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        response
+    } else {
+        next.run(request).await
+    };
+    if let Some(origin) = allowed {
+        let headers = response.headers_mut();
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        headers.insert(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            HeaderValue::from_static("retry-after"),
+        );
+        if matches!(shared.cors, Cors::Origins(_)) {
+            headers.append(header::VARY, HeaderValue::from_static("origin"));
+        }
+    }
+    response
 }
 
 fn challenge(code: &str, message: &str) -> Response {
