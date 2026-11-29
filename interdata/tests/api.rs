@@ -1,4 +1,4 @@
-//! Acceptance tests for F43 slice 1 (criteria 1–4 and 13).
+//! Acceptance tests for F43 slices 1–3.
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
 use axum::{
@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use tower::ServiceExt;
 
 const SECRET: &str = "test-secret-test-secret-test-secret";
+const MODERATOR: &str = "moderator-secret-moderator-secret-x";
 
 fn dir(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("interdata-{}-{name}", std::process::id()));
@@ -22,6 +23,7 @@ fn dir(name: &str) -> PathBuf {
 fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32) -> Router {
     router(Config {
         upload_secret: SECRET.to_owned(),
+        moderator_secret: Some(MODERATOR.to_owned()),
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -163,6 +165,7 @@ async fn upload_needs_the_secret() {
 async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
     let config = |secret: &str, cdn: Option<&str>| Config {
         upload_secret: secret.to_owned(),
+        moderator_secret: None,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -450,6 +453,9 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
         [
             "/health",
             "/openapi.json",
+            "/v1/moderation/queue",
+            "/v1/moderation/submissions/{id}",
+            "/v1/moderation/submissions/{id}/decision",
             INGREDIENTS,
             RECIPES,
             "/v1/submissions/{id}",
@@ -473,4 +479,325 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
         }
     }
     assert_eq!(key, 3);
+
+    let decisions = &doc["paths"]["/v1/moderation/submissions/{id}/decision"]["post"]["requestBody"]
+        ["content"]["application/json"]["examples"];
+    for (name, example) in decisions.as_object().unwrap() {
+        key += 1;
+        let id = submitted(
+            &app,
+            RECIPES,
+            &format!("openapi-example-{key:04}"),
+            &recipe(),
+        )
+        .await;
+        let (status, body) = decide(&app, &id, &example["value"]).await;
+        assert_eq!(status, StatusCode::CREATED, "decision {name}: {body}");
+    }
+    assert_eq!(key, 6);
+}
+
+async fn moderator(app: &Router, path: &str) -> (StatusCode, Value) {
+    let request = Request::get(path)
+        .header("authorization", format!("Bearer {MODERATOR}"))
+        .body(Body::empty())
+        .unwrap();
+    send(app, request).await
+}
+
+async fn decide(app: &Router, id: &str, body: &Value) -> (StatusCode, Value) {
+    let request = Request::post(format!("/v1/moderation/submissions/{id}/decision"))
+        .header("authorization", format!("Bearer {MODERATOR}"))
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    send(app, request).await
+}
+
+async fn submitted(app: &Router, path: &str, key: &str, body: &Value) -> String {
+    let (status, answer) = post(app, path, key, body).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    answer["id"].as_str().unwrap().to_owned()
+}
+
+fn kinds(report: &Value) -> Vec<&str> {
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["kind"].as_str().unwrap())
+        .collect()
+}
+
+const QUEUE: &str = "/v1/moderation/queue";
+const NOBODY: &str = "sub-00000000000000000000000000000000";
+
+#[tokio::test]
+async fn moderation_needs_its_own_secret() {
+    let app = app("moderator-secret");
+    for secret in [None, Some(SECRET)] {
+        let mut request = Request::get(QUEUE);
+        if let Some(secret) = secret {
+            request = request.header("authorization", format!("Bearer {secret}"));
+        }
+        let (status, body) = send(&app, request.body(Body::empty()).unwrap()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(code(&body), "moderator_secret_required");
+    }
+    // The moderator secret does not admit uploads.
+    let request = Request::post(RECIPES)
+        .header("authorization", format!("Bearer {MODERATOR}"))
+        .header("content-type", "application/json")
+        .header("idempotency-key", KEY)
+        .body(Body::from(recipe().to_string()))
+        .unwrap();
+    assert_eq!(send(&app, request).await.0, StatusCode::UNAUTHORIZED);
+
+    let config = |moderator: Option<&str>| Config {
+        upload_secret: SECRET.to_owned(),
+        moderator_secret: moderator.map(str::to_owned),
+        data_dir: dir("moderator-start"),
+        cdn_origin: None,
+        capacity: 1,
+        uploads_per_minute: 1,
+    };
+    assert!(router(config(Some("short"))).is_err());
+    assert!(router(config(Some(SECRET))).is_err());
+    let off = router(config(None)).unwrap();
+    for path in [
+        QUEUE.to_owned(),
+        format!("/v1/moderation/submissions/{NOBODY}"),
+    ] {
+        let (status, body) = moderator(&off, &path).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(code(&body), "moderation_unavailable");
+    }
+}
+
+#[tokio::test]
+async fn queue_lists_undecided_submissions_with_their_open_findings() {
+    let app = app("queue");
+    let egg = json!({"license": "CC0-1.0", "title": "Ei", "ingredients": [{"text": "1 Ei"}]});
+    let lentil = json!({"name": "Red lentils"});
+    let mut ids = vec![
+        submitted(&app, RECIPES, "queue-key-00000001", &recipe()).await,
+        submitted(&app, RECIPES, "queue-key-00000002", &egg).await,
+        submitted(&app, INGREDIENTS, "queue-key-00000003", &lentil).await,
+    ];
+    ids.sort();
+
+    let (status, all) = moderator(&app, QUEUE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(all["pending"], 3);
+    assert_eq!(all["next"], Value::Null);
+    let rows = all["submissions"].as_array().unwrap();
+    let mut listed: Vec<&str> = rows.iter().map(|r| r["id"].as_str().unwrap()).collect();
+    listed.sort_unstable();
+    assert_eq!(listed, ids);
+    let soup = rows.iter().find(|r| r["title"] == "Linsensuppe").unwrap();
+    assert_eq!(soup["kind"], "recipe");
+    assert_eq!(soup["status"], "received");
+    assert_eq!(soup["settled"], false);
+    assert!(soup["open_findings"].as_u64().unwrap() > 0);
+    assert!(rows.iter().any(|r| r["title"] == "Red lentils"));
+    let (_, only) = moderator(&app, &format!("{QUEUE}?kind=ingredient")).await;
+    assert_eq!(only["submissions"].as_array().unwrap().len(), 1);
+    assert_eq!(only["submissions"][0]["title"], "Red lentils");
+
+    // Paging walks the same order without gaps or repeats.
+    let (_, first) = moderator(&app, &format!("{QUEUE}?limit=2")).await;
+    let first_rows = first["submissions"].as_array().unwrap();
+    assert_eq!(first_rows.len(), 2);
+    assert_eq!(first["next"], first_rows[1]["id"]);
+    let cursor = first["next"].as_str().unwrap();
+    let (_, second) = moderator(&app, &format!("{QUEUE}?limit=2&after={cursor}")).await;
+    assert_eq!(second["next"], Value::Null);
+    let paged: Vec<&Value> = first_rows
+        .iter()
+        .chain(second["submissions"].as_array().unwrap())
+        .map(|r| &r["id"])
+        .collect();
+    assert_eq!(paged, rows.iter().map(|r| &r["id"]).collect::<Vec<_>>());
+
+    // A cursor stays usable after its submission was decided.
+    let reject = json!({"decision": "reject", "reviewer": "test", "reason": "Duplicate"});
+    assert_eq!(decide(&app, cursor, &reject).await.0, StatusCode::CREATED);
+    let (_, rest) = moderator(&app, &format!("{QUEUE}?after={cursor}")).await;
+    assert_eq!(rest["submissions"], second["submissions"]);
+    assert_eq!(rest["pending"], 2);
+
+    for query in ["limit=0", "limit=101", "kind=soup", "page=2"] {
+        let (status, body) = moderator(&app, &format!("{QUEUE}?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(code(&body), "invalid_query");
+    }
+}
+
+#[tokio::test]
+async fn a_decision_is_final_and_its_reason_reaches_the_uploader() {
+    let app = app("decision");
+    let id = submitted(&app, RECIPES, KEY, &recipe()).await;
+    let back = json!({"decision": "return", "reviewer": "Test moderator", "reason": "Amounts are missing"});
+
+    let invalid: [(Value, &str); 6] = [
+        (
+            json!({"decision": "return", "reviewer": "x"}),
+            "reason_required",
+        ),
+        (
+            json!({"decision": "reject", "reviewer": "x"}),
+            "reason_required",
+        ),
+        (
+            json!({"decision": "reject", "reviewer": "x", "reason": "r", "content": recipe()}),
+            "invalid_decision",
+        ),
+        (
+            json!({"decision": "accept", "reviewer": ""}),
+            "invalid_decision",
+        ),
+        (
+            json!({"decision": "accept", "reviewer": "x", "publish": true}),
+            "invalid_decision",
+        ),
+        (
+            json!({"decision": "maybe", "reviewer": "x"}),
+            "invalid_decision",
+        ),
+    ];
+    for (body, expected) in &invalid {
+        let (status, answer) = decide(&app, &id, body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(code(&answer), *expected, "{body}");
+    }
+    let (status, answer) = decide(&app, NOBODY, &back).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(code(&answer), "submission_not_found");
+    assert_eq!(moderator(&app, QUEUE).await.1["pending"], 1);
+
+    let (status, answer) = decide(&app, &id, &back).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(answer["status"], "returned");
+    assert_eq!(answer["decision"]["decision"], "return");
+    assert_eq!(answer["decision"]["reviewer"], "Test moderator");
+    assert_eq!(answer["decision"]["content"], Value::Null);
+    assert_eq!(answer["decision"]["report"]["id"], id.as_str());
+
+    // The same decision again is a replay; another one is refused.
+    let (status, replay) = decide(&app, &id, &back).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(replay, answer);
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    let (status, body) = decide(&app, &id, &accept).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&body), "already_decided");
+
+    // Decisions survive a restart; the uploader reads status and reason, not the reviewer.
+    let restarted = app_in(dir_path("decision"), Some("https://cdn.example"), 100, 100);
+    assert_eq!(moderator(&restarted, QUEUE).await.1["pending"], 0);
+    let (_, seen) = get(&restarted, &format!("/v1/submissions/{id}"), true).await;
+    assert_eq!(seen["status"], "returned");
+    assert_eq!(seen["reason"], "Amounts are missing");
+    assert_eq!(seen["decided_at"], answer["decision"]["decided_at"]);
+    assert_eq!(seen["content"], recipe());
+    assert_eq!(seen.get("reviewer"), None);
+    let (status, again) = post(&restarted, RECIPES, KEY, &recipe()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(again["status"], "returned");
+}
+
+#[tokio::test]
+async fn accepting_keeps_the_upload_and_records_the_corrected_version_with_its_report() {
+    let app = app("accept");
+    let id = submitted(&app, RECIPES, KEY, &recipe()).await;
+    let mut corrected = recipe();
+    corrected["ingredients"] = json!([
+        {"text": "250 g Olivenöl", "ingredient_id": "olive-oil", "amount": "250", "unit": "g"}
+    ]);
+
+    // A correction must be a valid upload itself.
+    let mut unlicensed = corrected.clone();
+    unlicensed.as_object_mut().unwrap().remove("license");
+    let ruling = json!({"decision": "accept", "reviewer": "x", "content": unlicensed});
+    let (status, body) = decide(&app, &id, &ruling).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code(&body), "license_required");
+
+    let ruling = json!({
+        "decision": "accept",
+        "reviewer": "Test moderator",
+        "reason": "Fixed the ingredient",
+        "content": corrected
+    });
+    let (status, answer) = decide(&app, &id, &ruling).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    assert_eq!(answer["status"], "accepted");
+
+    let (status, seen) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(seen["status"], "accepted");
+    assert_eq!(seen["content"], recipe());
+    assert!(kinds(&seen["report"]).contains(&"unknown_ingredient_id"));
+    let decision = &seen["decision"];
+    assert_eq!(decision["content"], corrected);
+    assert_eq!(decision["reviewer"], "Test moderator");
+    let line = &decision["report"]["lines"][0];
+    assert_eq!(line["ingredient"]["status"], "matched");
+    assert_eq!(line["grams"], "250");
+    assert!(!kinds(&decision["report"]).contains(&"unknown_ingredient_id"));
+    assert!(decision["report"]["versions"]["catalogue"].is_string());
+    assert!(decision["report"]["versions"]["rules"].is_string());
+
+    // The stored upload is untouched; the decision is its own record.
+    let file = format!("{id}.json");
+    let stored = std::fs::read_to_string(dir_path("accept").join("submissions").join(&file));
+    let record: Value = serde_json::from_str(&stored.unwrap()).unwrap();
+    assert_eq!(record["original"], recipe().to_string());
+    assert_eq!(record["status"], "received");
+    assert!(dir_path("accept").join("decisions").join(&file).exists());
+
+    // Accepting without corrections decides on the upload as sent.
+    let plain = submitted(&app, RECIPES, "0123456789abcdef-2", &recipe()).await;
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    let (status, answer) = decide(&app, &plain, &accept).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(answer["decision"]["content"], Value::Null);
+    assert!(kinds(&answer["decision"]["report"]).contains(&"unknown_ingredient_id"));
+}
+
+#[tokio::test]
+async fn an_ingredient_without_a_source_is_accepted_as_an_identity_only() {
+    let app = app("identity");
+    let id = submitted(&app, INGREDIENTS, KEY, &json!({"name": "Bergkäse"})).await;
+    let with_values = json!({
+        "name": "Bergkäse",
+        "nutrients_per_100g": {"protein": {"amount": "27", "unit": "g"}}
+    });
+    let ruling = json!({"decision": "accept", "reviewer": "x", "content": with_values});
+    let (status, body) = decide(&app, &id, &ruling).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code(&body), "nutrients_need_source");
+
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    let (status, answer) = decide(&app, &id, &accept).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(kinds(&answer["decision"]["report"]).contains(&"identity_only"));
+}
+
+#[tokio::test]
+async fn capacity_counts_only_undecided_submissions() {
+    let app = app_in(dir("capacity-decided"), None, 1, 100);
+    let body = json!({"license": "CC0-1.0", "title": "Ei", "ingredients": [{"text": "1 Ei"}]});
+    let id = submitted(&app, RECIPES, KEY, &body).await;
+    let second = "0123456789abcdef-2";
+    assert_eq!(
+        post(&app, RECIPES, second, &body).await.0,
+        StatusCode::INSUFFICIENT_STORAGE
+    );
+    let reject = json!({"decision": "reject", "reviewer": "x", "reason": "Test"});
+    assert_eq!(decide(&app, &id, &reject).await.0, StatusCode::CREATED);
+    assert_eq!(
+        post(&app, RECIPES, second, &body).await.0,
+        StatusCode::CREATED
+    );
 }

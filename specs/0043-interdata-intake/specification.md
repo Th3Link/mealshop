@@ -28,8 +28,15 @@ Slice 2 (2026-11-29): the first check stage of criterion 5 (deterministic rules)
 7, and the vocabulary part of criterion 10, as a rule report per submission (ADR 0041). An
 `OpenAPI` description is served by the service.
 
-Not implemented: nutrition calculation and derived tags (8, 10), the model stages of 5, review
-(9, 11) and publication (12). Nothing is reviewed or published yet. See the
+Slice 3 (2026-11-29): the decision part of criterion 9 and criterion 11 as a moderation REST
+API behind a separate moderator secret (ADR 0044): a queue of undecided submissions, one
+final decision per submission (accept with an optional corrected version, reject or return
+with a reason), stored with the rule report of what was decided on. The uploader reads status
+and reason on the submission.
+
+Not implemented: nutrition calculation and derived tags (8, 10), the model stages of 5, and
+publication (12). An accepted submission is recorded but not yet readable as a published
+revision; criterion 9 is complete only with slice 4. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
@@ -59,7 +66,8 @@ a household boundary; AI checking is not implemented anywhere (F39 only records 
 
 ## Behaviour
 Criteria 1–4 and 13 are delivered with slice 1; 5 (rules stage), 6, 7 and the vocabulary of 10
-with slice 2. The rest remain proposals until their slice is Ready.
+with slice 2; the decisions of 9 and criterion 11 with slice 3. The rest remain proposals until
+their slice is Ready.
 
 ### Acceptance criteria
 1. Given an upload presenting the configured upload secret (F43-ADMISSION) and, for a recipe,
@@ -154,6 +162,13 @@ servers to consume the data set is a later slice.
   regulatory definition.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
 - Registration (F43-RIGHTS) blocks nothing yet.
+
+## Limits of slice 3
+- A decision is final; there is no undo and no second review.
+- `reviewer` is a stated name. One shared moderator secret cannot tell moderators apart.
+- "Returned" has no follow-up link: the uploader sends a corrected recipe as a new submission.
+- "The applied findings" of criterion 9 are recorded as the whole rule report of the accepted
+  version, not as a per-finding choice.
 
 ## UX notes
 Slice 3 is API-only. A moderator view in the web client (F43-MODERATION) is its own slice and

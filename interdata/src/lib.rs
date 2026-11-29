@@ -1,10 +1,13 @@
-//! Interdata: buffered intake and rule checks of shared Mealshop recipes and ingredients (F43).
+//! Interdata: buffered intake, rule checks and moderation of shared Mealshop recipes and
+//! ingredients (F43).
 //!
 //! Uploads are validated for shape and size and stored unchanged. A rule report can be read
-//! per submission. Nothing uploaded here is published; review is a later stage.
+//! per submission, and a moderator decides each one once. Nothing is readable as published
+//! data yet.
 mod checks;
 mod decimal;
 mod model;
+mod moderation;
 mod store;
 
 use axum::{
@@ -33,6 +36,8 @@ pub const MIN_SECRET_BYTES: usize = 32;
 pub struct Config {
     /// Shared secret every upload presents as a bearer token (F43-ADMISSION).
     pub upload_secret: String,
+    /// Secret a moderator presents as a bearer token; moderation is switched off without it.
+    pub moderator_secret: Option<String>,
     /// Directory that holds the submission buffer.
     pub data_dir: PathBuf,
     /// HTTPS origin image links must point to; image links are rejected while it is absent.
@@ -45,6 +50,7 @@ pub struct Config {
 
 struct Shared {
     secret: Vec<u8>,
+    moderator: Option<Vec<u8>>,
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
     store: Mutex<Store>,
@@ -53,7 +59,8 @@ struct Shared {
 /// Builds the HTTP API.
 ///
 /// # Errors
-/// Returns an operator-facing message when the secret is too short, the CDN origin is not a
+/// Returns an operator-facing message when a secret is too short, the moderator secret equals
+/// the upload secret, the CDN origin is not a
 /// plain HTTPS origin, the data directory cannot be prepared or the embedded reference data
 /// cannot be read.
 pub fn router(config: Config) -> Result<Router, String> {
@@ -61,6 +68,16 @@ pub fn router(config: Config) -> Result<Router, String> {
         return Err(format!(
             "The upload secret needs at least {MIN_SECRET_BYTES} bytes"
         ));
+    }
+    if let Some(moderator) = &config.moderator_secret {
+        if moderator.len() < MIN_SECRET_BYTES {
+            return Err(format!(
+                "The moderator secret needs at least {MIN_SECRET_BYTES} bytes"
+            ));
+        }
+        if *moderator == config.upload_secret {
+            return Err("The moderator secret must differ from the upload secret".to_owned());
+        }
     }
     let cdn = config
         .cdn_origin
@@ -78,6 +95,7 @@ pub fn router(config: Config) -> Result<Router, String> {
     .map_err(|e| format!("Cannot prepare the data directory: {e}"))?;
     let shared = Arc::new(Shared {
         secret: config.upload_secret.into_bytes(),
+        moderator: config.moderator_secret.map(String::into_bytes),
         cdn,
         rules: checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?,
         store: Mutex::new(store),
@@ -104,6 +122,12 @@ pub fn router(config: Config) -> Result<Router, String> {
         .route("/v1/submissions/{id}", get(read))
         .route("/v1/submissions/{id}/checks", get(report))
         .route("/v1/tags", get(tags))
+        .route("/v1/moderation/queue", get(moderation::queue))
+        .route("/v1/moderation/submissions/{id}", get(moderation::read))
+        .route(
+            "/v1/moderation/submissions/{id}/decision",
+            post(moderation::decide),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(shared))
 }
@@ -116,23 +140,47 @@ fn problem(status: StatusCode, code: &str, message: &str) -> Response {
         .into_response()
 }
 
-fn admitted(shared: &Shared, headers: &HeaderMap) -> bool {
+fn bearer(headers: &HeaderMap, secret: &[u8]) -> bool {
     headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.as_bytes().strip_prefix(b"Bearer "))
-        .is_some_and(|token| bool::from(token.ct_eq(&shared.secret)))
+        .is_some_and(|token| bool::from(token.ct_eq(secret)))
 }
 
-fn unauthorized() -> Response {
-    let mut response = problem(
-        StatusCode::UNAUTHORIZED,
-        "upload_secret_required",
-        "Send the upload secret as \"Authorization: Bearer <secret>\"",
-    );
+fn admitted(shared: &Shared, headers: &HeaderMap) -> bool {
+    bearer(headers, &shared.secret)
+}
+
+fn challenge(code: &str, message: &str) -> Response {
+    let mut response = problem(StatusCode::UNAUTHORIZED, code, message);
     response
         .headers_mut()
         .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
     response
+}
+
+fn unauthorized() -> Response {
+    challenge(
+        "upload_secret_required",
+        "Send the upload secret as \"Authorization: Bearer <secret>\"",
+    )
+}
+
+fn json_body(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
+        })
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 fn storage(error: &store::Error) -> Response {
@@ -162,6 +210,11 @@ fn storage(error: &store::Error) -> Response {
             StatusCode::NOT_FOUND,
             "submission_not_found",
             "No submission has this id",
+        ),
+        store::Error::Decided => problem(
+            StatusCode::CONFLICT,
+            "already_decided",
+            "This submission already has a different decision; decisions are final",
         ),
         store::Error::Storage => problem(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -202,15 +255,7 @@ async fn submit(
     if !admitted(&shared, &headers) {
         return unauthorized();
     }
-    let json_body = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
-        });
-    if !json_body {
+    if !json_body(&headers) {
         return problem(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             "json_required",
@@ -246,9 +291,7 @@ async fn submit(
             &invalid.message,
         );
     }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
+    let now = now();
     match with_store(shared, move |store| {
         store.submit(kind, &key, &original, now)
     })
@@ -271,12 +314,16 @@ async fn read(
         return unauthorized();
     }
     match with_store(shared, move |store| store.get(&id)).await {
-        Ok(record) => {
-            let Ok(content) = serde_json::from_str::<Value>(&record.original) else {
+        Ok(entry) => {
+            let Ok(content) = serde_json::from_str::<Value>(&entry.record.original) else {
                 return storage(&store::Error::Storage);
             };
-            let mut body = summary(&record);
+            let mut body = summary(&entry.record);
             body["content"] = content;
+            if let Some(decision) = entry.decision {
+                body["decided_at"] = json!(decision.decided_at);
+                body["reason"] = json!(decision.reason);
+            }
             Json(body).into_response()
         }
         Err(error) => storage(&error),
@@ -292,7 +339,7 @@ async fn report(
         return unauthorized();
     }
     match with_store(shared.clone(), move |store| store.get(&id)).await {
-        Ok(record) => match shared.rules.report(&record) {
+        Ok(entry) => match shared.rules.report(&entry.record) {
             Some(report) => Json(report).into_response(),
             None => storage(&store::Error::Storage),
         },

@@ -22,7 +22,7 @@ fn invalid<T>(code: &'static str, message: impl Into<String>) -> Result<T, Inval
     })
 }
 
-fn text(value: &str, max: usize) -> bool {
+pub(crate) fn text(value: &str, max: usize) -> bool {
     !value.trim().is_empty()
         && value.len() <= max
         && !value
