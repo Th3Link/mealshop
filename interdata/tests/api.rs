@@ -6,7 +6,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use mealshop_interdata::{Config, MAX_BODY_BYTES, router};
+use mealshop_interdata::{Config, MAX_BODY_BYTES, ReadAccess, router};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tower::ServiceExt;
@@ -22,8 +22,10 @@ fn dir(name: &str) -> PathBuf {
 
 fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32) -> Router {
     router(Config {
-        upload_secret: SECRET.to_owned(),
+        upload_secret: Some(SECRET.to_owned()),
         moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -164,8 +166,10 @@ async fn upload_needs_the_secret() {
 #[tokio::test]
 async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
     let config = |secret: &str, cdn: Option<&str>| Config {
-        upload_secret: secret.to_owned(),
+        upload_secret: Some(secret.to_owned()),
         moderator_secret: None,
+        access_token: None,
+        read_access: ReadAccess::Public,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -559,8 +563,10 @@ async fn moderation_needs_its_own_secret() {
     assert_eq!(send(&app, request).await.0, StatusCode::UNAUTHORIZED);
 
     let config = |moderator: Option<&str>| Config {
-        upload_secret: SECRET.to_owned(),
+        upload_secret: Some(SECRET.to_owned()),
         moderator_secret: moderator.map(str::to_owned),
+        access_token: None,
+        read_access: ReadAccess::Public,
         data_dir: dir("moderator-start"),
         cdn_origin: None,
         capacity: 1,
@@ -1175,4 +1181,181 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
             assert!(url.starts_with("https://eur-lex.europa.eu/"), "{tag}");
         }
     }
+}
+
+const GENERAL: &str = "general-token-general-token-general";
+
+fn access(
+    name: &str,
+    upload: Option<&str>,
+    moderator: Option<&str>,
+    general: Option<&str>,
+    read_access: ReadAccess,
+) -> Result<Router, String> {
+    router(Config {
+        upload_secret: upload.map(str::to_owned),
+        moderator_secret: moderator.map(str::to_owned),
+        access_token: general.map(str::to_owned),
+        read_access,
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+}
+
+async fn with_token(
+    app: &Router,
+    request: axum::http::request::Builder,
+    token: Option<&str>,
+    body: Option<&Value>,
+) -> (StatusCode, Value) {
+    let request = match token {
+        Some(token) => request.header("authorization", format!("Bearer {token}")),
+        None => request,
+    };
+    let request = request
+        .header("content-type", "application/json")
+        .header("idempotency-key", KEY);
+    let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
+    send(app, request.body(body).unwrap()).await
+}
+
+fn plain_recipe() -> Value {
+    json!({"license": "CC0-1.0", "title": "Ei", "ingredients": [{"text": "1 Ei"}]})
+}
+
+#[tokio::test]
+async fn one_access_token_runs_a_personal_service() {
+    let app = access("general", None, None, Some(GENERAL), ReadAccess::Public).unwrap();
+    let recipe = plain_recipe();
+
+    let (status, body) = with_token(&app, Request::post(RECIPES), None, Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(code(&body), "upload_secret_required");
+    let (status, _) = with_token(&app, Request::post(RECIPES), Some(SECRET), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (status, body) =
+        with_token(&app, Request::post(RECIPES), Some(GENERAL), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = body["id"].as_str().unwrap().to_owned();
+    let (status, _) = with_token(&app, Request::get("/v1/tags"), Some(GENERAL), None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // The same token moderates: no moderator secret is set and moderation is still on.
+    let (status, body) = with_token(&app, Request::get(QUEUE), None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(code(&body), "moderator_secret_required");
+    let (status, body) = with_token(&app, Request::get(QUEUE), Some(GENERAL), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["pending"], 1);
+    let (status, body) = with_token(
+        &app,
+        Request::post(format!("/v1/moderation/submissions/{id}/decision")),
+        Some(GENERAL),
+        Some(&json!({"decision": "accept", "reviewer": "me"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+
+    // Reading stays public unless the operator asks for a token.
+    let (status, body) = with_token(&app, Request::get("/v1/recipes"), None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["items"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_access_token_works_next_to_separate_secrets() {
+    let app = access(
+        "general-beside",
+        Some(SECRET),
+        Some(MODERATOR),
+        Some(GENERAL),
+        ReadAccess::Public,
+    )
+    .unwrap();
+    let recipe = plain_recipe();
+    for token in [SECRET, GENERAL] {
+        let (status, _) =
+            with_token(&app, Request::post(RECIPES), Some(token), Some(&recipe)).await;
+        assert!(status.is_success(), "{token}");
+    }
+    for (token, expected) in [
+        (MODERATOR, StatusCode::OK),
+        (GENERAL, StatusCode::OK),
+        (SECRET, StatusCode::UNAUTHORIZED),
+    ] {
+        let (status, _) = with_token(&app, Request::get(QUEUE), Some(token), None).await;
+        assert_eq!(status, expected, "{token}");
+    }
+    // The moderator secret still does not upload.
+    let (status, _) =
+        with_token(&app, Request::post(RECIPES), Some(MODERATOR), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn reading_can_be_limited_to_token_holders() {
+    let app = access(
+        "private",
+        Some(SECRET),
+        Some(MODERATOR),
+        Some(GENERAL),
+        ReadAccess::Token,
+    )
+    .unwrap();
+    let id = submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+    let (status, _) = decide(&app, &id, &json!({"decision": "accept", "reviewer": "me"})).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let item = format!("/v1/recipes/{}", published_id("rec", &id));
+
+    for path in [
+        "/v1/recipes",
+        "/v1/ingredients",
+        item.as_str(),
+        "/v1/ingredients/ing-0",
+    ] {
+        for wrong in [None, Some("wrong-token-wrong-token-wrong-token")] {
+            let (status, body) = with_token(&app, Request::get(path), wrong, None).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+            assert_eq!(code(&body), "access_token_required");
+        }
+    }
+    for token in [SECRET, MODERATOR, GENERAL] {
+        let (status, body) = with_token(&app, Request::get("/v1/recipes"), Some(token), None).await;
+        assert_eq!(status, StatusCode::OK, "{token}");
+        assert_eq!(body["items"].as_array().unwrap().len(), 1);
+        let (status, _) = with_token(&app, Request::get(&item), Some(token), None).await;
+        assert_eq!(status, StatusCode::OK, "{token}");
+    }
+    // What describes the service stays open.
+    for path in ["/health", "/openapi.json"] {
+        let (status, _) = with_token(&app, Request::get(path), None, None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+}
+
+#[test]
+fn access_settings_that_cannot_work_refuse_to_start() {
+    let start = |upload, moderator, general| {
+        access(
+            "access-start",
+            upload,
+            moderator,
+            general,
+            ReadAccess::Public,
+        )
+    };
+    // Nothing that admits an upload.
+    assert!(start(None, None, None).is_err());
+    assert!(start(None, Some(MODERATOR), None).is_err());
+    assert!(start(None, None, Some("short")).is_err());
+    // One value in two roles: the access token alone is the way to have one token.
+    assert!(start(Some(SECRET), None, Some(SECRET)).is_err());
+    assert!(start(Some(SECRET), Some(MODERATOR), Some(MODERATOR)).is_err());
+    assert!(start(None, None, Some(GENERAL)).is_ok());
+    assert_eq!("public".parse(), Ok(ReadAccess::Public));
+    assert_eq!("token".parse(), Ok(ReadAccess::Token));
+    assert!("open".parse::<ReadAccess>().is_err());
 }

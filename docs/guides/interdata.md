@@ -16,8 +16,10 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `INTERDATA_UPLOAD_SECRET` | required | Shared upload secret, at least 32 bytes. |
-| `INTERDATA_MODERATOR_SECRET` | unset | Moderator secret, at least 32 bytes, different from the upload secret. Unset: moderation answers `503`. |
+| `INTERDATA_UPLOAD_SECRET` | required unless `INTERDATA_ACCESS_TOKEN` is set | Shared upload secret, at least 32 bytes. |
+| `INTERDATA_MODERATOR_SECRET` | unset | Moderator secret, at least 32 bytes, different from the other secrets. Without it and without an access token moderation answers `503`. |
+| `INTERDATA_ACCESS_TOKEN` | unset | One general token, at least 32 bytes, accepted for uploading, moderating and reading. See Access. |
+| `INTERDATA_READ_ACCESS` | `public` | `public`: anyone reads the published data set. `token`: reading needs one of the configured tokens. |
 | `INTERDATA_LISTEN_ADDR` | `127.0.0.1:3100` | Listen address. Terminate TLS in front of it. |
 | `INTERDATA_DATA_DIR` | `var/interdata` | Submission buffer directory. |
 | `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
@@ -28,8 +30,8 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 ```sh
 docker compose -f deploy/interdata/compose.yaml --env-file /path/to/private.env up -d --build
 ```
-The private environment file sets `INTERDATA_UPLOAD_SECRET` and optionally
-`INTERDATA_MODERATOR_SECRET`,
+The private environment file sets `INTERDATA_UPLOAD_SECRET` or `INTERDATA_ACCESS_TOKEN` and
+optionally `INTERDATA_MODERATOR_SECRET`, `INTERDATA_READ_ACCESS`,
 `INTERDATA_CDN_ORIGIN`, `INTERDATA_CAPACITY`, `INTERDATA_UPLOADS_PER_MINUTE`,
 `INTERDATA_BIND_ADDR` (default `127.0.0.1`) and `INTERDATA_PORT` (default `3100`). The
 container speaks plain HTTP on that port: put a TLS-terminating reverse proxy for the public
@@ -40,10 +42,32 @@ file system. Without compose: `docker build -f interdata/Dockerfile .` from the 
 The upload secret admits uploads and identifies nobody; who uploaded what is not recorded. One process
 owns the data directory.
 
+## Access
+Two settings decide who may do what (customer decision F43-ACCESS):
+
+| Set-up | Settings | Upload | Moderation | Reading published items |
+|---|---|---|---|---|
+| Shared service (default) | `INTERDATA_UPLOAD_SECRET`, `INTERDATA_MODERATOR_SECRET` | upload secret | moderator secret | anyone |
+| Your own service, one token | `INTERDATA_ACCESS_TOKEN` | access token | access token | anyone |
+| Token only | either of the above plus `INTERDATA_READ_ACCESS=token` | as above | as above | any configured token |
+
+- The access token is accepted wherever the upload secret or the moderator secret is. It can
+  stand alone or next to them. Whoever holds it can publish and withdraw, so keep it to the
+  operator; it is not meant for an app that many people install.
+- With `INTERDATA_READ_ACCESS=token` the lists and items under `/v1/recipes` and
+  `/v1/ingredients` answer `401 access_token_required` without a token. The upload secret,
+  the moderator secret and the access token are all accepted for reading. `/health` and
+  `/openapi.json` stay open; they show no content.
+- The service refuses to start when neither an upload secret nor an access token is set, when
+  a secret is shorter than 32 bytes or when two of them are equal.
+- There is no setting that lets anyone upload or moderate without a token, and no read-only
+  token: reading with a token currently means holding one that can also upload.
+
 ## API
-Reading the published data set (`/v1/recipes`, `/v1/ingredients`) needs no secret. All other
+Reading the published data set (`/v1/recipes`, `/v1/ingredients`) needs no secret unless the
+operator set `INTERDATA_READ_ACCESS=token`. All other
 `/v1` requests need `Authorization: Bearer <secret>`: the upload secret, or the moderator
-secret under `/v1/moderation`. Uploads also need
+secret under `/v1/moderation`, or the access token for both (see Access). Uploads also need
 `Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
 underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
 
@@ -64,8 +88,8 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
 | `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |
 | `POST /v1/moderation/submissions/{id}/withdrawal` | Take an accepted submission out again. |
-| `GET /v1/recipes`, `GET /v1/ingredients` | Published items, no secret needed. |
-| `GET /v1/recipes/{id}`, `GET /v1/ingredients/{id}` | One published item, no secret needed. |
+| `GET /v1/recipes`, `GET /v1/ingredients` | Published items; no secret needed by default. |
+| `GET /v1/recipes/{id}`, `GET /v1/ingredients/{id}` | One published item; no secret needed by default. |
 
 Repeating an upload with the same key and body returns `200` and the first submission; the same
 key with a different body returns `409`. Errors are `{"error": {"code", "message"}}` with a
@@ -212,7 +236,8 @@ Composition tags (vegan, gluten-free …) are not derived yet.
 
 ## Moderation
 Set `INTERDATA_MODERATOR_SECRET` and send it as the bearer token. It must differ from the upload
-secret; keep it out of clients that upload.
+secret; keep it out of clients that upload. On a service of your own the access token does the
+same (see Access).
 
 ```sh
 curl -H "Authorization: Bearer $MODERATOR" https://<host>/v1/moderation/queue
@@ -252,7 +277,7 @@ in the data volume until the operator removes them.
 curl 'https://<host>/v1/recipes?tag=vegan&language=de'
 curl https://<host>/v1/recipes/rec-<n>
 ```
-No secret is needed. Lists are ordered oldest first and return `id`, `revision`,
+No secret is needed unless the operator limits reading (see Access). Lists are ordered oldest first and return `id`, `revision`,
 `published_at`, `title`, `language` and `tags`. Repeat `tag` to require several; page with
 `limit` (1–100, default 50) and `after=<next>`. Ingredients work the same under
 `/v1/ingredients`.

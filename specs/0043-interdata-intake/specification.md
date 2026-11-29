@@ -45,6 +45,9 @@ otherwise.
 Slice 5b (2026-11-29): the nutrition class of criterion 10 (ADR 0047). The four nutrition tags
 are derived by rules stated in the tag vocabulary and published only when derived.
 
+Access settings (2026-11-29, F43-ACCESS, ADR 0048): an optional general access token that
+uploads, moderates and reads, and an optional limit of reading to token holders.
+
 Not implemented: composition tags and contradiction rules for condition tags (10), which need
 diet and allergen identity in the catalogue, and the model stages of 5. Composition and
 condition tags are published as declared, marked as such. See the
@@ -180,10 +183,19 @@ servers to consume the data set is a later slice.
   consequences: the rules, the legal definitions for comparison and the limits are part of the
   tag vocabulary the API serves (ADR 0047), and the transparency requirement below binds every
   client feature that shows these tags.
+- **F43-ACCESS** (2026-11-29). The operator can choose how the service is reached. Customer
+  wording: settings for "access token only" and for "moderation and upload open, or rather
+  with one general token, so that one can run one's own recipe service". Built as two
+  optional settings: one general token for uploading, moderating and reading, and reading
+  limited to token holders. Recorded interpretation, to be corrected if wrong: "open" means
+  one general token, not a service without any token; "access token only" means that
+  reading needs a token too. F43-READ stays the default.
 
 ## Open customer decisions
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
 - Registration (F43-RIGHTS) blocks nothing yet.
+- A read-only token for clients of a token-only service (follow-up of F43-ACCESS) is not
+  built; nobody needs it before a client reads Interdata.
 
 ## Limits of slice 3
 - A decision is final; there is no undo and no second review.

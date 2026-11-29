@@ -1,4 +1,5 @@
-//! The published data set: accepted submissions, readable without a secret.
+//! The published data set: accepted submissions, readable without a secret unless the
+//! operator asks for a token.
 //!
 //! A published item is derived from the accepted decision and the submission it belongs to;
 //! nothing is copied. The index holds only what the list endpoints filter and show.
@@ -10,7 +11,7 @@ use crate::{
 use axum::{
     Json,
     extract::{Path as Segment, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use serde_json::{Value, json};
@@ -223,7 +224,15 @@ fn filter(
     Ok(filter)
 }
 
-pub(crate) fn list(shared: &Shared, kind: Kind, query: Vec<(String, String)>) -> Response {
+pub(crate) fn list(
+    shared: &Shared,
+    headers: &HeaderMap,
+    kind: Kind,
+    query: Vec<(String, String)>,
+) -> Response {
+    if let Some(response) = crate::unread(shared, headers) {
+        return response;
+    }
     let filter = match filter(shared, kind, query) {
         Ok(filter) => filter,
         Err(message) => return bad_query(message),
@@ -245,9 +254,13 @@ fn not_found() -> Response {
 
 pub(crate) async fn read(
     State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
     Segment(id): Segment<String>,
     kind: Kind,
 ) -> Response {
+    if let Some(response) = crate::unread(&shared, &headers) {
+        return response;
+    }
     let Some(submission) = submission_id(kind, &id) else {
         return not_found();
     };

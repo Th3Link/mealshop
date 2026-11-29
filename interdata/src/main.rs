@@ -25,9 +25,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(|| "127.0.0.1:3100".to_owned())
         .parse()?;
     let app = mealshop_interdata::router(mealshop_interdata::Config {
-        upload_secret: optional("INTERDATA_UPLOAD_SECRET")?
-            .ok_or("INTERDATA_UPLOAD_SECRET is required")?,
+        upload_secret: optional("INTERDATA_UPLOAD_SECRET")?,
         moderator_secret: optional("INTERDATA_MODERATOR_SECRET")?,
+        access_token: optional("INTERDATA_ACCESS_TOKEN")?,
+        read_access: optional("INTERDATA_READ_ACCESS")?.map_or(
+            Ok(mealshop_interdata::ReadAccess::Public),
+            |value| {
+                value
+                    .parse()
+                    .map_err(|e| format!("INTERDATA_READ_ACCESS: {e}"))
+            },
+        )?,
         data_dir: optional("INTERDATA_DATA_DIR")?
             .unwrap_or_else(|| "var/interdata".to_owned())
             .into(),

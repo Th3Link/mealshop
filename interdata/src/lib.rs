@@ -3,7 +3,8 @@
 //!
 //! Uploads are validated for shape and size and stored unchanged. A rule report can be read
 //! per submission, and a moderator decides each one once. Accepted submissions are readable
-//! without a secret as the published data set until a moderator withdraws them.
+//! as the published data set until a moderator withdraws them; the operator chooses whether
+//! that reading needs a token.
 mod checks;
 mod decimal;
 mod model;
@@ -33,12 +34,40 @@ pub const MAX_BODY_BYTES: usize = 262_144;
 /// Shortest accepted upload secret in bytes.
 pub const MIN_SECRET_BYTES: usize = 32;
 
+/// Who may read the published data set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadAccess {
+    /// Anyone, without a token (F43-READ).
+    Public,
+    /// Only a request that presents one of the configured tokens.
+    Token,
+}
+
+impl std::str::FromStr for ReadAccess {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "public" => Ok(Self::Public),
+            "token" => Ok(Self::Token),
+            _ => Err("Read access is \"public\" or \"token\"".to_owned()),
+        }
+    }
+}
+
 /// Operator configuration of one service instance.
 pub struct Config {
-    /// Shared secret every upload presents as a bearer token (F43-ADMISSION).
-    pub upload_secret: String,
-    /// Secret a moderator presents as a bearer token; moderation is switched off without it.
+    /// Shared secret an upload presents as a bearer token (F43-ADMISSION). Needed unless an
+    /// access token is set.
+    pub upload_secret: Option<String>,
+    /// Secret a moderator presents as a bearer token; without it and without an access token
+    /// moderation is switched off.
     pub moderator_secret: Option<String>,
+    /// One general token that admits uploading, moderating and reading (F43-ACCESS), for an
+    /// operator who runs the service for themselves.
+    pub access_token: Option<String>,
+    /// Whether reading the published data set needs a token.
+    pub read_access: ReadAccess,
     /// Directory that holds the submission buffer.
     pub data_dir: PathBuf,
     /// HTTPS origin image links must point to; image links are rejected while it is absent.
@@ -50,8 +79,10 @@ pub struct Config {
 }
 
 struct Shared {
-    secret: Vec<u8>,
+    secret: Option<Vec<u8>>,
     moderator: Option<Vec<u8>>,
+    general: Option<Vec<u8>>,
+    read_access: ReadAccess,
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
     store: Mutex<Store>,
@@ -59,29 +90,43 @@ struct Shared {
     published: Mutex<published::Index>,
 }
 
+/// Refuses access settings that cannot work or that give one value two roles.
+fn secrets(config: &Config) -> Result<(), String> {
+    let secrets = [
+        ("upload secret", &config.upload_secret),
+        ("moderator secret", &config.moderator_secret),
+        ("access token", &config.access_token),
+    ];
+    if config.upload_secret.is_none() && config.access_token.is_none() {
+        return Err("Set an upload secret or an access token".to_owned());
+    }
+    for (index, (name, secret)) in secrets.iter().enumerate() {
+        let Some(secret) = secret else { continue };
+        if secret.len() < MIN_SECRET_BYTES {
+            return Err(format!(
+                "The {name} needs at least {MIN_SECRET_BYTES} bytes"
+            ));
+        }
+        for (other, earlier) in &secrets[..index] {
+            if earlier.as_ref() == Some(secret) {
+                return Err(format!(
+                    "The {name} must differ from the {other}; one token for everything is the access token alone"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Builds the HTTP API.
 ///
 /// # Errors
-/// Returns an operator-facing message when a secret is too short, the moderator secret equals
-/// the upload secret, the CDN origin is not a
+/// Returns an operator-facing message when neither an upload secret nor an access token is
+/// set, a secret is too short, two secrets are equal, the CDN origin is not a
 /// plain HTTPS origin, the data directory cannot be prepared or the embedded reference data
 /// cannot be read.
 pub fn router(config: Config) -> Result<Router, String> {
-    if config.upload_secret.len() < MIN_SECRET_BYTES {
-        return Err(format!(
-            "The upload secret needs at least {MIN_SECRET_BYTES} bytes"
-        ));
-    }
-    if let Some(moderator) = &config.moderator_secret {
-        if moderator.len() < MIN_SECRET_BYTES {
-            return Err(format!(
-                "The moderator secret needs at least {MIN_SECRET_BYTES} bytes"
-            ));
-        }
-        if *moderator == config.upload_secret {
-            return Err("The moderator secret must differ from the upload secret".to_owned());
-        }
-    }
+    secrets(&config)?;
     let cdn = config
         .cdn_origin
         .as_deref()
@@ -102,8 +147,10 @@ pub fn router(config: Config) -> Result<Router, String> {
         .published(&mut |record, decision| index.insert(&rules, record, decision))
         .map_err(|e| format!("Cannot read the decisions: {e}"))?;
     let shared = Arc::new(Shared {
-        secret: config.upload_secret.into_bytes(),
+        secret: config.upload_secret.map(String::into_bytes),
         moderator: config.moderator_secret.map(String::into_bytes),
+        general: config.access_token.map(String::into_bytes),
+        read_access: config.read_access,
         cdn,
         rules,
         store: Mutex::new(store),
@@ -143,23 +190,27 @@ pub fn router(config: Config) -> Result<Router, String> {
         )
         .route(
             "/v1/recipes",
-            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
-                published::list(&s, Kind::Recipe, q)
-            }),
+            get(
+                |State(s): State<Arc<Shared>>, h: HeaderMap, Query(q)| async move {
+                    published::list(&s, &h, Kind::Recipe, q)
+                },
+            ),
         )
         .route(
             "/v1/recipes/{id}",
-            get(|s, p| published::read(s, p, Kind::Recipe)),
+            get(|s, h, p| published::read(s, h, p, Kind::Recipe)),
         )
         .route(
             "/v1/ingredients",
-            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
-                published::list(&s, Kind::Ingredient, q)
-            }),
+            get(
+                |State(s): State<Arc<Shared>>, h: HeaderMap, Query(q)| async move {
+                    published::list(&s, &h, Kind::Ingredient, q)
+                },
+            ),
         )
         .route(
             "/v1/ingredients/{id}",
-            get(|s, p| published::read(s, p, Kind::Ingredient)),
+            get(|s, h, p| published::read(s, h, p, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(shared))
@@ -173,15 +224,40 @@ fn problem(status: StatusCode, code: &str, message: &str) -> Response {
         .into_response()
 }
 
-fn bearer(headers: &HeaderMap, secret: &[u8]) -> bool {
-    headers
+/// Whether the request presents one of the given secrets. Every configured secret is
+/// compared, so the time taken does not tell which one matched.
+fn bearer(headers: &HeaderMap, secrets: &[&Option<Vec<u8>>]) -> bool {
+    let Some(token) = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.as_bytes().strip_prefix(b"Bearer "))
-        .is_some_and(|token| bool::from(token.ct_eq(secret)))
+    else {
+        return false;
+    };
+    secrets
+        .iter()
+        .filter_map(|secret| secret.as_deref())
+        .fold(false, |found, secret| {
+            found | bool::from(token.ct_eq(secret))
+        })
 }
 
 fn admitted(shared: &Shared, headers: &HeaderMap) -> bool {
-    bearer(headers, &shared.secret)
+    bearer(headers, &[&shared.secret, &shared.general])
+}
+
+/// The response that turns a reader of the published data set away, or `None`.
+fn unread(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
+    let allowed = shared.read_access == ReadAccess::Public
+        || bearer(
+            headers,
+            &[&shared.secret, &shared.moderator, &shared.general],
+        );
+    (!allowed).then(|| {
+        challenge(
+            "access_token_required",
+            "This service is not public: send a token as \"Authorization: Bearer <token>\"",
+        )
+    })
 }
 
 fn challenge(code: &str, message: &str) -> Response {
@@ -195,7 +271,7 @@ fn challenge(code: &str, message: &str) -> Response {
 fn unauthorized() -> Response {
     challenge(
         "upload_secret_required",
-        "Send the upload secret as \"Authorization: Bearer <secret>\"",
+        "Send the upload secret or the access token as \"Authorization: Bearer <secret>\"",
     )
 }
 

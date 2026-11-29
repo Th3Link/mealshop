@@ -25,17 +25,17 @@ const MAX_REASON_BYTES: usize = 1000;
 
 /// The response that turns a request away, or `None` for a moderator.
 fn refused(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
-    let Some(secret) = &shared.moderator else {
+    if shared.moderator.is_none() && shared.general.is_none() {
         return Some(problem(
             StatusCode::SERVICE_UNAVAILABLE,
             "moderation_unavailable",
-            "Moderation is switched off: the operator has not set a moderator secret",
+            "Moderation is switched off: the operator has set neither a moderator secret nor an access token",
         ));
-    };
-    (!crate::bearer(headers, secret)).then(|| {
+    }
+    (!crate::bearer(headers, &[&shared.moderator, &shared.general])).then(|| {
         challenge(
             "moderator_secret_required",
-            "Send the moderator secret as \"Authorization: Bearer <secret>\"",
+            "Send the moderator secret or the access token as \"Authorization: Bearer <secret>\"",
         )
     })
 }
