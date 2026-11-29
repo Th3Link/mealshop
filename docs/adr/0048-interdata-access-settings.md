@@ -1,4 +1,4 @@
-# ADR 0048: Interdata access is set by the operator: a general token and optional token-only reading
+# ADR 0048: Interdata access is set by the operator: a general token, optional token-only reading and a read token
 
 Status: Accepted for F43 (access settings)
 Date: 2026-11-29
@@ -20,8 +20,11 @@ upload open, or rather with one general token, so that one can run one's own rec
   protection. Not built; the customer named the general token as the intended form.
 - *A mode variable (`shared`, `personal`, `private`).* Readable, but each mode is only a
   combination of two independent questions.
-- *A separate read-only token.* The right tool for apps of a private service, but nobody asked
-  for one yet and no client reads Interdata.
+- *Token-only reading without a read-only token.* Fewer settings, but every reading client
+  would hold a token that can also upload or publish.
+- *Keep the tag vocabulary behind the upload secret.* It was so until now. A client that
+  shows published tags must show their rules from the vocabulary (F43-THRESHOLDS), and a
+  reading client has no upload secret.
 
 ## Decision
 - `INTERDATA_ACCESS_TOKEN` is an optional general token. It is accepted wherever the upload
@@ -30,6 +33,10 @@ upload open, or rather with one general token, so that one can run one's own rec
 - `INTERDATA_READ_ACCESS` is `public` (default, F43-READ unchanged) or `token`. With `token`
   the published lists and items need any configured token and answer
   `401 access_token_required` otherwise. `/health` and `/openapi.json` stay open.
+- `GET /v1/tags` follows the same rule as the published data set: public by default. The
+  vocabulary is part of the repository and holds nothing secret.
+- `INTERDATA_READ_TOKEN` is an optional token that only reads the published data set and the
+  vocabulary. It is refused at start while reading is public, where it would protect nothing.
 - At least one of upload secret and access token must be set. Every secret needs 32 bytes and
   no two may be equal; one token for everything is the access token alone.
 - All configured secrets a route accepts are compared in constant time, each of them on every
@@ -39,8 +46,9 @@ upload open, or rather with one general token, so that one can run one's own rec
 ## Consequences
 - A personal service has one token that can upload, publish and withdraw. It belongs to the
   operator, not into an app handed to others.
-- With token-only reading and no read-only token, a reading client holds a token that can also
-  upload. A read-only token is the follow-up when a client needs it.
+- One read token is shared by all reading clients; it identifies nobody and is changed for
+  all of them at once.
+- `GET /v1/tags` no longer answers `401 upload_secret_required` on a public service.
 - The error codes `upload_secret_required` and `moderator_secret_required` keep their names
   although the access token also satisfies them; their messages name both.
 - Registration (F43-RIGHTS) will replace the upload secret; these settings do not anticipate it.

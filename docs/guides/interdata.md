@@ -19,7 +19,8 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 | `INTERDATA_UPLOAD_SECRET` | required unless `INTERDATA_ACCESS_TOKEN` is set | Shared upload secret, at least 32 bytes. |
 | `INTERDATA_MODERATOR_SECRET` | unset | Moderator secret, at least 32 bytes, different from the other secrets. Without it and without an access token moderation answers `503`. |
 | `INTERDATA_ACCESS_TOKEN` | unset | One general token, at least 32 bytes, accepted for uploading, moderating and reading. See Access. |
-| `INTERDATA_READ_ACCESS` | `public` | `public`: anyone reads the published data set. `token`: reading needs one of the configured tokens. |
+| `INTERDATA_READ_ACCESS` | `public` | `public`: anyone reads the published data set and the tag vocabulary. `token`: reading needs one of the configured tokens. |
+| `INTERDATA_READ_TOKEN` | unset | Token that only reads, at least 32 bytes. Allowed only with `INTERDATA_READ_ACCESS=token`. |
 | `INTERDATA_LISTEN_ADDR` | `127.0.0.1:3100` | Listen address. Terminate TLS in front of it. |
 | `INTERDATA_DATA_DIR` | `var/interdata` | Submission buffer directory. |
 | `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
@@ -49,25 +50,28 @@ Two settings decide who may do what (customer decision F43-ACCESS):
 |---|---|---|---|---|
 | Shared service (default) | `INTERDATA_UPLOAD_SECRET`, `INTERDATA_MODERATOR_SECRET` | upload secret | moderator secret | anyone |
 | Your own service, one token | `INTERDATA_ACCESS_TOKEN` | access token | access token | anyone |
-| Token only | either of the above plus `INTERDATA_READ_ACCESS=token` | as above | as above | any configured token |
+| Token only | either of the above plus `INTERDATA_READ_ACCESS=token`, optionally `INTERDATA_READ_TOKEN` | as above | as above | any configured token |
 
 - The access token is accepted wherever the upload secret or the moderator secret is. It can
   stand alone or next to them. Whoever holds it can publish and withdraw, so keep it to the
   operator; it is not meant for an app that many people install.
 - With `INTERDATA_READ_ACCESS=token` the lists and items under `/v1/recipes` and
-  `/v1/ingredients` answer `401 access_token_required` without a token. The upload secret,
-  the moderator secret and the access token are all accepted for reading. `/health` and
+  `/v1/ingredients` and the vocabulary at `/v1/tags` answer `401 access_token_required`
+  without a token. Every configured token is accepted for reading. `/health` and
   `/openapi.json` stay open; they show no content.
+- `INTERDATA_READ_TOKEN` is the token to give to an app that only reads: it cannot upload,
+  see submissions or moderate. The service refuses to start with a read token while reading
+  is public, because it would protect nothing.
 - The service refuses to start when neither an upload secret nor an access token is set, when
   a secret is shorter than 32 bytes or when two of them are equal.
-- There is no setting that lets anyone upload or moderate without a token, and no read-only
-  token: reading with a token currently means holding one that can also upload.
+- There is no setting that lets anyone upload or moderate without a token.
 
 ## API
 Reading the published data set (`/v1/recipes`, `/v1/ingredients`) needs no secret unless the
 operator set `INTERDATA_READ_ACCESS=token`. All other
 `/v1` requests need `Authorization: Bearer <secret>`: the upload secret, or the moderator
-secret under `/v1/moderation`, or the access token for both (see Access). Uploads also need
+secret under `/v1/moderation`, or the access token for both (see Access). The tag vocabulary is read like
+the published data set. Uploads also need
 `Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
 underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
 
@@ -83,7 +87,7 @@ load it into an API client or a code generator. A test uploads every example in 
 | `POST /v1/submissions/ingredients` | Same for an ingredient. |
 | `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`; once decided also `decided_at` and `reason`. |
 | `GET /v1/submissions/{id}/checks` | The rule report, see below. |
-| `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations. |
+| `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations; no secret needed by default. |
 | `GET /v1/moderation/queue` | Undecided submissions, see Moderation. |
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
 | `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |

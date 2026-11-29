@@ -382,9 +382,24 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/AccessTokenRequired"
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ]
       }
     },
     "/v1/moderation/queue": {
@@ -782,6 +797,9 @@
         "security": [
           {},
           {
+            "readToken": []
+          },
+          {
             "accessToken": []
           },
           {
@@ -869,6 +887,9 @@
         "security": [
           {},
           {
+            "readToken": []
+          },
+          {
             "accessToken": []
           },
           {
@@ -934,6 +955,9 @@
         "summary": "Published ingredients, oldest first",
         "security": [
           {},
+          {
+            "readToken": []
+          },
           {
             "accessToken": []
           },
@@ -1021,6 +1045,9 @@
         "summary": "One published item",
         "security": [
           {},
+          {
+            "readToken": []
+          },
           {
             "accessToken": []
           },
@@ -1225,6 +1252,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The operator-configured general access token (`INTERDATA_ACCESS_TOKEN`): accepted for uploading, moderating and reading. Meant for an operator who runs the service for themselves."
+      },
+      "readToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The operator-configured read token (`INTERDATA_READ_TOKEN`): reads the published data set and the tag vocabulary on a service whose reading needs a token, and nothing else."
       }
     },
     "parameters": {

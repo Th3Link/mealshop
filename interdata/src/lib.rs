@@ -66,8 +66,10 @@ pub struct Config {
     /// One general token that admits uploading, moderating and reading (F43-ACCESS), for an
     /// operator who runs the service for themselves.
     pub access_token: Option<String>,
-    /// Whether reading the published data set needs a token.
+    /// Whether reading the published data set and the tag vocabulary needs a token.
     pub read_access: ReadAccess,
+    /// Token that only reads, for clients of a service whose reading needs a token.
+    pub read_token: Option<String>,
     /// Directory that holds the submission buffer.
     pub data_dir: PathBuf,
     /// HTTPS origin image links must point to; image links are rejected while it is absent.
@@ -82,6 +84,7 @@ struct Shared {
     secret: Option<Vec<u8>>,
     moderator: Option<Vec<u8>>,
     general: Option<Vec<u8>>,
+    reader: Option<Vec<u8>>,
     read_access: ReadAccess,
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
@@ -96,7 +99,14 @@ fn secrets(config: &Config) -> Result<(), String> {
         ("upload secret", &config.upload_secret),
         ("moderator secret", &config.moderator_secret),
         ("access token", &config.access_token),
+        ("read token", &config.read_token),
     ];
+    if config.read_token.is_some() && config.read_access == ReadAccess::Public {
+        return Err(
+            "A read token has no effect while reading is public; set read access to \"token\" or remove it"
+                .to_owned(),
+        );
+    }
     if config.upload_secret.is_none() && config.access_token.is_none() {
         return Err("Set an upload secret or an access token".to_owned());
     }
@@ -150,6 +160,7 @@ pub fn router(config: Config) -> Result<Router, String> {
         secret: config.upload_secret.map(String::into_bytes),
         moderator: config.moderator_secret.map(String::into_bytes),
         general: config.access_token.map(String::into_bytes),
+        reader: config.read_token.map(String::into_bytes),
         read_access: config.read_access,
         cdn,
         rules,
@@ -245,12 +256,18 @@ fn admitted(shared: &Shared, headers: &HeaderMap) -> bool {
     bearer(headers, &[&shared.secret, &shared.general])
 }
 
-/// The response that turns a reader of the published data set away, or `None`.
+/// The response that turns a reader of the published data set or the vocabulary away, or
+/// `None`.
 fn unread(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
     let allowed = shared.read_access == ReadAccess::Public
         || bearer(
             headers,
-            &[&shared.secret, &shared.moderator, &shared.general],
+            &[
+                &shared.secret,
+                &shared.moderator,
+                &shared.general,
+                &shared.reader,
+            ],
         );
     (!allowed).then(|| {
         challenge(
@@ -469,8 +486,9 @@ async fn report(
 }
 
 async fn tags(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
-    if !admitted(&shared, &headers) {
-        return unauthorized();
+    // The vocabulary explains the tags of published items, so it is read like them.
+    if let Some(response) = unread(&shared, &headers) {
+        return response;
     }
     Json(shared.rules.vocabulary()).into_response()
 }

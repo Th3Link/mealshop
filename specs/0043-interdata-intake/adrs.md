@@ -104,3 +104,5 @@ The customer asked for settings: "with access token only", and "moderation and u
 rather with one general token, so that one can run one's own recipe service". Built as an
 optional general access token and optional token-only reading (ADR 0048). A service without
 any token for upload or moderation was not built.
+Added as proposals: a token that only reads, and the tag vocabulary read like the published
+data set.

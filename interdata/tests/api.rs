@@ -26,6 +26,7 @@ fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32
         moderator_secret: Some(MODERATOR.to_owned()),
         access_token: None,
         read_access: ReadAccess::Public,
+        read_token: None,
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -170,6 +171,7 @@ async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
         moderator_secret: None,
         access_token: None,
         read_access: ReadAccess::Public,
+        read_token: None,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -422,11 +424,8 @@ async fn rule_report_is_read_per_submission_and_changes_nothing() {
 #[tokio::test]
 async fn tag_vocabulary_is_listed() {
     let app = app("tags");
-    assert_eq!(
-        get(&app, "/v1/tags", false).await.0,
-        StatusCode::UNAUTHORIZED
-    );
-    let (status, body) = get(&app, "/v1/tags", true).await;
+    // The vocabulary explains published tags and is read like the published data set.
+    let (status, body) = get(&app, "/v1/tags", false).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["version"], "interdata-tags-2");
     let tags = body["tags"].as_array().unwrap();
@@ -567,6 +566,7 @@ async fn moderation_needs_its_own_secret() {
         moderator_secret: moderator.map(str::to_owned),
         access_token: None,
         read_access: ReadAccess::Public,
+        read_token: None,
         data_dir: dir("moderator-start"),
         cdn_origin: None,
         capacity: 1,
@@ -1192,11 +1192,25 @@ fn access(
     general: Option<&str>,
     read_access: ReadAccess,
 ) -> Result<Router, String> {
+    access_with(name, upload, moderator, general, read_access, None)
+}
+
+const READER: &str = "reader-token-reader-token-reader-tok";
+
+fn access_with(
+    name: &str,
+    upload: Option<&str>,
+    moderator: Option<&str>,
+    general: Option<&str>,
+    read_access: ReadAccess,
+    reader: Option<&str>,
+) -> Result<Router, String> {
     router(Config {
         upload_secret: upload.map(str::to_owned),
         moderator_secret: moderator.map(str::to_owned),
         access_token: general.map(str::to_owned),
         read_access,
+        read_token: reader.map(str::to_owned),
         data_dir: dir(name),
         cdn_origin: None,
         capacity: 10,
@@ -1315,6 +1329,7 @@ async fn reading_can_be_limited_to_token_holders() {
         "/v1/ingredients",
         item.as_str(),
         "/v1/ingredients/ing-0",
+        "/v1/tags",
     ] {
         for wrong in [None, Some("wrong-token-wrong-token-wrong-token")] {
             let (status, body) = with_token(&app, Request::get(path), wrong, None).await;
@@ -1355,7 +1370,72 @@ fn access_settings_that_cannot_work_refuse_to_start() {
     assert!(start(Some(SECRET), None, Some(SECRET)).is_err());
     assert!(start(Some(SECRET), Some(MODERATOR), Some(MODERATOR)).is_err());
     assert!(start(None, None, Some(GENERAL)).is_ok());
+    // A read token that protects nothing, or that is another secret again.
+    let reader = |read_access, reader| {
+        access_with(
+            "access-start",
+            Some(SECRET),
+            None,
+            None,
+            read_access,
+            Some(reader),
+        )
+    };
+    assert!(reader(ReadAccess::Public, READER).is_err());
+    assert!(reader(ReadAccess::Token, SECRET).is_err());
+    assert!(reader(ReadAccess::Token, "short").is_err());
+    assert!(reader(ReadAccess::Token, READER).is_ok());
     assert_eq!("public".parse(), Ok(ReadAccess::Public));
     assert_eq!("token".parse(), Ok(ReadAccess::Token));
     assert!("open".parse::<ReadAccess>().is_err());
+}
+
+#[tokio::test]
+async fn a_read_token_reads_and_does_nothing_else() {
+    let app = access_with(
+        "reader",
+        Some(SECRET),
+        Some(MODERATOR),
+        None,
+        ReadAccess::Token,
+        Some(READER),
+    )
+    .unwrap();
+    let id = submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+    let (status, _) = decide(&app, &id, &json!({"decision": "accept", "reviewer": "me"})).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let item = format!("/v1/recipes/{}", published_id("rec", &id));
+
+    for path in ["/v1/recipes", "/v1/ingredients", item.as_str(), "/v1/tags"] {
+        let (status, _) = with_token(&app, Request::get(path), Some(READER), None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+    let submission = format!("/v1/submissions/{id}");
+    let checks = format!("/v1/submissions/{id}/checks");
+    let moderated = format!("/v1/moderation/submissions/{id}");
+    for path in [
+        submission.as_str(),
+        checks.as_str(),
+        QUEUE,
+        moderated.as_str(),
+    ] {
+        let (status, _) = with_token(&app, Request::get(path), Some(READER), None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+    }
+    let (status, _) = with_token(
+        &app,
+        Request::post(RECIPES),
+        Some(READER),
+        Some(&plain_recipe()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = with_token(
+        &app,
+        Request::post(format!("/v1/moderation/submissions/{id}/withdrawal")),
+        Some(READER),
+        Some(&json!({"reviewer": "me", "reason": "no"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }

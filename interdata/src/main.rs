@@ -36,6 +36,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     .map_err(|e| format!("INTERDATA_READ_ACCESS: {e}"))
             },
         )?,
+        read_token: optional("INTERDATA_READ_TOKEN")?,
         data_dir: optional("INTERDATA_DATA_DIR")?
             .unwrap_or_else(|| "var/interdata".to_owned())
             .into(),
