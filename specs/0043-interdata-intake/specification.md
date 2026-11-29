@@ -159,12 +159,10 @@ servers to consume the data set is a later slice.
   no web app of its own. If it gets a user interface, that is a view in the existing web
   client: the Nextcloud `ExApp` shell or the standalone shell (F22, ADR 0007). Whether there
   will be one is not decided.
+- **F43-READ** (2026-11-29). Anyone may read the published data set; the read endpoints need
+  no secret.
 
 ## Open customer decisions
-- **F43-READ** (blocks nothing): slice 4 serves the published data set without a secret,
-  because the recipes are CC0 and apps would otherwise ship a secret that also admits
-  uploads. Proposal until the customer confirms; the alternative is a secret check on the
-  four read routes.
 - **F43-THRESHOLDS** (blocks slice 5): the rule behind each nutrition tag; "low carb" has no
   regulatory definition.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.

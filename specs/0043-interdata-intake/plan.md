@@ -42,7 +42,6 @@ exists), registration (F43-RIGHTS, replaces the upload secret), and the CDN.
 ## Decisions that block a slice
 | ID | Blocks | Whose | Proposal |
 |---|---|---|---|
-| F43-READ: may anyone read the published data set | — (slice 4 assumes yes) | Customer | Yes: the recipes are CC0 and apps then need no secret (ADR 0045). |
 | F43-THRESHOLDS: what "low carb", "high-protein" … mean | 5 | Customer | EU Regulation 1924/2006 annex where it defines the claim; "low carb" has no such definition and needs the customer's rule. |
 | F43-MODELS: micro model, its host, the frontier provider | 6, 7 | Customer | Open; the order is decided (F43-AI). |
 

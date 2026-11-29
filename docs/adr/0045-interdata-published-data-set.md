@@ -1,7 +1,6 @@
 # ADR 0045: Interdata publishes accepted decisions directly, read without a secret
 
-Status: Accepted for F43 slice 4; public reading is a proposal until the customer confirms it
-(F43-READ)
+Status: Accepted for F43 slice 4; public reading confirmed by the customer (F43-READ)
 Date: 2026-11-29
 
 ## Context
@@ -33,7 +32,7 @@ a rights complaint.
   Every item is `revision` 1. A changed recipe is a new submission and a new item; revisions
   of one item are not built.
 - `GET /v1/recipes`, `/v1/recipes/{id}`, `/v1/ingredients`, `/v1/ingredients/{id}` need no
-  secret (proposal F43-READ). They never return the reviewer, the moderator's reason or the
+  secret (customer decision F43-READ, 2026-11-29). They never return the reviewer, the moderator's reason or the
   upload as sent when it was corrected.
 - Published tags are the declared tags that are in the vocabulary, each marked
   `basis: "declared"`. Tags outside the vocabulary are not published. Nothing is derived or
@@ -59,5 +58,3 @@ a rights complaint.
   data volume, not an API call.
 - The rule report of an item is the one from acceptance; it is not recomputed when the
   catalogue changes.
-- If the customer decides against public reading, the four routes get a secret check; nothing
-  else changes.

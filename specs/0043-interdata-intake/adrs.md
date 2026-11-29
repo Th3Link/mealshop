@@ -57,6 +57,10 @@ Options that were offered:
   repository; merging publishes. No tool at all, but ties the data set to GitHub and makes
   every submission public before review.
 
+## Customer decision F43-READ (2026-11-29)
+Offered: A, read without a secret; B, read with the upload secret; C, a separate read secret.
+The customer chose **A**. Recorded in ADR 0045.
+
 ## Proposals (not accepted)
 - **Reuse the existing shapes.** Raw uploads use the `imports::Candidate` shape; accepted recipes
   use the existing recipe/line/quantity shape plus `tags` and `image_links`. Household servers
