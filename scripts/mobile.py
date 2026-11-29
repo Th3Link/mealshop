@@ -195,7 +195,7 @@ def integration(arguments):
     global SERIAL
     local = "--local" in arguments
     host_gpu = "--host-gpu" in arguments
-    # Local evidence only: fetches the pinned speech model (about 60 MB) from its upstream.
+    # Local evidence only: fetches the pinned speech model (about 60 MB) from the mirror.
     dictation = "--dictation" in arguments
     arguments = [value for value in arguments if value not in ("--local","--host-gpu","--dictation")]
     target = "app_only_test.dart" if local else "dictation_test.dart" if dictation else "shopping_smoke_test.dart"

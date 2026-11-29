@@ -13,7 +13,8 @@ of 2026-11-29; everything else is not implemented.
       pinned engine build, consented resumable model download with checksum, microphone purpose
       and permission, review before insertion, removal under More → Privacy, licence notices.
 - [ ] Dictation into the paste field of the Add-recipe assistant (needs slice A).
-- [ ] Handset timing and memory, `TalkBack`, real voices; customer mirror for the model.
+- [ ] Handset timing and memory, `TalkBack`, real voices.
+- [x] Customer mirror for the speech models (FL-MIRROR B).
 - [ ] Slice C: handwriting model, if the measurement supports it.
 - [ ] Guide, licence notices, emulator and handset evidence.
 
@@ -31,14 +32,14 @@ microphone recording and the Android permission dialog, a physical handset (spee
 ARM), `TalkBack`, real voices and kitchen noise, and CI, which builds the library but does not
 download a model.
 
-## Customer decisions
+Mirror, 2026-11-29: both files on `models.luehr.dev` answer a range request with `206` and
+the pinned sizes; `python3 scripts/mobile.py integration --dictation --host-gpu` passed with
+both models downloaded from the mirror (interrupted and resumed, checksum verified, offline
+recognition, removal).
 
-Open: FL-MIRROR-URL — the HTTPS address under which the customer serves the two model files
-(`docs/guides/mobile.md`, "Mirror the speech models"). Until it is known the app keeps
-downloading from the pinned upstream revision; the switch is one URL per model in `speech.json`
-and `lib/capture/dictation.dart` plus the source named on the download sheet.
+## Customer decisions
 
 Answered 2026-11-28: FL-MODELS — B, fetched once after explicit consent (adrs D3).
 Answered 2026-11-29: FL-SPEECH — A, both speech models stay on offer (ADR 0046).
-Answered 2026-11-29: FL-MIRROR — B, the models are served from the customer's server (not
-implemented yet, see above).
+Answered 2026-11-29: FL-MIRROR — B, the models are served from the customer's server,
+`https://models.luehr.dev/<model>/1/<sha256>` (delivered; `docs/guides/mobile.md`).

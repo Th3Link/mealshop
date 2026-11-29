@@ -47,9 +47,10 @@ download resumes with HTTP range requests, is limited to the pinned size, verifi
 use and deleted on a mismatch. Models live in the app's no-backup storage, are not part of an
 encrypted backup and can be removed under **More → Privacy**. If both are present the more
 accurate one is used. The customer decided to serve the two files from their own server
-(FL-MIRROR B, 2026-11-29). Until its address is known the app still downloads from the upstream
-revision; the switch is one URL per model, with unchanged size and checksum, so a mirror cannot
-substitute a different file.
+(FL-MIRROR B, 2026-11-29): the app downloads from `https://models.luehr.dev/<model>/1/<sha256>`
+and names that host on the consent sheet. Size and checksum are unchanged, so the mirror cannot
+substitute a different file; the upstream revision each file was copied from stays recorded as
+`source` in `speech.json`.
 
 Recording uses Android `AudioRecord` at 16 kHz mono for at most two minutes, in memory only. The
 microphone permission is requested at first use after the purpose is shown; refusing it or the
@@ -101,5 +102,5 @@ time and memory are not measured yet.
 - Numbers and ingredient names are the typical errors; every use is reviewed by the user, and
   dictated text gets no special trust in the reader or the allergy rules.
 - The engine and model are updated only by changing the pins, rebuilding and re-measuring.
-- Open: handset timing and memory, `TalkBack` on a device, real voices and kitchen noise, the
-  mirror address, and dictation into the future Add-recipe assistant (F42 slice A).
+- Open: handset timing and memory, `TalkBack` on a device, real voices and kitchen noise, and
+  dictation into the future Add-recipe assistant (F42 slice A).
