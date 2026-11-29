@@ -8,8 +8,9 @@ plausibility-checked and labelled unverified; uploads are open to registered use
 authorship, registration itself being separate and undecided; checks escalate from rules to a
 self-hosted micro model to a moderator-approved frontier model; a fixed operator-configured
 upload secret admits uploads until registration exists. Slice 1 delivers intake and buffering
-only ([guide](guides/interdata.md), ADR 0040); checking, review, publication and deployment are
-not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
+([guide](guides/interdata.md), ADR 0040) and runs at the customer's `mealshoprecipes.luehr.dev`;
+slice 2 adds a rule report per submission and a closed tag vocabulary (ADR 0041). Nutrition,
+derived tags, model checks, moderation and publication are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see
 [F43](../specs/0043-interdata-intake/specification.md).

@@ -1,0 +1,785 @@
+//! Stage 1 of the check pipeline: deterministic rules (F43 slice 2).
+//!
+//! A report is a pure function of the stored upload and the embedded reference data, so it is
+//! computed on request and not stored. Findings are suggestions; the submission is never
+//! changed. Whatever the rules cannot settle is marked `open` for a later stage or a reviewer.
+use crate::{
+    decimal::Micro,
+    model,
+    store::{Kind, Record},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Version of the rule set; part of every report so that results stay attributable.
+pub(crate) const RULES_VERSION: &str = "interdata-rules-1";
+const STAGE: &str = "rules";
+/// A line above this mass per serving is flagged for a second look. A heuristic, not a limit.
+const GRAMS_PER_SERVING_FLAG: u32 = 2000;
+
+#[derive(Deserialize)]
+struct CatalogueFile {
+    version: String,
+    ingredients: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+struct Entry {
+    id: String,
+    name: String,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    translations: BTreeMap<String, Translation>,
+    #[serde(default)]
+    nutrients: BTreeMap<String, Amount>,
+}
+
+#[derive(Deserialize)]
+struct Translation {
+    name: Option<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Amount {
+    amount: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ConversionFile {
+    version: String,
+    entries: Vec<Conversion>,
+}
+
+#[derive(Deserialize)]
+struct Conversion {
+    id: String,
+    unit: String,
+    evidence: Evidence,
+}
+
+#[derive(Deserialize)]
+struct Evidence {
+    ingredient_id: String,
+    grams_per_base_unit: String,
+    source_url: String,
+    version: String,
+    uncertainty: String,
+}
+
+#[derive(Deserialize)]
+struct TagFile {
+    version: String,
+    tags: Vec<Tag>,
+}
+
+#[derive(Deserialize)]
+struct Tag {
+    id: String,
+    class: String,
+}
+
+/// Reference data the rules compare uploads with.
+pub(crate) struct Rules {
+    catalogue_version: String,
+    /// Normalized name or alias in any language to the ingredient ids that carry it.
+    names: BTreeMap<String, BTreeSet<String>>,
+    /// Ingredient id to whether the catalogue has an energy reading for it.
+    profiles: BTreeMap<String, bool>,
+    nutrients: BTreeSet<String>,
+    conversions_version: String,
+    conversions: BTreeMap<(String, String), Vec<Conversion>>,
+    tags_version: String,
+    tags: BTreeMap<String, String>,
+    vocabulary: Value,
+}
+
+#[derive(Clone, Copy)]
+enum Level {
+    /// Worth knowing; nothing to resolve.
+    Info,
+    /// Not settled by the rules; a later stage or a reviewer decides.
+    Open,
+}
+
+#[derive(Default)]
+struct Findings(Vec<Value>);
+
+impl Findings {
+    fn add(
+        &mut self,
+        kind: &str,
+        level: Level,
+        line: Option<usize>,
+        message: String,
+        evidence: Value,
+    ) {
+        let (severity, open) = match level {
+            Level::Info => ("info", false),
+            Level::Open => ("warning", true),
+        };
+        let mut finding = json!({
+            "kind": kind,
+            "severity": severity,
+            "open": open,
+            "stage": STAGE,
+            "rule": format!("{kind}/1"),
+            "line": line,
+        });
+        finding["message"] = Value::String(message);
+        finding["evidence"] = evidence;
+        self.0.push(finding);
+    }
+}
+
+fn normalize(value: &str) -> String {
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// The units the recipe model knows; anything else stays as written and is reported.
+fn canonical_unit(written: &str) -> Option<&'static str> {
+    let lower = written.trim().trim_end_matches('.').to_lowercase();
+    Some(match lower.as_str() {
+        "g" | "gr" | "gram" | "grams" | "gramm" => "g",
+        "kg" | "kilogram" | "kilograms" | "kilogramm" => "kg",
+        "ml" | "milliliter" | "milliliters" | "millilitre" | "millilitres" => "ml",
+        "l" | "liter" | "liters" | "litre" | "litres" => "l",
+        "tsp" | "teaspoon" | "teaspoons" | "tl" | "teelöffel" => "tsp",
+        "tbsp" | "tablespoon" | "tablespoons" | "el" | "esslöffel" => "tbsp",
+        "piece" | "pieces" | "pc" | "pcs" | "stück" | "stk" => "piece",
+        _ => return None,
+    })
+}
+
+/// What a written line states: `<decimal> [unit] <name>`, with a decimal point or comma.
+struct Written {
+    amount: Option<String>,
+    unit: Option<&'static str>,
+    name: String,
+}
+
+fn number(token: &str) -> Option<String> {
+    let decimal = if token.matches(',').count() == 1 && !token.contains('.') {
+        token.replace(',', ".")
+    } else {
+        token.to_owned()
+    };
+    model::decimal(&decimal).then_some(decimal)
+}
+
+/// Reads a leading amount and unit. Ranges, fractions and anything else leave the whole text
+/// as the name, so nothing is guessed.
+fn written(text: &str) -> Written {
+    let whole = || Written {
+        amount: None,
+        unit: None,
+        name: text.trim().to_owned(),
+    };
+    let mut words = text.split_whitespace();
+    let Some(first) = words.next() else {
+        return whole();
+    };
+    let split = first
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == ','))
+        .unwrap_or(first.len());
+    let (head, glued) = first.split_at(split);
+    let Some(amount) = number(head) else {
+        return whole();
+    };
+    let rest: Vec<&str> = words.collect();
+    let (unit, name) = if glued.is_empty() {
+        match rest.split_first() {
+            Some((word, tail)) if canonical_unit(word).is_some() => (canonical_unit(word), tail),
+            _ => (None, rest.as_slice()),
+        }
+    } else {
+        match canonical_unit(glued) {
+            Some(unit) => (Some(unit), rest.as_slice()),
+            None => return whole(),
+        }
+    };
+    Written {
+        amount: Some(amount),
+        unit,
+        name: name.join(" "),
+    }
+}
+
+struct Matched {
+    status: &'static str,
+    id: Option<String>,
+    candidates: Vec<String>,
+}
+
+impl Rules {
+    /// Loads the reference data compiled into the binary.
+    pub(crate) fn embedded() -> Result<Self, String> {
+        Self::load(
+            include_str!("../../data/catalogue.json"),
+            include_str!("../../data/conversions.json"),
+            include_str!("../tags.json"),
+        )
+    }
+
+    fn load(catalogue: &str, conversions: &str, tags: &str) -> Result<Self, String> {
+        let catalogue: CatalogueFile =
+            serde_json::from_str(catalogue).map_err(|e| format!("catalogue: {e}"))?;
+        let conversion_file: ConversionFile =
+            serde_json::from_str(conversions).map_err(|e| format!("conversions: {e}"))?;
+        let vocabulary: Value = serde_json::from_str(tags).map_err(|e| format!("tags: {e}"))?;
+        let tag_file: TagFile =
+            serde_json::from_value(vocabulary.clone()).map_err(|e| format!("tags: {e}"))?;
+        let mut names: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut profiles = BTreeMap::new();
+        let mut nutrients = BTreeSet::new();
+        for entry in catalogue.ingredients {
+            let translated = entry
+                .translations
+                .values()
+                .flat_map(|t| t.name.iter().chain(&t.aliases));
+            for name in std::iter::once(&entry.name)
+                .chain(&entry.aliases)
+                .chain(translated)
+            {
+                let key = normalize(name);
+                if !key.is_empty() {
+                    names.entry(key).or_default().insert(entry.id.clone());
+                }
+            }
+            let energy = entry
+                .nutrients
+                .get("energy_kcal")
+                .is_some_and(|a| a.amount.is_some());
+            nutrients.extend(entry.nutrients.into_keys());
+            profiles.insert(entry.id, energy);
+        }
+        let mut conversions: BTreeMap<(String, String), Vec<Conversion>> = BTreeMap::new();
+        for entry in conversion_file.entries {
+            conversions
+                .entry((entry.evidence.ingredient_id.clone(), entry.unit.clone()))
+                .or_default()
+                .push(entry);
+        }
+        Ok(Self {
+            catalogue_version: catalogue.version,
+            names,
+            profiles,
+            nutrients,
+            conversions_version: conversion_file.version,
+            conversions,
+            tags_version: tag_file.version,
+            tags: tag_file.tags.into_iter().map(|t| (t.id, t.class)).collect(),
+            vocabulary,
+        })
+    }
+
+    /// The closed tag vocabulary as published to clients.
+    pub(crate) fn vocabulary(&self) -> &Value {
+        &self.vocabulary
+    }
+
+    /// Exact matches only: the whole name, or the part before a comma or parenthesis.
+    fn lookup(&self, name: &str) -> BTreeSet<String> {
+        let full = normalize(name);
+        let head = normalize(name.split([',', '(']).next().unwrap_or(""));
+        [full, head]
+            .iter()
+            .find_map(|key| self.names.get(key))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn ingredient_of(&self, n: usize, line: &model::Line, name: &str, f: &mut Findings) -> Matched {
+        let found = |status, id| Matched {
+            status,
+            id,
+            candidates: Vec::new(),
+        };
+        if let Some(declared) = &line.ingredient_id {
+            if self.profiles.contains_key(declared) {
+                return found("matched", Some(declared.clone()));
+            }
+            f.add(
+                "unknown_ingredient_id",
+                Level::Open,
+                Some(n),
+                format!("Line {n}: the catalogue has no ingredient \"{declared}\""),
+                json!({"ingredient_id": declared}),
+            );
+            return found("unknown_id", None);
+        }
+        if name.is_empty() {
+            return found("missing", None);
+        }
+        let mut ids: Vec<String> = self.lookup(name).into_iter().collect();
+        match ids.len() {
+            1 => found("matched", ids.pop()),
+            0 => {
+                f.add(
+                    "ingredient_unmatched",
+                    Level::Open,
+                    Some(n),
+                    format!("Line {n}: no catalogue name or alias equals \"{name}\""),
+                    json!({"name": name}),
+                );
+                found("unmatched", None)
+            }
+            _ => {
+                f.add(
+                    "ingredient_ambiguous",
+                    Level::Open,
+                    Some(n),
+                    format!("Line {n}: \"{name}\" names several catalogue ingredients; one has to be chosen"),
+                    json!({"name": name, "candidates": ids}),
+                );
+                Matched {
+                    status: "ambiguous",
+                    id: None,
+                    candidates: ids,
+                }
+            }
+        }
+    }
+
+    /// Grams of a normalized quantity: stated mass, or a conversion with retained evidence.
+    fn grams(&self, amount: Micro, unit: &str, id: Option<&String>) -> (Option<Micro>, Value) {
+        if unit == "g" {
+            return (Some(amount), Value::Null);
+        }
+        let entries = id.and_then(|id| self.conversions.get(&(id.clone(), unit.to_owned())));
+        let Some([only]) = entries.map(Vec::as_slice) else {
+            return (None, Value::Null);
+        };
+        let grams = Micro::parse(&only.evidence.grams_per_base_unit).and_then(|g| amount.times(g));
+        match grams {
+            Some(grams) => (
+                Some(grams),
+                json!({
+                    "conversion_id": only.id,
+                    "grams_per_unit": only.evidence.grams_per_base_unit,
+                    "source_url": only.evidence.source_url,
+                    "version": only.evidence.version,
+                    "uncertainty": only.evidence.uncertainty,
+                }),
+            ),
+            None => (None, Value::Null),
+        }
+    }
+
+    fn line(
+        &self,
+        n: usize,
+        line: &model::Line,
+        servings: Option<u32>,
+        f: &mut Findings,
+    ) -> (Value, Option<&'static str>) {
+        let text = written(line.text.as_deref().unwrap_or(""));
+        // Structured fields win; a line that states any of them is not read for the others.
+        let structured = line.amount.is_some() || line.unit.is_some();
+        let amount_text = if structured {
+            line.amount.clone()
+        } else {
+            text.amount
+        };
+        let amount = amount_text.as_deref().and_then(Micro::parse);
+        let unit = match &line.unit {
+            Some(stated) => {
+                let unit = canonical_unit(stated);
+                if unit.is_none() {
+                    f.add(
+                        "unknown_unit",
+                        Level::Open,
+                        Some(n),
+                        format!("Line {n}: the unit \"{stated}\" is not one of g, kg, ml, l, tsp, tbsp or piece; it is kept as written"),
+                        json!({"unit": stated}),
+                    );
+                }
+                unit
+            }
+            None if structured => None,
+            None => text.unit,
+        };
+        let matched = self.ingredient_of(n, line, &text.name, f);
+        let thousand = Micro::whole(1000);
+        let normalized = amount.zip(unit).and_then(|(a, u)| match u {
+            "kg" => a.times(thousand).map(|v| (v, "g")),
+            "l" => a.times(thousand).map(|v| (v, "ml")),
+            other => Some((a, other)),
+        });
+        let (grams, evidence) = normalized.map_or((None, Value::Null), |(a, u)| {
+            self.grams(a, u, matched.id.as_ref())
+        });
+        if amount.is_some_and(Micro::is_zero) {
+            f.add(
+                "zero_amount",
+                Level::Open,
+                Some(n),
+                format!("Line {n}: the amount is zero"),
+                Value::Null,
+            );
+        }
+        let limit =
+            servings.and_then(|s| Micro::whole(GRAMS_PER_SERVING_FLAG).times(Micro::whole(s)));
+        if let (Some(grams), Some(limit)) = (grams, limit)
+            && grams > limit
+        {
+            f.add(
+                "amount_implausible",
+                Level::Open,
+                Some(n),
+                format!("Line {n}: more than {GRAMS_PER_SERVING_FLAG} g per serving; check amount, unit and servings"),
+                json!({"grams": grams.to_string(), "servings": servings}),
+            );
+        }
+        let missing = match &matched.id {
+            None => Some("ingredient"),
+            Some(_) if grams.is_none() => Some("mass"),
+            Some(id) if self.profiles.get(id) != Some(&true) => Some("nutrition_profile"),
+            Some(_) => None,
+        };
+        let value = json!({
+            "line": n,
+            "text": line.text,
+            "ingredient": {
+                "status": matched.status,
+                "id": matched.id,
+                "candidates": matched.candidates,
+            },
+            "amount": amount_text,
+            "unit": line.unit.as_deref().or(unit),
+            "normalized": normalized.map(|(a, u)| json!({"amount": a.to_string(), "unit": u})),
+            "grams": grams.map(|g| g.to_string()),
+            "grams_evidence": evidence,
+        });
+        (value, missing)
+    }
+
+    fn tag(&self, tag: &str, f: &mut Findings) {
+        let evidence = json!({"tag": tag, "vocabulary": self.tags_version});
+        match self.tags.get(tag).map(String::as_str) {
+            None => f.add(
+                "unknown_tag",
+                Level::Open,
+                None,
+                format!("The tag \"{tag}\" is not in the vocabulary; see GET /v1/tags"),
+                evidence,
+            ),
+            Some("condition") => f.add(
+                "condition_tag_unverified",
+                Level::Info,
+                None,
+                format!("\"{tag}\" is an unverified suitability hint, not a medical statement; no rule reviews it yet"),
+                evidence,
+            ),
+            Some(class) => f.add(
+                "declared_tag_unconfirmed",
+                Level::Open,
+                None,
+                format!("The {class} tag \"{tag}\" was declared, not derived; it cannot be confirmed until composition and nutrition are calculated"),
+                evidence,
+            ),
+        }
+    }
+
+    fn recipe(&self, recipe: &model::Recipe) -> Value {
+        let mut f = Findings::default();
+        let mut lines = Vec::new();
+        let mut incomplete = Vec::new();
+        for (index, line) in recipe.ingredients.iter().enumerate() {
+            let (value, missing) = self.line(index + 1, line, recipe.servings, &mut f);
+            lines.push(value);
+            if let Some(missing) = missing {
+                incomplete.push(json!({"line": index + 1, "missing": missing}));
+            }
+        }
+        if !incomplete.is_empty() {
+            f.add(
+                "nutrition_incomplete",
+                Level::Open,
+                None,
+                format!(
+                    "Nutrition cannot be calculated: {} of {} lines lack a matched ingredient, a mass or a nutrition profile",
+                    incomplete.len(),
+                    lines.len()
+                ),
+                json!({"lines": incomplete}),
+            );
+        }
+        if recipe.servings.is_none() {
+            f.add(
+                "servings_missing",
+                Level::Info,
+                None,
+                "No servings are stated; amounts per serving cannot be judged".to_owned(),
+                Value::Null,
+            );
+        }
+        if recipe.steps.is_empty() {
+            f.add(
+                "steps_missing",
+                Level::Info,
+                None,
+                "The recipe has no steps".to_owned(),
+                Value::Null,
+            );
+        }
+        for tag in &recipe.tags {
+            self.tag(tag, &mut f);
+        }
+        json!({"lines": lines, "findings": f.0})
+    }
+
+    fn ingredient(&self, ingredient: &model::Ingredient) -> Value {
+        let mut f = Findings::default();
+        let existing: BTreeSet<String> = std::iter::once(&ingredient.name)
+            .chain(&ingredient.aliases)
+            .flat_map(|name| self.lookup(name))
+            .collect();
+        if !existing.is_empty() {
+            f.add(
+                "already_in_catalogue",
+                Level::Open,
+                None,
+                "A catalogue ingredient already carries this name or alias".to_owned(),
+                json!({"candidates": existing}),
+            );
+        }
+        if ingredient.source.is_none() {
+            f.add(
+                "identity_only",
+                Level::Info,
+                None,
+                "No source record: this can only become an identity with unknown nutrition"
+                    .to_owned(),
+                Value::Null,
+            );
+        }
+        let unknown: Vec<&String> = ingredient
+            .nutrients_per_100g
+            .keys()
+            .filter(|id| !self.nutrients.contains(*id))
+            .collect();
+        if !unknown.is_empty() {
+            f.add(
+                "unknown_nutrient",
+                Level::Open,
+                None,
+                "Some nutrient ids are not used by the catalogue".to_owned(),
+                json!({"nutrients": unknown}),
+            );
+        }
+        json!({"findings": f.0})
+    }
+
+    /// The rule report for a buffered submission; `None` if its stored text cannot be read.
+    pub(crate) fn report(&self, record: &Record) -> Option<Value> {
+        let mut report = match record.kind {
+            Kind::Recipe => self.recipe(&model::stored_recipe(&record.original)?),
+            Kind::Ingredient => self.ingredient(&model::stored_ingredient(&record.original)?),
+        };
+        let settled = report["findings"]
+            .as_array()
+            .is_some_and(|all| all.iter().all(|f| f["open"] == false));
+        report["id"] = json!(record.id);
+        report["kind"] = json!(record.kind);
+        report["stage"] = json!(STAGE);
+        report["settled"] = json!(settled);
+        report["versions"] = json!({
+            "rules": RULES_VERSION,
+            "catalogue": self.catalogue_version,
+            "conversions": self.conversions_version,
+            "tags": self.tags_version,
+        });
+        Some(report)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::store::Status;
+
+    fn report(kind: Kind, body: &Value) -> Value {
+        let record = Record {
+            schema_version: 1,
+            id: "sub-0".to_owned(),
+            kind,
+            status: Status::Received,
+            received_at: 0,
+            idempotency_key: "k".to_owned(),
+            original: body.to_string(),
+        };
+        Rules::embedded().unwrap().report(&record).unwrap()
+    }
+
+    fn recipe(lines: &Value, tags: &Value) -> Value {
+        report(
+            Kind::Recipe,
+            &json!({"license": "CC0-1.0", "title": "T", "servings": 2, "ingredients": lines,
+                "steps": [{"text": "Cook."}], "tags": tags}),
+        )
+    }
+
+    fn kinds(report: &Value) -> Vec<&str> {
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["kind"].as_str().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn written_lines_are_read_without_guessing() {
+        let cases = [
+            ("250 g rote Linsen", Some("250"), Some("g"), "rote Linsen"),
+            ("1,5 kg Mehl", Some("1.5"), Some("kg"), "Mehl"),
+            ("250g Mehl", Some("250"), Some("g"), "Mehl"),
+            ("2 EL Olivenöl", Some("2"), Some("tbsp"), "Olivenöl"),
+            ("2 Eier", Some("2"), None, "Eier"),
+            ("1/2 TL Salz", None, None, "1/2 TL Salz"),
+            ("1-2 Zwiebeln", None, None, "1-2 Zwiebeln"),
+            ("Salz", None, None, "Salz"),
+            ("2x Ei", None, None, "2x Ei"),
+        ];
+        for (text, amount, unit, name) in cases {
+            let w = written(text);
+            assert_eq!(
+                (w.amount.as_deref(), w.unit, w.name.as_str()),
+                (amount, unit, name),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn exact_match_normalizes_and_converts_only_with_evidence() {
+        let r = recipe(
+            &json!([{"text": "2 TL Kümmel"}, {"text": "1,5 kg Olivenöl, kalt gepresst"}, {"text": "2 EL Olivenöl"}]),
+            &json!([]),
+        );
+        let lines = r["lines"].as_array().unwrap();
+        assert_eq!(lines[0]["ingredient"]["id"], "caraway-seed");
+        assert_eq!(
+            lines[0]["normalized"],
+            json!({"amount": "2", "unit": "tsp"})
+        );
+        assert_eq!(lines[0]["grams"], "4.2");
+        assert_eq!(lines[0]["grams_evidence"]["grams_per_unit"], "2.1");
+        assert_eq!(lines[1]["ingredient"]["id"], "olive-oil");
+        assert_eq!(
+            lines[1]["normalized"],
+            json!({"amount": "1500", "unit": "g"})
+        );
+        assert_eq!(lines[1]["grams"], "1500");
+        // A spoon of oil has no retained conversion: the mass stays unknown.
+        assert_eq!(lines[2]["ingredient"]["status"], "matched");
+        assert_eq!(lines[2]["grams"], Value::Null);
+        assert_eq!(kinds(&r), ["nutrition_incomplete"]);
+        assert_eq!(
+            r["findings"][0]["evidence"]["lines"],
+            json!([{"line": 3, "missing": "mass"}])
+        );
+        assert_eq!(r["settled"], false);
+        assert_eq!(r["findings"][0]["stage"], "rules");
+        assert_eq!(r["versions"]["rules"], RULES_VERSION);
+    }
+
+    #[test]
+    fn a_fully_resolved_recipe_is_settled() {
+        let r = recipe(
+            &json!([{"text": "100 g Olivenöl"}, {"ingredient_id": "caraway-seed", "amount": "1", "unit": "tsp"}]),
+            &json!([]),
+        );
+        assert_eq!(r["findings"], json!([]));
+        assert_eq!(r["settled"], true);
+    }
+
+    #[test]
+    fn nearby_or_ambiguous_names_are_never_substituted() {
+        let r = recipe(
+            &json!([
+                {"text": "500 ml Hafermilch"},
+                {"text": "1 Prise Salz"},
+                {"ingredient_id": "no-such-thing", "amount": "1", "unit": "cup"},
+                {"text": "0 g Olivenöl"},
+                {"text": "5 kg Olivenöl"}
+            ]),
+            &json!([]),
+        );
+        let lines = r["lines"].as_array().unwrap();
+        assert_eq!(lines[0]["ingredient"]["status"], "ambiguous");
+        assert_eq!(lines[0]["ingredient"]["id"], Value::Null);
+        assert_eq!(
+            lines[0]["ingredient"]["candidates"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(lines[1]["ingredient"]["status"], "unmatched");
+        assert_eq!(lines[2]["ingredient"]["status"], "unknown_id");
+        assert_eq!(lines[2]["unit"], "cup");
+        assert_eq!(lines[2]["normalized"], Value::Null);
+        assert_eq!(
+            kinds(&r),
+            [
+                "ingredient_ambiguous",
+                "ingredient_unmatched",
+                "unknown_unit",
+                "unknown_ingredient_id",
+                "zero_amount",
+                "amount_implausible",
+                "nutrition_incomplete"
+            ]
+        );
+    }
+
+    #[test]
+    fn tags_are_compared_with_the_vocabulary_by_class() {
+        let r = recipe(
+            &json!([{"text": "100 g Olivenöl"}]),
+            &json!(["vegan", "fatty-liver", "keto"]),
+        );
+        assert_eq!(
+            kinds(&r),
+            [
+                "declared_tag_unconfirmed",
+                "condition_tag_unverified",
+                "unknown_tag"
+            ]
+        );
+        assert_eq!(r["findings"][1]["open"], false);
+        assert_eq!(r["settled"], false);
+    }
+
+    #[test]
+    fn ingredient_uploads_are_compared_with_the_catalogue() {
+        let known = report(Kind::Ingredient, &json!({"name": "Olivenöl"}));
+        assert_eq!(kinds(&known), ["already_in_catalogue", "identity_only"]);
+        assert_eq!(
+            known["findings"][0]["evidence"]["candidates"],
+            json!(["olive-oil"])
+        );
+        let source = json!({"name": "S", "url": "https://s.example/1", "record_id": "1",
+            "version": "1", "retrieved_on": "2026-11-29", "license": "CC0-1.0"});
+        let new = report(
+            Kind::Ingredient,
+            &json!({"name": "Zzz new food", "source": source, "nutrients_per_100g": {
+                "protein": {"amount": "1", "unit": "g"}, "unobtainium": {"amount": "1", "unit": "g"}}}),
+        );
+        assert_eq!(kinds(&new), ["unknown_nutrient"]);
+        assert_eq!(
+            new["findings"][0]["evidence"]["nutrients"],
+            json!(["unobtainium"])
+        );
+    }
+}

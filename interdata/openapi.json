@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata intake API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Only intake exists. Uploads are validated for shape and size and buffered unchanged with status `received`. Nothing is checked for plausibility, matched, reviewed or published yet, and there is no endpoint that lists or publishes recipes.\n\nEvery `/v1` request needs the operator's upload secret as a bearer token. The secret admits uploads and identifies nobody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake and the first check stage exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission. Nothing is reviewed or published yet, and there is no endpoint that lists or publishes recipes.\n\nEvery `/v1` request needs the operator's upload secret as a bearer token. The secret admits uploads and identifies nobody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
     "license": {"name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only"}
   },
   "servers": [
@@ -138,6 +138,33 @@
           "500": {"$ref": "#/components/responses/StorageFailed"}
         }
       }
+    },
+    "/v1/submissions/{id}/checks": {
+      "get": {
+        "operationId": "readChecks",
+        "summary": "Rule report for one submission (check stage 1)",
+        "description": "Deterministic rules only: exact ingredient matching against the Mealshop catalogue, unit normalization, mass with retained evidence, basic plausibility, nutrition completeness and the tag vocabulary. Computed on request from the stored upload; the submission is never changed. Findings with `open: true` are left for a later check stage or a reviewer; neither exists yet.",
+        "parameters": [{
+          "name": "id", "in": "path", "required": true,
+          "schema": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"}
+        }],
+        "responses": {
+          "200": {"description": "The report.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckReport"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {"description": "`submission_not_found`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"$ref": "#/components/responses/StorageFailed"}
+        }
+      }
+    },
+    "/v1/tags": {
+      "get": {
+        "operationId": "listTags",
+        "summary": "The closed tag vocabulary",
+        "responses": {
+          "200": {"description": "Versioned vocabulary with stable English ids and translations.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TagVocabulary"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+      }
     }
   },
   "components": {
@@ -190,6 +217,81 @@
           "received_at": {"type": "integer", "description": "Unix time in seconds."}
         }
       },
+      "CheckReport": {
+        "type": "object",
+        "required": ["id", "kind", "stage", "settled", "versions", "findings"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"enum": ["recipe", "ingredient"]},
+          "stage": {"const": "rules"},
+          "settled": {"type": "boolean", "description": "True when no finding is open."},
+          "versions": {
+            "type": "object", "required": ["rules", "catalogue", "conversions", "tags"],
+            "description": "Rule set and reference data the report was computed with.",
+            "additionalProperties": {"type": "string"}
+          },
+          "lines": {"type": "array", "description": "Recipes only: one entry per ingredient line, in order.", "items": {"$ref": "#/components/schemas/CheckedLine"}},
+          "findings": {"type": "array", "items": {"$ref": "#/components/schemas/Finding"}}
+        }
+      },
+      "CheckedLine": {
+        "type": "object",
+        "required": ["line", "ingredient"],
+        "properties": {
+          "line": {"type": "integer", "minimum": 1},
+          "text": {"type": ["string", "null"]},
+          "ingredient": {
+            "type": "object", "required": ["status", "candidates"],
+            "properties": {
+              "status": {"enum": ["matched", "ambiguous", "unmatched", "unknown_id", "missing"], "description": "`matched` only for a known `ingredient_id` or exactly one exact name or alias match. A nearby food is never substituted."},
+              "id": {"type": ["string", "null"]},
+              "candidates": {"type": "array", "items": {"type": "string"}, "description": "Catalogue ids for an ambiguous name."}
+            }
+          },
+          "amount": {"oneOf": [{"$ref": "#/components/schemas/Decimal"}, {"type": "null"}], "description": "As uploaded, or read from a text line of the form `<decimal> [unit] <name>`."},
+          "unit": {"type": ["string", "null"], "description": "As uploaded; for text lines the recognized unit."},
+          "normalized": {
+            "type": ["object", "null"],
+            "description": "Same-dimension normalization: kg to g and l to ml. Null when the amount or a known unit is missing.",
+            "properties": {"amount": {"$ref": "#/components/schemas/Decimal"}, "unit": {"enum": ["g", "ml", "tsp", "tbsp", "piece"]}}
+          },
+          "grams": {"oneOf": [{"$ref": "#/components/schemas/Decimal"}, {"type": "null"}], "description": "Stated mass, or a spoon or piece converted with the evidence in `grams_evidence`. Null means unknown; volume is never converted to mass implicitly."},
+          "grams_evidence": {"type": ["object", "null"], "description": "The retained conversion record: `conversion_id`, `grams_per_unit`, `source_url`, `version`, `uncertainty`."}
+        }
+      },
+      "Finding": {
+        "type": "object",
+        "required": ["kind", "severity", "open", "stage", "rule", "message"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Stable identifier. Recipes: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`, `unknown_unit`, `zero_amount`, `amount_implausible`, `nutrition_incomplete`, `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`, `condition_tag_unverified`. Ingredients: `already_in_catalogue`, `identity_only`, `unknown_nutrient`. Expect more kinds over time."
+          },
+          "severity": {"enum": ["info", "warning"]},
+          "open": {"type": "boolean", "description": "Not settled by this stage."},
+          "stage": {"const": "rules"},
+          "rule": {"type": "string", "description": "Rule id and revision, for example `unknown_unit/1`."},
+          "line": {"type": ["integer", "null"], "description": "Ingredient line the finding belongs to, if any."},
+          "message": {"type": "string", "description": "English explanation."},
+          "evidence": {"description": "What the rule looked at; shape depends on `kind`."}
+        }
+      },
+      "TagVocabulary": {
+        "type": "object", "required": ["version", "classes", "tags"],
+        "properties": {
+          "version": {"type": "string"},
+          "classes": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Meaning of each tag class."},
+          "tags": {"type": "array", "items": {
+            "type": "object", "required": ["id", "class", "name", "translations"],
+            "properties": {
+              "id": {"type": "string"},
+              "class": {"enum": ["composition", "nutrition", "condition"]},
+              "name": {"type": "string", "description": "English name."},
+              "translations": {"type": "object", "additionalProperties": {"type": "string"}}
+            }
+          }}
+        }
+      },
       "Decimal": {
         "type": "string",
         "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
@@ -200,7 +302,7 @@
       "Tags": {
         "type": "array", "maxItems": 50, "uniqueItems": true,
         "items": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
-        "description": "Lowercase ids such as `vegan`, `lactose-free`, `high-protein`, `fatty-liver`. Not yet compared with a vocabulary. A health-related tag is an unverified hint, not a medical statement."
+        "description": "Lowercase ids such as `vegan`, `lactose-free`, `high-protein`, `fatty-liver`. Intake accepts any id; the rule report flags ids outside the vocabulary (`GET /v1/tags`). A health-related tag is an unverified hint, not a medical statement."
       },
       "Recipe": {
         "type": "object", "additionalProperties": false,
