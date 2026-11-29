@@ -169,17 +169,19 @@ servers to consume the data set is a later slice.
   will be one is not decided.
 - **F43-READ** (2026-11-29). Anyone may read the published data set; the read endpoints need
   no secret.
-- **F43-THRESHOLDS** (2026-11-29). EU Regulation 1924/2006 for `high-protein`, `high-fibre` and
-  `low-fat`; a pragmatic own rule for `low-carb`; and "we must be very transparent about it" in
-  the documentation, the app's information, the Nextcloud app and the standalone client.
-  Recorded consequences: the rules, their sources and their limits are part of the tag
-  vocabulary the API serves (ADR 0046), and the transparency requirement below binds every
+- **F43-THRESHOLDS** (2026-11-29). Nutrition tags are Mealshop's own classification for main
+  meals: a relative condition and an absolute amount per serving, both required. High protein:
+  at least 20 % of energy from protein and at least 20 g. High fibre: at least 3 g per 100 kcal
+  and at least 6 g. Low carb: at most 20 % of energy from carbohydrate and at most 30 g. Low
+  fat: at most 20 % of energy from fat and at most 15 g. The amounts per serving are proposed
+  rules, not legal definitions; Regulation (EC) No 1924/2006 governs commercial claims and has
+  no "low carb". The customer also required: "we must be very transparent about it" in the
+  documentation, the app's information, the Nextcloud app and the standalone client. Recorded
+  consequences: the rules, the legal definitions for comparison and the limits are part of the
+  tag vocabulary the API serves (ADR 0046), and the transparency requirement below binds every
   client feature that shows these tags.
 
 ## Open customer decisions
-- **F43-LOWCARB** (blocks nothing): the customer asked for a pragmatic rule without naming a
-  number. Built as a proposal: at most 25 % of the energy from available carbohydrate,
-  labelled as Mealshop's own rule. The number is the customer's to confirm or change.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
 - Registration (F43-RIGHTS) blocks nothing yet.
 
@@ -193,10 +195,10 @@ servers to consume the data set is a later slice.
 ## Transparency requirement for clients (F43-THRESHOLDS)
 No Mealshop client reads Interdata yet; wiring them is its own feature. When the Flutter app,
 the Nextcloud client or the standalone client shows a derived tag, that feature must:
-1. show, reachable from the tag, its rule statement, its limits and its source, or that it is
-   Mealshop's own rule, from `GET /v1/tags` in the user's language;
-2. show the general derivation text (reference values of entered ingredients, not the
-   prepared dish; not a product claim; not advice) where tags are explained, including the
+1. show, reachable from the tag, its rule statement, its limits and the legal definition for
+   comparison, or that the law has none, from `GET /v1/tags` in the user's language;
+2. show the general derivation text (Mealshop's own classification, not legal definitions;
+   reference values of entered ingredients, not the prepared dish; not advice) where tags are explained, including the
    client's information or about page;
 3. tell derived tags from declared ones visibly, and never present an unknown outcome as
    "not met";

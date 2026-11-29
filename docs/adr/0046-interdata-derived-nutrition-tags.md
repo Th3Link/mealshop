@@ -1,15 +1,19 @@
 # ADR 0046: Interdata derives nutrition tags from stated rules and publishes the rule with the tag
 
-Status: Accepted for F43 slice 5b (nutrition tags); the low-carb threshold awaits the customer's
-confirmation
+Status: Accepted for F43 slice 5b (nutrition tags)
 Date: 2026-11-29
 
 ## Context
 F43 criterion 10 wants nutrition tags (`high-protein`, `high-fibre`, `low-fat`, `low-carb`)
-derived from calculated nutrition against a threshold that names its primary source. The
-customer decided F43-THRESHOLDS on 2026-11-29: the EU regulation where it defines the claim, a
-pragmatic own rule for "low carb", and this must be very transparent in the documentation and
-in every client that shows the tags (the app, the Nextcloud app and the standalone web client).
+derived from calculated nutrition against a threshold that names its source. The customer
+decided F43-THRESHOLDS on 2026-11-29 in two steps: first that this must be very transparent in
+the documentation and in every client that shows the tags (the app, the Nextcloud app and the
+standalone web client), then the rules themselves: a relative condition combined with an
+absolute amount per serving, both required. The customer's reasoning: energy share suits
+macronutrients, grams per 100 kcal suits fibre, and the amount per serving adds what a meal
+really delivers; per 100 g depends on water content. The amounts per serving are proposed
+classification rules for main meals, not legal definitions.
+
 The project forbids invented nutrition or health claims; evidence and uncertainty belong in
 the model and the UI.
 
@@ -17,9 +21,10 @@ Read in the primary sources on 2026-11-29 (EUR-Lex, consolidated texts):
 - Regulation (EC) No 1924/2006, Annex. *High protein*: at least 20 % of the energy value is
   provided by protein. *High fibre*: at least 6 g of fibre per 100 g or at least 3 g per
   100 kcal. *Low fat*: no more than 3 g of fat per 100 g for solids or 1.5 g per 100 ml for
-  liquids. The Annex has no claim about low carbohydrate.
+  liquids (1.8 g per 100 ml for semi-skimmed milk). The Annex has no claim about low
+  carbohydrate.
 - Regulation (EU) No 1169/2011, Annex XIV: protein 4 kcal/g, carbohydrate (except polyols)
-  4 kcal/g.
+  4 kcal/g, fat 9 kcal/g.
 
 Interdata knows the mass of the ingredients as entered, not of the prepared dish, and
 reference compositions, not the products used (ADR 0041).
@@ -27,44 +32,55 @@ reference compositions, not the products used (ADR 0041).
 ## Alternatives
 - *Keep nutrition tags as declared by contributors.* No rule to explain, but the tag then
   states something nobody checked.
+- *The legal definitions alone.* Authoritative for three tags, but "low fat" per 100 g cannot
+  be judged without the mass of the prepared dish, a high share says nothing about the amount
+  in a meal, and "low carb" has no definition. Built first and replaced by the customer's
+  rules.
 - *Thresholds as constants in code.* Simple, but the text a client shows and the number the
   code compares could drift apart.
-- *Derive per 100 g of the entered ingredients throughout.* One basis, but water that cooks
-  off or is added changes the result; energy-based rules do not have that weakness.
-- *Cite a research definition for "low carb".* A definition from the literature could not be
-  read from its source on the day of this decision, and an unverified citation would lend the
-  rule an authority it does not have.
 
 ## Decision
-- The rule of each nutrition tag lives in the tag vocabulary (`interdata/tags.json`,
-  `interdata-tags-2`): kind, nutrient, comparison, threshold and unit, its `authority`
-  (`regulation` or `mealshop`), the source with URL, version and retrieval date, a `statement`
-  and its `limits`, each with a German translation. The code reads the numbers from there, so
-  what `GET /v1/tags` shows is what is compared. A general `derivation` text states the basis
-  and that the tags are neither product claims nor advice.
-- Rules: `high-protein` at least 20 % of energy from protein; `high-fibre` at least 3 g per
-  100 kcal (the per-100-g alternative is not evaluated); `low-fat` at most 3 g per 100 g of
-  ingredients as entered (the solids threshold; the liquids threshold is not applied);
-  `low-carb` at most 25 % of energy from available carbohydrate. The last is Mealshop's own
-  convention, labelled as such, with no source.
-- Comparisons use the exact sums of ADR 0041; a value exactly on the threshold counts. The
-  energy of the recipe is the sum of the catalogue's energy readings.
-- The outcome per tag is `met`, `not_met` or `unknown`. It is unknown whenever the nutrition
-  is incomplete or an ingredient lacks the reading the rule needs. Unknown never becomes
-  "not met".
+- The four tags are **Mealshop's own classification of recipes as main meals**, not nutrition
+  claims within the meaning of Regulation (EC) No 1924/2006. Every rule is marked
+  `authority: "mealshop"`.
+- Each tag needs both of its conditions:
+
+  | Tag | Relative | Per serving |
+  |---|---|---|
+  | `high-protein` | at least 20 % of energy from protein | at least 20 g protein |
+  | `high-fibre` | at least 3 g fibre per 100 kcal | at least 6 g fibre |
+  | `low-carb` | at most 20 % of energy from available carbohydrate | at most 30 g |
+  | `low-fat` | at most 20 % of energy from fat | at most 15 g fat |
+
+- "Carbohydrate" is the catalogue's available carbohydrate (without fibre), which is what the
+  4 kcal/g factor applies to. The energy of the recipe is the sum of the catalogue's energy
+  readings.
+- The rules live in the tag vocabulary (`interdata/tags.json`, `interdata-tags-2`): per tag the
+  conditions with kind, nutrient, comparison, threshold and unit, a `statement`, its `limits`
+  and the `legal_definition` for comparison with its source, or `null` where the law has none,
+  each with a German translation. The code reads the numbers from there, so what
+  `GET /v1/tags` shows is what is compared. A general `derivation` text states the basis,
+  that the amounts per serving are proposals and not legal definitions, that the regulation
+  governs commercial claims and that "low carb" is not an authorised claim.
+- Comparisons use the exact sums of ADR 0041; a value exactly on a threshold counts.
+- The outcome is reported per condition and per tag. A tag is `not_met` as soon as one
+  condition fails, `met` when both hold, otherwise `unknown`. It is unknown when the nutrition
+  is incomplete, when an ingredient lacks the reading a condition needs, or when the recipe
+  states no servings. Unknown never becomes "not met".
 - A nutrition tag is published only when derived, with `basis: "derived"` and the rule id.
   A contributor's nutrition tag never publishes one; it only produces a finding: confirmed,
   contradicted (open) or unconfirmed (open). Composition and condition tags stay declared.
-- Clients that show a derived tag must show its statement, limits and source from the
-  vocabulary and the general derivation text. This is a requirement on the client features,
-  recorded in the F43 specification; no client reads Interdata yet.
+- Clients that show a derived tag must show its statement, limits and legal comparison from
+  the vocabulary and the general derivation text. This is a requirement on the client
+  features, recorded in the F43 specification; no client reads Interdata yet.
 
 ## Consequences
-- The regulation's thresholds are applied to recipes, for which it was not written. The
-  vocabulary says so.
-- `low-fat` can be wrong for the prepared dish in both directions; the vocabulary says so.
-- Recipes with one unresolved line get no nutrition tag at all. That will be common until
-  more lines can be read (slice 6).
+- `low-fat` here is not the legal "low fat": a recipe can carry the tag without meeting the
+  legal definition and the other way round. The vocabulary says so.
+- The amount per serving depends on the servings a contributor states; a wrong count moves a
+  recipe across a threshold. Moderators see the figures in the report.
+- Recipes with one unresolved line, or without servings, get no nutrition tag. That will be
+  common until more lines can be read (slice 6).
 - Changing a threshold is a new vocabulary version. Published items keep the tags derived at
   acceptance under the version named in their rule id; they are not recomputed.
 - Composition tags and contradiction rules for condition tags remain unbuilt; they need diet

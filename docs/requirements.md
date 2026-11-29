@@ -197,8 +197,9 @@ accepted submissions for reading by tag and language and lets a moderator withdr
 (ADR 0045; reading needs no secret, customer decision of 2026-11-29). Slice 5a calculates exact nutrition per recipe and
 serving in the rule report when every line is resolved. Slice 5b derives the four nutrition
 tags from that by rules stated in the tag vocabulary (ADR 0046; customer decision
-F43-THRESHOLDS of 2026-11-29: EU Regulation 1924/2006 where it defines the claim, an own
-labelled rule for low carb, full transparency in documentation and clients). Composition tags,
+F43-THRESHOLDS of 2026-11-29: Mealshop's own classification for main meals, a relative
+condition and an amount per serving, with the legal definitions shown for comparison and full
+transparency in documentation and clients). Composition tags,
 contradiction rules and model checks are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see

@@ -2,7 +2,7 @@
   "version": "interdata-tags-2",
   "classes": {
     "composition": "What the recipe contains. Will be derived from matched ingredients; a declared tag is unconfirmed until then. A \"free from\" tag is information, never an allergy clearance.",
-    "nutrition": "A nutrition property that Interdata calculates; it is never taken from a contributor's statement. Each tag names its rule, the rule's source and its limits. It is shown only when every ingredient line of the recipe could be resolved; otherwise it is unknown, which does not mean the recipe lacks the property.",
+    "nutrition": "A nutrition classification that Interdata calculates; it is never taken from a contributor's statement. These are Mealshop's own classification rules for main meals, not legal definitions. Each tag names its rule, the legal definition for comparison and its limits. It is shown only when every ingredient line of the recipe could be resolved; otherwise it is unknown, which does not mean the recipe lacks the property.",
     "condition": "An unverified suitability hint set by a contributor or a check. Not a medical or evidence-backed statement."
   },
   "tags": [
@@ -62,26 +62,45 @@
         "de": "Proteinreich"
       },
       "rule": {
-        "kind": "energy_share",
-        "nutrient": "protein",
-        "kcal_per_gram": "4",
-        "compare": "at_least",
-        "threshold": "20",
-        "unit": "% of energy",
-        "authority": "regulation",
-        "source": {
-          "name": "Regulation (EC) No 1924/2006, Annex",
-          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
-          "version": "consolidated text of 13.12.2014",
-          "retrieved_on": "2026-11-29",
-          "claim": "HIGH PROTEIN"
+        "authority": "mealshop",
+        "conditions": [
+          {
+            "kind": "energy_share",
+            "nutrient": "protein",
+            "kcal_per_gram": "4",
+            "compare": "at_least",
+            "threshold": "20",
+            "unit": "% of energy"
+          },
+          {
+            "kind": "per_serving",
+            "nutrient": "protein",
+            "compare": "at_least",
+            "threshold": "20",
+            "unit": "g per serving"
+          }
+        ],
+        "statement": "At least 20 % of the recipe's energy comes from protein and one serving has at least 20 g of protein.",
+        "limits": "The energy share equals the legal definition; the amount per serving is Mealshop's addition for main meals.",
+        "legal_definition": {
+          "claim": "HIGH PROTEIN",
+          "statement": "At least 20 % of the energy value of the food is provided by protein.",
+          "translations": {
+            "de": {
+              "statement": "Mindestens 20 % des Brennwerts des Lebensmittels entfallen auf Eiweiß."
+            }
+          },
+          "source": {
+            "name": "Regulation (EC) No 1924/2006, Annex",
+            "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+            "version": "consolidated text of 13.12.2014",
+            "retrieved_on": "2026-11-29"
+          }
         },
-        "statement": "At least 20 % of the recipe's energy comes from protein.",
-        "limits": "Says nothing about the amount of protein per serving.",
         "translations": {
           "de": {
-            "statement": "Mindestens 20 % der Energie des Rezepts stammen aus Eiweiß.",
-            "limits": "Sagt nichts über die Eiweißmenge pro Portion aus."
+            "statement": "Mindestens 20 % der Energie des Rezepts stammen aus Eiweiß, und eine Portion enthält mindestens 20 g Eiweiß.",
+            "limits": "Der Energieanteil entspricht der gesetzlichen Definition; die Menge pro Portion ist eine Ergänzung von Mealshop für Hauptmahlzeiten."
           }
         }
       }
@@ -94,25 +113,44 @@
         "de": "Ballaststoffreich"
       },
       "rule": {
-        "kind": "per_100_kcal",
-        "nutrient": "fibre",
-        "compare": "at_least",
-        "threshold": "3",
-        "unit": "g per 100 kcal",
-        "authority": "regulation",
-        "source": {
-          "name": "Regulation (EC) No 1924/2006, Annex",
-          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
-          "version": "consolidated text of 13.12.2014",
-          "retrieved_on": "2026-11-29",
-          "claim": "HIGH FIBRE"
+        "authority": "mealshop",
+        "conditions": [
+          {
+            "kind": "per_100_kcal",
+            "nutrient": "fibre",
+            "compare": "at_least",
+            "threshold": "3",
+            "unit": "g per 100 kcal"
+          },
+          {
+            "kind": "per_serving",
+            "nutrient": "fibre",
+            "compare": "at_least",
+            "threshold": "6",
+            "unit": "g per serving"
+          }
+        ],
+        "statement": "The recipe has at least 3 g of fibre per 100 kcal and one serving has at least 6 g of fibre.",
+        "limits": "The amount per 100 kcal equals one of the two legal alternatives; the legal alternative per 100 g is not used, and the amount per serving is Mealshop's addition for main meals.",
+        "legal_definition": {
+          "claim": "HIGH FIBRE",
+          "statement": "At least 6 g of fibre per 100 g or at least 3 g of fibre per 100 kcal.",
+          "translations": {
+            "de": {
+              "statement": "Mindestens 6 g Ballaststoffe je 100 g oder mindestens 3 g Ballaststoffe je 100 kcal."
+            }
+          },
+          "source": {
+            "name": "Regulation (EC) No 1924/2006, Annex",
+            "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+            "version": "consolidated text of 13.12.2014",
+            "retrieved_on": "2026-11-29"
+          }
         },
-        "statement": "The recipe has at least 3 g of fibre per 100 kcal.",
-        "limits": "The regulation also allows at least 6 g per 100 g; that alternative is not evaluated because the mass of the prepared dish is unknown. A recipe that meets only that alternative does not get the tag.",
         "translations": {
           "de": {
-            "statement": "Das Rezept enthält mindestens 3 g Ballaststoffe je 100 kcal.",
-            "limits": "Die Verordnung erlaubt alternativ mindestens 6 g je 100 g; diese Alternative wird nicht geprüft, weil die Masse des fertigen Gerichts unbekannt ist. Ein Rezept, das nur diese Alternative erfüllt, erhält das Tag nicht."
+            "statement": "Das Rezept enthält mindestens 3 g Ballaststoffe je 100 kcal, und eine Portion enthält mindestens 6 g Ballaststoffe.",
+            "limits": "Die Menge je 100 kcal entspricht einer der beiden gesetzlichen Alternativen; die gesetzliche Alternative je 100 g wird nicht verwendet, und die Menge pro Portion ist eine Ergänzung von Mealshop für Hauptmahlzeiten."
           }
         }
       }
@@ -125,20 +163,31 @@
         "de": "Low Carb"
       },
       "rule": {
-        "kind": "energy_share",
-        "nutrient": "available_carbohydrate",
-        "kcal_per_gram": "4",
-        "compare": "at_most",
-        "threshold": "25",
-        "unit": "% of energy",
         "authority": "mealshop",
-        "source": null,
-        "statement": "At most 25 % of the recipe's energy comes from available carbohydrate (without fibre).",
-        "limits": "Mealshop's own rule. No regulation defines \"low carb\"; Regulation (EC) No 1924/2006 has no such claim. The threshold is a project convention and not a scientific or medical standard. Unknown when an ingredient only has a carbohydrate value that includes fibre.",
+        "conditions": [
+          {
+            "kind": "energy_share",
+            "nutrient": "available_carbohydrate",
+            "kcal_per_gram": "4",
+            "compare": "at_most",
+            "threshold": "20",
+            "unit": "% of energy"
+          },
+          {
+            "kind": "per_serving",
+            "nutrient": "available_carbohydrate",
+            "compare": "at_most",
+            "threshold": "30",
+            "unit": "g per serving"
+          }
+        ],
+        "statement": "At most 20 % of the recipe's energy comes from available carbohydrate (without fibre) and one serving has at most 30 g of it.",
+        "limits": "There is no legal definition of \"low carb\", and it is not an authorised nutrition claim. Both thresholds are Mealshop's own. Unknown when an ingredient only has a carbohydrate value that includes fibre.",
+        "legal_definition": null,
         "translations": {
           "de": {
-            "statement": "Höchstens 25 % der Energie des Rezepts stammen aus verwertbaren Kohlenhydraten (ohne Ballaststoffe).",
-            "limits": "Eigene Regel von Mealshop. Keine Verordnung definiert „Low Carb“; die Verordnung (EG) Nr. 1924/2006 kennt keine solche Angabe. Die Schwelle ist eine Projektkonvention und kein wissenschaftlicher oder medizinischer Standard. Unbekannt, wenn eine Zutat nur einen Kohlenhydratwert einschließlich Ballaststoffen hat."
+            "statement": "Höchstens 20 % der Energie des Rezepts stammen aus verwertbaren Kohlenhydraten (ohne Ballaststoffe), und eine Portion enthält höchstens 30 g davon.",
+            "limits": "Für „Low Carb“ gibt es keine gesetzliche Definition, und es ist keine zugelassene nährwertbezogene Angabe. Beide Schwellen sind eigene Festlegungen von Mealshop. Unbekannt, wenn eine Zutat nur einen Kohlenhydratwert einschließlich Ballaststoffen hat."
           }
         }
       }
@@ -151,25 +200,45 @@
         "de": "Low Fat"
       },
       "rule": {
-        "kind": "per_100_g_entered",
-        "nutrient": "fat",
-        "compare": "at_most",
-        "threshold": "3",
-        "unit": "g per 100 g of entered ingredients",
-        "authority": "regulation",
-        "source": {
-          "name": "Regulation (EC) No 1924/2006, Annex",
-          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
-          "version": "consolidated text of 13.12.2014",
-          "retrieved_on": "2026-11-29",
-          "claim": "LOW FAT"
+        "authority": "mealshop",
+        "conditions": [
+          {
+            "kind": "energy_share",
+            "nutrient": "fat",
+            "kcal_per_gram": "9",
+            "compare": "at_most",
+            "threshold": "20",
+            "unit": "% of energy"
+          },
+          {
+            "kind": "per_serving",
+            "nutrient": "fat",
+            "compare": "at_most",
+            "threshold": "15",
+            "unit": "g per serving"
+          }
+        ],
+        "statement": "At most 20 % of the recipe's energy comes from fat and one serving has at most 15 g of fat.",
+        "limits": "This differs from the legal definition, which counts fat per 100 g or 100 ml; a recipe can carry this tag without meeting the legal one. Both thresholds are Mealshop's own.",
+        "legal_definition": {
+          "claim": "LOW FAT",
+          "statement": "No more than 3 g of fat per 100 g for solids or 1.5 g of fat per 100 ml for liquids (1.8 g of fat per 100 ml for semi-skimmed milk).",
+          "translations": {
+            "de": {
+              "statement": "Höchstens 3 g Fett je 100 g bei festen Lebensmitteln oder 1,5 g Fett je 100 ml bei Flüssigkeiten (1,8 g Fett je 100 ml bei teilentrahmter Milch)."
+            }
+          },
+          "source": {
+            "name": "Regulation (EC) No 1924/2006, Annex",
+            "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+            "version": "consolidated text of 13.12.2014",
+            "retrieved_on": "2026-11-29"
+          }
         },
-        "statement": "The entered ingredients contain at most 3 g of fat per 100 g.",
-        "limits": "Uses the regulation's threshold for solids and the total mass of the ingredients as entered, not of the prepared dish: water that cooks off raises the real value, water that is added but not listed lowers it. The threshold for liquids (1.5 g per 100 ml) is not applied.",
         "translations": {
           "de": {
-            "statement": "Die eingegebenen Zutaten enthalten höchstens 3 g Fett je 100 g.",
-            "limits": "Verwendet die Schwelle der Verordnung für feste Lebensmittel und die Gesamtmasse der Zutaten wie eingegeben, nicht die des fertigen Gerichts: verkochtes Wasser erhöht den tatsächlichen Wert, zugegebenes, aber nicht aufgeführtes Wasser senkt ihn. Die Schwelle für Flüssigkeiten (1,5 g je 100 ml) wird nicht angewendet."
+            "statement": "Höchstens 20 % der Energie des Rezepts stammen aus Fett, und eine Portion enthält höchstens 15 g Fett.",
+            "limits": "Das weicht von der gesetzlichen Definition ab, die Fett je 100 g oder 100 ml zählt; ein Rezept kann dieses Tag tragen, ohne die gesetzliche Definition zu erfüllen. Beide Schwellen sind eigene Festlegungen von Mealshop."
           }
         }
       }
@@ -216,10 +285,10 @@
     }
   ],
   "derivation": {
-    "statement": "Nutrition tags are calculated from the recipe's ingredient lines: the mass of each line times the reference composition of the matched catalogue ingredient per 100 g edible portion. These are reference values for ingredients as entered, not measurements of the products used or of the prepared dish; cooking losses, absorbed fat and yield are not considered. Energy shares use the conversion factors of Regulation (EU) No 1169/2011, Annex XIV (protein 4 kcal/g, carbohydrate 4 kcal/g). The tags are information about a recipe. They are not nutrition claims for a product, not dietary or medical advice, and the thresholds of Regulation (EC) No 1924/2006 are applied here to recipes although the regulation was written for foods placed on the market.",
+    "statement": "Nutrition tags are Mealshop's own classification of recipes as main meals. Each tag needs two conditions at once: a relative one (share of the recipe's energy, or grams per 100 kcal for fibre) and an absolute amount per serving. The amounts per serving are Mealshop's proposals and not legal definitions. They are not nutrition claims within the meaning of Regulation (EC) No 1924/2006; for commercial nutrition claims that regulation governs, and \"low carb\" is not a claim it authorises. The tags are not dietary or medical advice. They are calculated from the recipe's ingredient lines: the mass of each line times the reference composition of the matched catalogue ingredient per 100 g edible portion. These are reference values for ingredients as entered, not measurements of the products used or of the prepared dish; cooking losses, absorbed fat and yield are not considered. The amount per serving depends on the number of servings the recipe states. Energy shares use the conversion factors of Regulation (EU) No 1169/2011, Annex XIV (protein 4 kcal/g, carbohydrate 4 kcal/g, fat 9 kcal/g).",
     "translations": {
       "de": {
-        "statement": "Nährwert-Tags werden aus den Zutatenzeilen des Rezepts berechnet: Masse jeder Zeile mal Referenzzusammensetzung der zugeordneten Katalogzutat je 100 g essbarem Anteil. Das sind Referenzwerte für die Zutaten wie eingegeben, keine Messwerte der verwendeten Produkte oder des fertigen Gerichts; Garverluste, aufgenommenes Fett und Ausbeute bleiben unberücksichtigt. Energieanteile verwenden die Umrechnungsfaktoren der Verordnung (EU) Nr. 1169/2011, Anhang XIV (Eiweiß 4 kcal/g, Kohlenhydrate 4 kcal/g). Die Tags sind eine Information über ein Rezept. Sie sind keine nährwertbezogenen Angaben für ein Produkt, keine Ernährungs- oder medizinische Beratung, und die Schwellen der Verordnung (EG) Nr. 1924/2006 werden hier auf Rezepte angewendet, obwohl die Verordnung für in Verkehr gebrachte Lebensmittel geschrieben wurde."
+        "statement": "Nährwert-Tags sind eine eigene Klassifizierung von Mealshop für Rezepte als Hauptmahlzeiten. Jedes Tag verlangt zwei Bedingungen zugleich: eine relative (Anteil an der Energie des Rezepts, bei Ballaststoffen Gramm je 100 kcal) und eine absolute Menge pro Portion. Die Mengen pro Portion sind Vorschläge von Mealshop und keine gesetzlichen Definitionen. Es sind keine nährwertbezogenen Angaben im Sinne der Verordnung (EG) Nr. 1924/2006; für kommerzielle nährwertbezogene Angaben ist diese Verordnung maßgeblich, und „Low Carb“ ist dort keine zugelassene Angabe. Die Tags sind keine Ernährungs- oder medizinische Beratung. Berechnet werden sie aus den Zutatenzeilen des Rezepts: Masse jeder Zeile mal Referenzzusammensetzung der zugeordneten Katalogzutat je 100 g essbarem Anteil. Das sind Referenzwerte für die Zutaten wie eingegeben, keine Messwerte der verwendeten Produkte oder des fertigen Gerichts; Garverluste, aufgenommenes Fett und Ausbeute bleiben unberücksichtigt. Die Menge pro Portion hängt von der im Rezept angegebenen Portionszahl ab. Energieanteile verwenden die Umrechnungsfaktoren der Verordnung (EU) Nr. 1169/2011, Anhang XIV (Eiweiß 4 kcal/g, Kohlenhydrate 4 kcal/g, Fett 9 kcal/g)."
       }
     },
     "sources": [

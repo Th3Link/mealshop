@@ -1098,19 +1098,24 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
             .unwrap()
             .clone()
     };
-    // 23.357×4/323 = 28.93 %; 17.6×100/323 = 5.45 g; 1.7 g; 44.8×4/323 = 55.48 %.
+    // Per serving of 100 g: 28.93 % of energy and 23.36 g protein; 5.45 g fibre per 100 kcal
+    // and 17.6 g; 4.74 % of energy and 1.7 g fat; 55.48 % of energy and 44.8 g carbohydrate.
     assert_eq!(
         derived("high-protein"),
-        json!({"id": "high-protein", "class": "nutrition", "status": "met", "value": "28.93",
-            "compare": "at_least", "threshold": "20", "unit": "% of energy",
-            "rule": "interdata-tags-2/high-protein"})
+        json!({"id": "high-protein", "class": "nutrition", "status": "met",
+        "rule": "interdata-tags-2/high-protein",
+        "conditions": [
+            {"kind": "energy_share", "nutrient": "protein", "compare": "at_least",
+                "threshold": "20", "unit": "% of energy", "status": "met", "value": "28.93"},
+            {"kind": "per_serving", "nutrient": "protein", "compare": "at_least",
+                "threshold": "20", "unit": "g per serving", "status": "met", "value": "23.36"}
+        ]})
     );
     assert_eq!(derived("high-fibre")["status"], "met");
-    assert_eq!(derived("high-fibre")["value"], "5.45");
     assert_eq!(derived("low-fat")["status"], "met");
-    assert_eq!(derived("low-fat")["value"], "1.7");
     assert_eq!(derived("low-carb")["status"], "not_met");
-    assert_eq!(derived("low-carb")["value"], "55.48");
+    assert_eq!(derived("low-carb")["conditions"][0]["value"], "55.48");
+    assert_eq!(derived("low-carb")["conditions"][1]["value"], "44.8");
     let found = kinds(&report);
     assert!(found.contains(&"tag_contradicted"));
     assert!(found.contains(&"tag_confirmed"));
@@ -1153,18 +1158,21 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
             assert!(rule[field].is_string(), "{tag}");
             assert!(rule["translations"]["de"][field].is_string(), "{tag}");
         }
-        match rule["authority"].as_str().unwrap() {
-            "regulation" => assert!(
-                rule["source"]["url"]
-                    .as_str()
-                    .unwrap()
-                    .starts_with("https://eur-lex.europa.eu/")
-            ),
-            "mealshop" => {
-                assert_eq!(tag["id"], "low-carb");
-                assert_eq!(rule["source"], Value::Null);
-            }
-            other => panic!("{other}"),
+        // Every rule is Mealshop's own, has two conditions and shows the legal definition
+        // for comparison, or says that there is none.
+        assert_eq!(rule["authority"], "mealshop", "{tag}");
+        assert_eq!(rule["conditions"].as_array().unwrap().len(), 2, "{tag}");
+        let legal = &rule["legal_definition"];
+        if tag["id"] == "low-carb" {
+            assert_eq!(legal, &Value::Null);
+        } else {
+            assert!(legal["statement"].is_string(), "{tag}");
+            assert!(
+                legal["translations"]["de"]["statement"].is_string(),
+                "{tag}"
+            );
+            let url = legal["source"]["url"].as_str().unwrap();
+            assert!(url.starts_with("https://eur-lex.europa.eu/"), "{tag}");
         }
     }
 }

@@ -166,33 +166,44 @@ yield. `carbohydrate` (includes fibre) and `available_carbohydrate` (excludes fi
 different nutrients and are never merged.
 
 ### Nutrition tags
-`derived_tags` holds the outcome of every nutrition tag rule: `met`, `not_met` or `unknown`,
-with the calculated `value`, the `threshold`, the `unit` and the `rule` id. It is `unknown`
-whenever the nutrition is incomplete or an ingredient lacks the reading the rule needs;
-unknown never means "not met".
+The four nutrition tags are **Mealshop's own classification of recipes as main meals**. They
+are not legal definitions and not nutrition claims. Each tag needs two conditions at once: a
+relative one and an absolute amount per serving.
 
-| Tag | Rule | Where the rule comes from |
-|---|---|---|
-| `high-protein` | at least 20 % of the energy from protein | Regulation (EC) No 1924/2006, Annex, "High protein" |
-| `high-fibre` | at least 3 g fibre per 100 kcal | Same Annex, "High fibre"; its alternative of 6 g per 100 g is not evaluated |
-| `low-fat` | at most 3 g fat per 100 g of the ingredients as entered | Same Annex, "Low fat", threshold for solids; the liquids threshold is not applied |
-| `low-carb` | at most 25 % of the energy from available carbohydrate | **Mealshop's own rule.** No regulation defines "low carb" |
+| Tag | Relative condition | And per serving | Legal definition for comparison (Regulation (EC) No 1924/2006) |
+|---|---|---|---|
+| `high-protein` | at least 20 % of the energy from protein | at least 20 g protein | at least 20 % of the energy from protein |
+| `high-fibre` | at least 3 g fibre per 100 kcal | at least 6 g fibre | at least 6 g per 100 g or at least 3 g per 100 kcal |
+| `low-carb` | at most 20 % of the energy from available carbohydrate | at most 30 g | none; "low carb" is not an authorised claim |
+| `low-fat` | at most 20 % of the energy from fat | at most 15 g fat | at most 3 g per 100 g (solids) or 1.5 g per 100 ml (liquids) |
 
-Energy shares use 4 kcal per gram of protein and of carbohydrate (Regulation (EU)
-No 1169/2011, Annex XIV). A value exactly on the threshold counts.
+Why this basis: the energy share compares macronutrients independently of water content and
+portion size, grams per 100 kcal does the same for fibre, and the amount per serving adds what
+a meal really delivers. The amounts per serving are proposed rules for main meals.
+
+`derived_tags` in the rule report holds the outcome per tag and per condition: `met`,
+`not_met` or `unknown`, with the calculated `value`, the `threshold` and the `unit`. A tag is
+`not_met` as soon as one condition fails and `met` when both hold. It is `unknown` when the
+nutrition is incomplete, an ingredient lacks the reading a condition needs, or the recipe
+states no servings; unknown never means "not met".
+
+Energy shares use 4 kcal per gram of protein and of carbohydrate and 9 kcal per gram of fat
+(Regulation (EU) No 1169/2011, Annex XIV). "Carbohydrate" is available carbohydrate, without
+fibre. A value exactly on a threshold counts.
 
 What these tags are not:
-- They are calculated from reference compositions of the ingredients as entered, not from
-  the products used or the prepared dish. Cooking losses, absorbed fat and yield are ignored,
-  so `low-fat` in particular can differ for the finished dish in both directions.
-- The regulation was written for foods placed on the market; here its thresholds are applied
-  to recipes. The tags are information about a recipe, not nutrition claims for a product and
-  not dietary or medical advice.
-- `low-carb` has no regulatory or scientific authority behind its number.
+- Not legal definitions. For commercial nutrition claims Regulation (EC) No 1924/2006
+  governs. `low-fat` in particular differs from the legal "low fat": a recipe can carry the
+  tag without meeting the legal definition.
+- Not measurements. They are calculated from reference compositions of the ingredients as
+  entered, not from the products used or the prepared dish; cooking losses, absorbed fat and
+  yield are ignored.
+- Not independent of the contributor: the amount per serving follows the stated servings.
+- Not dietary or medical advice.
 
-`GET /v1/tags` carries all of this per tag (`rule.statement`, `rule.limits`, `rule.source`,
-`rule.authority`, with German translations) and in general (`derivation`). **A client that
-shows a derived tag must show that text with it.**
+`GET /v1/tags` carries all of this per tag (`rule.statement`, `rule.limits`,
+`rule.legal_definition`, `rule.conditions`, with German translations) and in general
+(`derivation`). **A client that shows a derived tag must show that text with it.**
 
 A nutrition tag is never taken from a contributor. A declared one only produces a finding:
 `tag_confirmed`, `tag_contradicted` or `declared_tag_unconfirmed`.

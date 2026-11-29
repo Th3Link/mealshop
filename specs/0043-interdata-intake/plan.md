@@ -28,7 +28,7 @@ findings. Nothing is published without a moderator (F43-AI proposal "a person ac
 | 3 | Let a moderator decide | REST only: queue of submissions with their reports; accept with corrections, reject with reason, return; moderator secret | 9 (decisions), 11 | — | Done |
 | 4 | Let the apps read | Published items from accepted decisions; `GET` recipes and ingredients by tag and language without a secret; withdrawal | 9 (published revision), 12 | — | Done |
 | 5a | Calculate nutrition | Exact nutrition per recipe and serving from matched lines in the rule report; unknown stays unknown | 8 | — | Done |
-| 5b | Derive nutrition tags | `high-protein`, `high-fibre`, `low-fat`, `low-carb` from rules stated with source and limits in the vocabulary; published only when derived | 10 (nutrition class) | — | Done |
+| 5b | Derive nutrition tags | `high-protein`, `high-fibre`, `low-fat`, `low-carb` by the customer's rules (energy share or grams per 100 kcal, and an amount per serving), stated with legal comparison and limits in the vocabulary; published only when derived | 10 (nutrition class) | — | Done |
 | 5c | Derive composition tags | Vegan, vegetarian, fish, beef, lactose-free, gluten-free from matched ingredients; contradiction rules for condition tags | 10 (composition, condition) | Diet and allergen identity in the ingredient catalogue (F02/F23) | Proposed, blocked |
 | Clients | Show the data set | Read published recipes in the app, the Nextcloud client and the standalone client, with the transparency requirement of F43-THRESHOLDS | — | Own feature and `ux-notes.md` | Not started |
 | 6 | Settle more without a person | Self-hosted micro model for open findings (line reading, match candidates) | 5 (stage b), 6 | F43-MODELS | Proposed |
@@ -45,7 +45,6 @@ exists), registration (F43-RIGHTS, replaces the upload secret), and the CDN.
 ## Decisions that block a slice
 | ID | Blocks | Whose | Proposal |
 |---|---|---|---|
-| F43-LOWCARB: the low-carb number | — (built with 25 % of energy) | Customer | Confirm or change; it is Mealshop's own rule and labelled so. |
 | F43-MODELS: micro model, its host, the frontier provider | 6, 7 | Customer | Open; the order is decided (F43-AI). |
 
 ## Affected modules
@@ -70,15 +69,14 @@ ADR 0044, ADR 0045, ADR 0046.
 | 9 (decisions) | `a_decision_is_final_and_its_reason_reaches_the_uploader`, `accepting_keeps_the_upload_and_records_the_corrected_version_with_its_report`, `queue_lists_undecided_submissions_with_their_open_findings`, `moderation_needs_its_own_secret`, `capacity_counts_only_undecided_submissions` |
 | 9 (published revision), 12 | `an_accepted_submission_is_published_and_read_without_a_secret` (accepted version, checks and catalogue version; no reviewer, note or submission id), `published_lists_filter_by_tag_and_language_and_survive_a_restart`, `a_withdrawal_takes_a_published_item_out_for_good` |
 | 11 | `an_ingredient_without_a_source_is_accepted_as_an_identity_only`, `ingredient_nutrients_need_a_source` |
-| 10 (nutrition class) | `nutrition_tags_are_derived_from_exact_sums_or_stay_unknown` (values by hand, threshold boundary, unknown), `nutrition_tags_are_published_only_when_derived_and_name_their_rule` (published basis and rule; every rule has statement, limits, German text and a source or the own-rule label) |
+| 10 (nutrition class) | `nutrition_tags_need_the_energy_share_and_the_amount_per_serving` (values by hand, both conditions required), `nutrition_tags_stay_unknown_instead_of_being_guessed` (missing reading, unresolved line, no servings, threshold boundary), `nutrition_tags_are_published_only_when_derived_and_name_their_rule` (published basis and rule; every rule has two conditions, statement, limits, German text and the legal definition or its absence) |
 | 10 (vocabulary) | `tag_vocabulary_is_listed`, `tags_are_compared_with_the_vocabulary_by_class` |
 | 13 | `oversized_and_non_json_uploads_are_refused`, `rate_limit_and_capacity_refuse_new_uploads_but_not_replays`, `unknown_submission_is_not_found`; no submitted URL is fetched and nothing is logged per request |
 | API description | `api_description_is_public_and_its_examples_are_accepted` (upload and decision examples) |
 
 Commands and results are recorded in the pull request.
 
-Not covered or not built in slices 2, 5a and 5b: composition tags (AC 10 → slice 5c); the
-per-100-g alternative of high fibre and the liquids threshold of low fat; nutrition per
+Not covered or not built in slices 2, 5a and 5b: composition tags (AC 10 → slice 5c); nutrition per
 100 g of the prepared dish, cooking losses and ranges of uncertainty;
 contradiction rules for condition tags; reading ranges, fractions, plurals or inflected names
 from text lines (left open for slice 6); time plausibility (times are free text); allergen ids

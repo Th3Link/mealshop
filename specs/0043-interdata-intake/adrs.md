@@ -64,10 +64,11 @@ partial results.
 
 ## Customer decision F43-THRESHOLDS (2026-11-29)
 Offered: A, EU Regulation 1924/2006 for three tags and no derived low carb; B, the same plus
-the customer's own low-carb rule; C, own thresholds for all four. The customer chose **B,
-"pragmatic"**, and required great transparency in the documentation, the app's information,
-the Nextcloud app and the standalone client. No low-carb number was named; 25 % of energy is a
-proposal awaiting confirmation (F43-LOWCARB). Recorded in ADR 0046.
+the customer's own low-carb rule; C, own thresholds for all four. The customer first chose B,
+"pragmatic", with great transparency in the documentation, the app's information, the Nextcloud
+app and the standalone client, and then gave the rules for all four tags: a relative condition
+and an amount per serving, both required (table in ADR 0046). The legal definitions were built
+first and replaced by these rules before anything was released. Recorded in ADR 0046.
 
 ## Customer decision F43-READ (2026-11-29)
 Offered: A, read without a secret; B, read with the upload secret; C, a separate read secret.

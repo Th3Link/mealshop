@@ -2391,74 +2391,62 @@
       },
       "TagRule": {
         "type": "object",
-        "description": "How a nutrition tag is calculated. A client that shows the tag must show `statement`, `limits` and the source (or that it is Mealshop's own rule).",
+        "description": "How a nutrition tag is calculated: every condition must hold. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
         "required": [
-          "kind",
-          "nutrient",
-          "compare",
-          "threshold",
-          "unit",
           "authority",
-          "source",
+          "conditions",
           "statement",
           "limits",
+          "legal_definition",
           "translations"
         ],
         "properties": {
-          "kind": {
-            "enum": [
-              "energy_share",
-              "per_100_kcal",
-              "per_100_g_entered"
-            ]
-          },
-          "nutrient": {
-            "type": "string"
-          },
-          "kcal_per_gram": {
-            "type": "string",
-            "description": "Only for `energy_share`."
-          },
-          "compare": {
-            "enum": [
-              "at_least",
-              "at_most"
-            ]
-          },
-          "threshold": {
-            "type": "string",
-            "description": "Exact decimal string."
-          },
-          "unit": {
-            "type": "string"
-          },
           "authority": {
             "enum": [
-              "regulation",
               "mealshop"
             ],
-            "description": "`mealshop`: the project's own convention, no regulation or standard behind it."
+            "description": "The project's own rule. Treat other values as \"ask the vocabulary text\"."
           },
-          "source": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "claim": {
-                "type": "string"
-              },
-              "url": {
-                "type": "string"
-              },
-              "version": {
-                "type": "string"
-              },
-              "retrieved_on": {
-                "type": "string"
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "nutrient",
+                "compare",
+                "threshold",
+                "unit"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "energy_share",
+                    "per_100_kcal",
+                    "per_serving"
+                  ],
+                  "description": "Share of the recipe's energy in percent; grams per 100 kcal; grams in one serving."
+                },
+                "nutrient": {
+                  "type": "string"
+                },
+                "kcal_per_gram": {
+                  "type": "string",
+                  "description": "Only for `energy_share`."
+                },
+                "compare": {
+                  "enum": [
+                    "at_least",
+                    "at_most"
+                  ]
+                },
+                "threshold": {
+                  "type": "string",
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -2467,6 +2455,41 @@
           },
           "limits": {
             "type": "string"
+          },
+          "legal_definition": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The definition of Regulation (EC) No 1924/2006 for comparison; `null` when it has none.",
+            "properties": {
+              "claim": {
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "translations": {
+                "type": "object"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "retrieved_on": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           },
           "translations": {
             "type": "object",
@@ -2490,10 +2513,8 @@
           "id",
           "class",
           "rule",
-          "compare",
-          "threshold",
-          "unit",
-          "status"
+          "status",
+          "conditions"
         ],
         "properties": {
           "id": {
@@ -2506,33 +2527,68 @@
             "type": "string",
             "description": "Vocabulary version and tag id, for example `interdata-tags-2/high-protein`."
           },
-          "compare": {
-            "enum": [
-              "at_least",
-              "at_most"
-            ]
-          },
-          "threshold": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
           "status": {
             "enum": [
               "met",
               "not_met",
               "unknown"
             ],
-            "description": "`unknown` when the nutrition is incomplete or a needed reading is missing; it never means \"not met\"."
+            "description": "`met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Unknown never means \"not met\"."
           },
-          "value": {
-            "type": "string",
-            "description": "The calculated figure in `unit`, rounded to two places; absent when unknown."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why it is unknown."
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "nutrient",
+                "compare",
+                "threshold",
+                "unit",
+                "status"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "energy_share",
+                    "per_100_kcal",
+                    "per_serving"
+                  ],
+                  "description": "Share of the recipe's energy in percent; grams per 100 kcal; grams in one serving."
+                },
+                "nutrient": {
+                  "type": "string"
+                },
+                "compare": {
+                  "enum": [
+                    "at_least",
+                    "at_most"
+                  ]
+                },
+                "threshold": {
+                  "type": "string",
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "met",
+                    "not_met",
+                    "unknown"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The calculated figure in `unit`, rounded to two places; absent when unknown."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why it is unknown."
+                }
+              }
+            }
           }
         }
       }

@@ -83,4 +83,4 @@ A proposal is not customer acceptance of an unresolved choice.
 
 - [0045: Interdata publishes accepted decisions directly, read without a secret](0045-interdata-published-data-set.md) — Published items are the accepted decisions; in-memory list index; declared tags only; final withdrawal.
 
-- [0046: Interdata derives nutrition tags from stated rules and publishes the rule with the tag](0046-interdata-derived-nutrition-tags.md) — EU thresholds where defined, an own labelled rule for low carb, unknown stays unknown, clients must show the rule.
+- [0046: Interdata derives nutrition tags from stated rules and publishes the rule with the tag](0046-interdata-derived-nutrition-tags.md) — The customer's rules (relative condition and amount per serving) in the vocabulary with the legal comparison; unknown stays unknown; clients must show the rule.
