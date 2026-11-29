@@ -1,6 +1,8 @@
 import { peopleEnglish, peopleGerman, peopleExplanations } from './people-messages'
 import { brewingEnglish, brewingGerman, brewingExplanations } from './brewing-messages'
 import { inventoryEnglish, inventoryGerman, inventoryExplanations } from './inventory-messages'
+import { captureEnglish, captureGerman } from './capture-messages'
+import { planEnglish, planGerman } from './plan-messages'
 import { importEnglish, importGerman, importExplanations } from './import-messages'
 import { mcpEnglish, mcpGerman, mcpExplanations } from './mcp-messages'
 import { feedbackEnglish, feedbackGerman, feedbackExplanations } from './feedback-messages'
@@ -72,6 +74,8 @@ const en = {
   ...feedbackEnglish,
   ...mcpEnglish,
   ...importEnglish,
+  ...captureEnglish,
+  ...planEnglish,
   ...inventoryEnglish,
   searchRecipes: 'Search recipes',
   resetFilters: 'Reset filters',
@@ -287,10 +291,11 @@ const en = {
   onePerLine: 'One entry per line',
   deleteProfile: 'Remove this dietary profile?',
   confirm: 'Confirm',
-  recipeIntro: 'Your household’s recipes, with precise quantities and pinned source records.',
+  recipeIntro: 'Everything your household likes to cook.',
   newRecipe: 'Create recipe',
   noRecipes: 'No recipes yet',
-  noRecipesText: 'Create the first recipe for your household.',
+  noRecipesText:
+    'Add your first recipe: paste it, dictate it, take a picture or fetch it from a website.',
   title: 'Recipe title',
   author: 'Author',
   servings: 'Servings',
@@ -417,6 +422,8 @@ const de: Record<keyof typeof en, string> = {
   ...feedbackGerman,
   ...mcpGerman,
   ...importGerman,
+  ...captureGerman,
+  ...planGerman,
   ...inventoryGerman,
   ingredientTemperature: 'Temperatur (°C)',
   addTemperature: 'Temperatur ergänzen',
@@ -642,11 +649,11 @@ const de: Record<keyof typeof en, string> = {
   onePerLine: 'Ein Eintrag je Zeile',
   deleteProfile: 'Dieses Ernährungsprofil entfernen?',
   confirm: 'Bestätigen',
-  recipeIntro:
-    'Die Rezepte deines Haushalts mit exakten Mengen und festgehaltenen Quelldatensätzen.',
+  recipeIntro: 'Alles, was euer Haushalt gern kocht.',
   newRecipe: 'Rezept erstellen',
   noRecipes: 'Noch keine Rezepte',
-  noRecipesText: 'Erstelle das erste Rezept für deinen Haushalt.',
+  noRecipesText:
+    'Füge dein erstes Rezept hinzu: einfügen, diktieren, fotografieren oder von einer Webseite holen.',
   title: 'Rezepttitel',
   author: 'Autor',
   servings: 'Portionen',
@@ -680,7 +687,7 @@ const de: Record<keyof typeof en, string> = {
   breakfast: 'Frühstück',
   lunch: 'Mittagessen',
   dinner: 'Abendessen',
-  snack: 'Zwischenmahlzeit',
+  snack: 'Snack',
   attendees: 'Mitessende',
   activeBudget: 'Verfügbare Arbeitszeit',
   elapsedBudget: 'Verfügbare Gesamtdauer',
@@ -833,8 +840,8 @@ const explanations: Record<string, { en: string; de: string }> = {
     de: 'Für eine mitessende Person enthält dieses Rezept einen harten Ernährungsausschluss.',
   },
   preparation_time_unknown: {
-    en: 'This recipe has no preparation steps with known durations.',
-    de: 'Für dieses Rezept fehlen Zubereitungsschritte mit bekannten Zeiten.',
+    en: 'This recipe has no steps, so its preparation time is unknown and was not checked against your time limits.',
+    de: 'Dieses Rezept hat keine Schritte; die Zubereitungszeit ist daher unbekannt und wurde nicht gegen deine Zeitgrenzen geprüft.',
   },
   active_time_exceeded: {
     en: 'Active preparation exceeds the available time.',

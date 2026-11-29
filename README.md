@@ -170,3 +170,16 @@ F35 P4 adds recoverable native cooking, reviewed multi-day/brew workflows, Andro
 preparation agenda and completed cooking history/owner learning controls. Absolute deadlines, offline
 intent, uncertain delivery and explicit physical-stock booking remain distinct. See
 [mobile cooking and recovery](docs/guides/mobile-cooking.md); final delivery evidence is in the P4 PR.
+
+F39 (in progress) adds guided recipe entry to the Nextcloud client: paste or dictate text, keep a
+picture beside it, review once and save; spoons and pieces need only what one unit weighs, and
+without a weight the recipe still saves with nutrition marked incomplete (ADR 0039). Recipes
+show ratings from completed cooks and a rounded per-serving nutrition overview above the exact
+table. Assistants and your own tools can hand recipes in as suggestions that wait for review
+(`recipe_suggest`). Where the Nextcloud Assistant offers speech-to-text, OCR or image analysis,
+recordings and pictures can be transcribed into the capture text (ADR 0042); no model structures
+recipes and Mealshop holds no provider key. [F39](specs/0039-guided-recipe-capture/specification.md).
+
+F40 (in progress) lets you plan by sentence in the Nextcloud client: type or say "Chili on Friday
+evening for 4", check what was understood and confirm the usual review. No model is involved.
+[F40](specs/0040-guided-meal-plan/specification.md).
