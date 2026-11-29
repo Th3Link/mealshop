@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../capture/dictation.dart';
 import '../shopping/controller.dart';
 import 'content_common.dart';
 import 'messages.dart';
@@ -105,6 +106,7 @@ class PrivacyScreen extends StatelessWidget {
               Text(context.t(key)),
               const SizedBox(height: 16),
             ],
+            if (Dictation.offered) const SpeechModelTile(),
             if (decision && controller.selected != null) ...[
               Text(
                 context.t('sharing_consent'),
@@ -142,4 +144,70 @@ class PrivacyScreen extends StatelessWidget {
       );
     },
   );
+}
+
+/// Shows whether the dictation model is on the device and removes it on request (F42 adrs D3).
+class SpeechModelTile extends StatefulWidget {
+  const SpeechModelTile({super.key});
+  @override
+  State<SpeechModelTile> createState() => _SpeechModelTileState();
+}
+
+class _SpeechModelTileState extends State<SpeechModelTile> {
+  /// Models with a complete or partial file on this device; null while unknown or unavailable.
+  List<SpeechModel>? present;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final found = <SpeechModel>[];
+    for (final model in speechModels) {
+      final status = await Dictation.instance.status(model);
+      if (status['available'] != true) return;
+      if (status['ready'] == true || (status['downloaded'] as int? ?? 0) > 0) {
+        found.add(model);
+      }
+    }
+    if (mounted) setState(() => present = found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final models = present;
+    if (models == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.t('speech_model_title'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        if (models.isEmpty) Text(context.t('speech_model_absent')),
+        for (final model in models) ...[
+          Text(
+            context
+                .t('speech_model_present')
+                .replaceFirst('{size}', '${model.megabytes}'),
+          ),
+          OutlinedButton(
+            key: ValueKey('speech_model_remove_${model.id}'),
+            onPressed: () => runAction(context, () async {
+              await Dictation.instance.remove(model);
+              await load();
+            }),
+            child: Text(
+              context
+                  .t('speech_model_remove')
+                  .replaceFirst('{size}', '${model.megabytes}'),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
 }

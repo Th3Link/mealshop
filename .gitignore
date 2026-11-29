@@ -28,3 +28,5 @@ __pycache__/
 /clients/flutter/android/app/src/main/jniLibs/*/libmealshop_core.so
 /clients/flutter/android/app/src/main/assets/mealshop-core-notices.txt
 /clients/flutter/android/app/src/main/assets/mealshop-core-build.json
+/clients/flutter/android/app/src/main/jniLibs/*/libmealshop_speech.so
+/clients/flutter/android/app/src/main/assets/mealshop-speech-build.json

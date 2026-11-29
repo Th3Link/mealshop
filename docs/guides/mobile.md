@@ -206,6 +206,14 @@ installed `org.mealshop.pocket.dev` record. Normal `build`/`install` still upgra
 with its retained key. Do not run raw driver commands against the development package when preserving
 an account/cache. Automated/mock native evidence and real Nextcloud proxy evidence are distinct.
 
+`python3 scripts/native_speech.py` builds the dictation library from the whisper.cpp commit pinned
+in `clients/flutter/speech.json`; `mobile.py integration` and `build` call it, and Gradle refuses a
+missing or stale library. `python3 scripts/mobile.py integration --dictation` is local evidence
+only and not part of CI: on the dedicated app-only AVD it downloads the larger pinned speech model
+(190 MB) from its upstream, interrupts and resumes the download, verifies it, recognises a synthetic
+German clip offline and removes the model again. `scripts/measure_dictation.py` compares speech
+models on the synthetic spoken set (ADR 0046); it needs tools outside the repository.
+
 ## P3 development upgrade
 
 Version `0.3.0+4` upgrades the same development package/key (`x86_64` version code 4004). It retains

@@ -84,8 +84,8 @@ targets, loading/empty/error states; exact evidence in [plan.md](plan.md).
 - The public exchange protocol, its server, access control, identity and licence of shared
   recipes belong to F20 and the customer's parallel session. This feature only records consent.
 
-Delivered so far: slices 1 and 2, acceptance 8 (goals), 11 and 12. Open: 7 (dictation, with
-F42), 9 and 10 (calibration).
+Delivered so far: slices 1 and 2, acceptance 7 (dictation of the free-text answers, F42 slice B),
+8 (goals), 11 and 12. Open: 9 and 10 (calibration).
 
 ## Customer decisions, 2026-11-28
 

@@ -22,7 +22,7 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
 - [x] Emulator check: fresh install, forced stop inside the assistant.
 - [ ] `TalkBack` order on the emulator or a handset.
 - [x] Sharing-consent step inside the assistant (slice 4).
-- [ ] Dictation button (F42 slice B).
+- [x] Dictation button on allergy notes, intolerance notes and excluded tags (F42 slice B).
 
 ## Slice 3 — goals and calibration (AC8–10)
 
@@ -38,7 +38,7 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
 - [x] Device-local sharing consent records, privacy summary under More, revoke path, separate
       confirmation before allergies, intolerances, goals and weight are saved.
 - [ ] One-tap erase of all local data inside the app (today: Android storage settings).
-- [ ] Dictation button wired to the on-device recogniser delivered by F42.
+- [x] Dictation button wired to the on-device recogniser delivered by F42 (ADR 0046).
 
 ## Customer decisions
 

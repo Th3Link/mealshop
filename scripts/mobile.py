@@ -195,12 +195,14 @@ def integration(arguments):
     global SERIAL
     local = "--local" in arguments
     host_gpu = "--host-gpu" in arguments
-    arguments = [value for value in arguments if value not in ("--local","--host-gpu")]
-    target = "app_only_test.dart" if local else "shopping_smoke_test.dart"
+    # Local evidence only: fetches the pinned speech model (about 60 MB) from its upstream.
+    dictation = "--dictation" in arguments
+    arguments = [value for value in arguments if value not in ("--local","--host-gpu","--dictation")]
+    target = "app_only_test.dart" if local else "dictation_test.dart" if dictation else "shopping_smoke_test.dart"
     if any(value.startswith(('--use-application-binary', '--target', '--driver', '--device-id', '-d', '-t')) for value in arguments):
         raise SystemExit('Integration target, device, driver and verified binary cannot be overridden')
     os.environ['MEALSHOP_ANDROID_VERIFICATION'] = '1'
-    if local:
+    if local or dictation:
         # A separate clean document provider avoids exposing retained files from the daily AVD.
         CONFIG['emulator_avd'] = 'Mealshop_AppOnly_API36'
         CONFIG['emulator_console_port'] = 5558
@@ -215,6 +217,8 @@ def integration(arguments):
             time.sleep(1)
     from native_core import build as build_core
     build_core(['x86_64'])
+    from native_speech import build as build_speech
+    build_speech(['x86_64'])
     with tempfile.TemporaryDirectory(prefix='verification-', dir=BASE) as folder:
         upgrade = Path(folder) / 'normal-verification.apk'
         if local:
@@ -294,6 +298,8 @@ def main():
         if args.action == 'build':
             from native_core import build as build_core, TARGETS
             build_core(list(TARGETS))
+            from native_speech import build as build_speech
+            build_speech(list(TARGETS))
         command = {
             'doctor': ['doctor', '-v'], 'build': ['build', 'apk', '--debug', '--split-per-abi', '--target=lib/main.dart'],
             'test': ['test'],
@@ -315,6 +321,8 @@ def main():
                 from native_core import verify
                 abi = apk.name.removeprefix('app-').removesuffix('-debug.apk')
                 verify([abi])
+                from native_speech import verify as verify_speech
+                verify_speech([abi])
                 core = json.loads((APP/'android/app/src/main/assets/mealshop-core-build.json').read_text())[abi]
                 with zipfile.ZipFile(apk) as archive:
                     if hashlib.sha256(archive.read('lib/'+abi+'/libmealshop_core.so')).hexdigest() != core['binary_sha256']:

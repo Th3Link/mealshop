@@ -71,9 +71,18 @@ val verifyDeviceCore by tasks.registering(Exec::class) {
         listOf("--abi", mapping[it] ?: throw GradleException("Unsupported Android core platform"))
     })
 }
-tasks.named("preBuild") { dependsOn(verifyDeviceCore) }
+val verifyDeviceSpeech by tasks.registering(Exec::class) {
+    val platforms = (project.findProperty("target-platform") as? String ?: "android-arm,android-arm64,android-x64").split(",")
+    val mapping = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+    workingDir(rootProject.projectDir.resolve("../../.."))
+    commandLine(listOf("python3", "scripts/native_speech.py", "--check") + platforms.flatMap {
+        listOf("--abi", mapping[it] ?: throw GradleException("Unsupported Android speech platform"))
+    })
+}
+tasks.named("preBuild") { dependsOn(verifyDeviceCore, verifyDeviceSpeech) }
 
-// Local, bundled recognition. No Play Services, external inference or runtime model download.
+// Local recognition. No Play Services or external inference. Only the dictation model is fetched,
+// once and after consent, by DeviceDictation (ADR 0046); OCR data stays bundled.
 dependencies {
     implementation(files("../../../../var/mobile/capture-libs/tesseract4android-4.9.0.aar"))
     implementation(files("../../../../var/mobile/capture-libs/zxing-core-3.5.4.jar"))
