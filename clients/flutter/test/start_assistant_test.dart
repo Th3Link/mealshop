@@ -48,6 +48,11 @@ void main() {
       final me = objects(f.people['members']).single;
       expect(me['name'], 'Synthetic main');
       expect(c.mainPerson, me['id']);
+      // The main user's optional goal step follows and can simply be left.
+      expect(find.text('Give me access'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(f.goals, isEmpty);
       expect(find.text('Who else eats with you?'), findsOneWidget);
       expect(find.text('You · No dietary preset'), findsOneWidget);
       expect(find.text('Add myself'), findsNothing);
@@ -63,6 +68,18 @@ void main() {
       expect(c.assistantDone, false);
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
+      // The sharing question comes last, with no answer preselected.
+      expect(
+        find.text('May your own recipes be shared publicly?'),
+        findsOneWidget,
+      );
+      expect(c.sharingAgreed, isNull);
+      expect(find.textContaining('Nothing is sent'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('sharing_no')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sharing_no')));
+      await tester.pumpAndSettle();
+      expect(c.sharingAgreed, false);
       expect(c.assistantDone, true);
       await tester.pumpWidget(const SizedBox());
       c.dispose();
@@ -79,6 +96,7 @@ void main() {
     expect(objects(f.people['members']), isEmpty);
     expect(f.controller.assistantDone, true);
     expect(f.controller.mainPerson, isNull);
+    expect(f.controller.sharingAgreed, isNull);
     await tester.pumpWidget(const SizedBox());
     f.controller.dispose();
   });

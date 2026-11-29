@@ -6,8 +6,10 @@ import '../connection/nextcloud.dart';
 import '../content/api.dart';
 import 'common.dart';
 import 'content_common.dart';
+import 'goal.dart';
 import 'messages.dart';
 import 'person_tour.dart';
+import 'privacy.dart';
 
 /// First-start guide: yourself first, then the people you cook for. Every part is optional.
 class StartAssistant extends StatefulWidget {
@@ -20,7 +22,7 @@ class StartAssistant extends StatefulWidget {
 class _StartAssistantState extends State<StartAssistant> {
   List<Json>? members;
   String? failure;
-  bool welcome = true, closing = false;
+  bool welcome = true, closing = false, asked = false;
   @override
   void initState() {
     super.initState();
@@ -40,10 +42,21 @@ class _StartAssistantState extends State<StartAssistant> {
     }
   }
 
-  Future<void> finish() async {
+  Future<void> finish({bool ask = false}) async {
     if (closing) return;
     closing = true;
     try {
+      // Asked once, never pre-answered; leaving the question open counts as no agreement.
+      if (ask && !asked && widget.api.controller.sharingAgreed == null) {
+        asked = true;
+        closing = false;
+        await openPage<void>(
+          context,
+          SharingConsentScreen(widget.api.controller),
+        );
+        if (!mounted) return;
+        closing = true;
+      }
       await widget.api.controller.setAssistant(done: true, started: true);
     } catch (e) {
       if (mounted) await showFailure(context, e);
@@ -61,12 +74,25 @@ class _StartAssistantState extends State<StartAssistant> {
     }
     if (!mounted) return;
     setState(() => welcome = false);
+    String? saved;
     await openPage<void>(
       context,
-      PersonTour(widget.api, main: main, person: existing),
+      PersonTour(
+        widget.api,
+        main: main,
+        person: existing,
+        saved: (id) => saved = id,
+      ),
     );
-    if (mounted) await load();
+    if (!mounted) return;
+    await load();
+    // The main user's optional goal follows their own profile; it stays skippable.
+    final me = (members ?? []).where((m) => m['id'] == saved).toList();
+    if (mounted && main && me.isNotEmpty) await goal(me.first);
   }
+
+  Future<void> goal(Json member) =>
+      openPage<void>(context, GoalScreen(widget.api, member));
 
   bool get hasMe {
     final id = widget.api.controller.mainPerson;
@@ -176,7 +202,11 @@ class _StartAssistantState extends State<StartAssistant> {
                                   ),
                                 ].join(' · '),
                               ),
-                              trailing: const Icon(Icons.chevron_right),
+                              trailing: IconButton(
+                                tooltip: context.t('goal'),
+                                icon: const Icon(Icons.flag_outlined),
+                                onPressed: () => goal(member),
+                              ),
                               onTap: widget.api.writable
                                   ? () => person(existing: member)
                                   : null,
@@ -200,7 +230,7 @@ class _StartAssistantState extends State<StartAssistant> {
                         ),
                         const SizedBox(height: 24),
                         FilledButton(
-                          onPressed: finish,
+                          onPressed: () => finish(ask: true),
                           child: Text(context.t('assistant_finish')),
                         ),
                       ],

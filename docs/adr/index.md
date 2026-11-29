@@ -76,3 +76,5 @@ A proposal is not customer acceptance of an unresolved choice.
 - [0041: Interdata rule checks are computed on request from embedded reference data](0041-interdata-rule-checks.md) — First check stage for F43: exact matching, exact units, closed tag vocabulary, nothing stored.
 
 - [0042: Speech and picture transcription through Nextcloud Task Processing](0042-assistant-transcription.md) — The Assistant returns words only; structuring stays deterministic and reviewed.
+
+- [0043: A person's goal and weight as a protected record beside activities](0043-person-goal-and-weight.md) — One optional goal per person under the activity grants; exact weights, stored consent, nothing derived.

@@ -45,13 +45,14 @@ Slice 2 — start assistant and people:
 7. Every free-text answer can be dictated (slice 4) or typed. Dictated text is shown and editable
    before it is used; nothing is interpreted silently into a hard rule without confirmation.
 
-Slice 3 — goals and taste calibration (calibration waits for the recipe server API):
+Slice 3 — goals and taste calibration (goals delivered; calibration waits for a read API of the
+recipe server, which today only accepts uploads):
 8. An optional goal step records a coarse intention (none, eat more balanced, lose, gain, keep)
    and, only when the person chooses to, current and target weight. No calorie target, diet plan
    or health claim is derived. Goal and weight data is stored in on-device and in connected
    Nextcloud mode (FL-GOALS C), only after explicit health-data consent, readable and editable
-   through person-specific grants like activities (ADR 0028), never shared, exported with the
-   person and erasable on its own.
+   through person-specific grants like activities (ADR 0028, ADR 0043), never shared, exported
+   with the person's activities and erasable on its own. Weights keep the digits and unit entered.
 9. A calibration step shows a small set of real starter recipes fetched from the online recipe
    server (FL-STARTER); none are bundled in the app. Only recipes that satisfy the person's hard
    rules are shown. Without a network or server the step explains that and is skipped.
@@ -62,9 +63,10 @@ Slice 3 — goals and taste calibration (calibration waits for the recipe server
 
 Slice 4 — consent and privacy:
 11. The assistant asks whether the user generally agrees to share their own recipes publicly.
-    Default is no. Agreement is specific, informed, dated, versioned and revocable in More; it
-    names what would be published. Until the exchange protocol exists nothing is transmitted and
-    the UI says so. Imported and photographed recipes stay excluded (N06, ADR 0031).
+    Nothing is preselected and an unanswered question counts as no. Agreement is specific,
+    informed, dated, versioned and revocable in More → Privacy; it names what would be published.
+    Until the app can upload, nothing is transmitted and the UI says so; a later upload asks again
+    for each recipe. Imported and photographed recipes stay excluded (N06, ADR 0031).
 12. A privacy summary states which data stays on the device, what a backup contains and how to
     export and erase everything. Health-related entries (allergies, intolerances, goals, weight)
     are collected only with an explicit, separately worded confirmation.
@@ -82,12 +84,17 @@ targets, loading/empty/error states; exact evidence in [plan.md](plan.md).
 - The public exchange protocol, its server, access control, identity and licence of shared
   recipes belong to F20 and the customer's parallel session. This feature only records consent.
 
+Delivered so far: slices 1 and 2, acceptance 8 (goals), 11 and 12. Open: 7 (dictation, with
+F42), 9 and 10 (calibration).
+
 ## Customer decisions, 2026-11-28
 
 - FL-STARTER: real starter recipes, served online by the customer's recipe server whose API is
   being built in a separate session; nothing is bundled into the app.
 - FL-GOALS: C — coarse goal plus optional weight and target weight, also in connected mode.
 - FL-MODELS (F42): B — models are fetched once after explicit consent from a pinned source.
+- FL-NEXT (2026-11-29): A — goals and consent first, because the recipe server offers no read API
+  for the apps yet and its upload secret must not ship inside an app.
 
 ## Links
 

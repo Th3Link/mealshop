@@ -8,6 +8,7 @@ import '../connection/nextcloud.dart';
 import '../content/api.dart';
 import 'common.dart';
 import 'content_common.dart';
+import 'goal.dart';
 import 'messages.dart';
 
 Json activityGuard(Json data) => {
@@ -38,6 +39,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
     appBar: AppBar(
       title: Text(widget.person['name'] as String),
       actions: [
+        IconButton(
+          tooltip: context.t('goal'),
+          icon: const Icon(Icons.flag_outlined),
+          onPressed: () =>
+              openPage<void>(context, GoalScreen(widget.api, widget.person)),
+        ),
         if (widget.api.owner)
           IconButton(
             tooltip: context.t('activity_access'),

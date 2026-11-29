@@ -19,6 +19,7 @@ import 'brewing.dart';
 import 'history.dart';
 import 'backups.dart';
 import 'start_assistant.dart';
+import 'privacy.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen(this.c, {super.key});
@@ -69,6 +70,13 @@ class MoreScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openPage<void>(context, StartAssistant(HouseholdApi(c))),
         ),
+      ListTile(
+        leading: const Icon(Icons.privacy_tip_outlined),
+        title: Text(context.t('privacy_page')),
+        subtitle: Text(context.t('privacy_caption')),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openPage<void>(context, PrivacyScreen(c)),
+      ),
       if (c.home != null) ...[
         SectionTitle(context.t('library')),
         for (final item in <(String, IconData, Widget)>[
@@ -152,7 +160,7 @@ class MoreScreen extends StatelessWidget {
       ),
       ListTile(
         leading: const Icon(Icons.lock_outline),
-        title: Text(context.t('privacy')),
+        title: Text(context.t('privacy_page')),
         subtitle: Text(
           context.t(c.isDevice ? 'local_privacy' : 'privacy_body'),
         ),
