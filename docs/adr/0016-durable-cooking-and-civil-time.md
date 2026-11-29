@@ -48,4 +48,4 @@ covers membership, recipes and all household files together. No new standalone o
 
 ## Sources
 [Nextcloud 35 notifications API](https://docs.nextcloud.com/server/stable/developer_manual/exapp_development/tech_details/api/notifications.html),
-[Jiff civil-time ambiguity](https://docs.rs/jiff/latest/jiff/tz/struct.AmbiguousZoned.html).
+[Jiff civil-time ambiguity](https://docs.rs/jiff/latest/jiff/tz/struct.AmbiguousZonedDateTime.html).

@@ -234,6 +234,17 @@ void main() {
       await tester.pumpWidget(MealshopApp(c));
       await tester.pumpAndSettle();
       // A device without people opens the start assistant once and shows no household (F41).
+      // It opens after a real storage read that pumpAndSettle does not wait for.
+      for (
+        var attempt = 0;
+        attempt < 40 && find.text('Welcome to Mealshop').evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 250)),
+        );
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Welcome to Mealshop'), findsOneWidget);
       // ignore: avoid_print
       print('MEALSHOP_VERIFY_ASSISTANT');
