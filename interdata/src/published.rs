@@ -65,7 +65,7 @@ fn tags<'a>(rules: &'a checks::Rules, content: &'a Value, report: &'a Value) -> 
         .flatten()
         .filter_map(Value::as_str)
         .filter_map(|tag| Some((tag, rules.tag_class(tag)?, "declared", None)))
-        .filter(|(_, class, ..)| *class != "nutrition");
+        .filter(|(_, class, ..)| *class == "condition");
     let derived = report["derived_tags"]
         .as_array()
         .into_iter()

@@ -49,9 +49,12 @@ Access settings (2026-11-29, F43-ACCESS, ADR 0048): an optional general access t
 uploads, moderates and reads, an optional limit of reading to token holders and a token that
 only reads. The tag vocabulary is read like the published data set.
 
-Not implemented: composition tags and contradiction rules for condition tags (10), which need
-diet and allergen identity in the catalogue, and the model stages of 5. Composition and
-condition tags are published as declared, marked as such. See the
+Slice 5c (2026-11-29): the composition class of criterion 10 (ADR 0049). Each catalogue
+ingredient is classified by identity in `data/composition.json`; the six composition tags
+are derived from the matched ingredients and published only when derived.
+
+Not implemented: contradiction rules for condition tags (10) and the model stages of 5.
+Condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
@@ -220,8 +223,8 @@ These are acceptance criteria of that client feature and need its `ux-notes.md`.
 
 ## Limits of slice 4
 - Every published item is revision 1. A changed recipe is a new submission and a new item.
-- Tags are declared, not derived or verified (slice 5); tags outside the vocabulary are not
-  published.
+- Tags outside the vocabulary are not published. Since slices 5b and 5c nutrition and
+  composition tags are published only when derived; condition tags stay declared.
 - A withdrawal is final and keeps the records on disk.
 - No search, no CORS headers, no rate limit on reading.
 

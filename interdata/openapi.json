@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it, without a secret unless the operator limits reading to token holders (`INTERDATA_READ_ACCESS=token`). An operator may also set one general access token that is accepted wherever the upload or the moderator secret is. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it by the rules in `GET /v1/tags`, composition and condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it, without a secret unless the operator limits reading to token holders (`INTERDATA_READ_ACCESS=token`). An operator may also set one general access token that is accepted wherever the upload or the moderator secret is. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it, and composition tags from the identity of the matched ingredients, by the rules in `GET /v1/tags`; only condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -2287,7 +2287,7 @@
               "declared",
               "derived"
             ],
-            "description": "`derived`: calculated by the rule named in `rule`; its statement, limits and source are in `GET /v1/tags` and must be shown with the tag. Nutrition tags are only ever derived. `declared`: stated by the contributor or moderator, not derived and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+            "description": "`derived`: decided by the rule named in `rule`; its statement, limits and legal comparison are in `GET /v1/tags` and must be shown with the tag. Nutrition and composition tags are only ever derived. `declared`: stated by the contributor or moderator, not derived and not verified; only condition tags, which are unverified suitability hints, not medical statements. A \"free from\" tag is never an allergy clearance."
           },
           "rule": {
             "type": "string",
@@ -2517,10 +2517,9 @@
       },
       "TagRule": {
         "type": "object",
-        "description": "How a nutrition tag is calculated: every condition must hold. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
+        "description": "How a derived tag is decided. A nutrition tag has `conditions`, all of which must hold; a composition tag has `composition`. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
         "required": [
           "authority",
-          "conditions",
           "statement",
           "limits",
           "legal_definition",
@@ -2630,6 +2629,33 @@
                 }
               }
             }
+          },
+          "composition": {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "description": "Composition tags: what is checked on the identity of every matched ingredient.",
+            "properties": {
+              "check": {
+                "enum": [
+                  "origins_only",
+                  "origin_present",
+                  "no_gluten_cereal",
+                  "no_lactose"
+                ],
+                "description": "`origins_only`: every ingredient has one of `origins`. `origin_present`: at least one has. `no_gluten_cereal`, `no_lactose`: none is or contains it."
+              },
+              "origins": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "without_slaughter_products": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -2639,8 +2665,7 @@
           "id",
           "class",
           "rule",
-          "status",
-          "conditions"
+          "status"
         ],
         "properties": {
           "id": {
@@ -2651,7 +2676,7 @@
           },
           "rule": {
             "type": "string",
-            "description": "Vocabulary version and tag id, for example `interdata-tags-2/high-protein`."
+            "description": "Vocabulary version and tag id, for example `interdata-tags-3/high-protein`."
           },
           "status": {
             "enum": [
@@ -2659,7 +2684,7 @@
               "not_met",
               "unknown"
             ],
-            "description": "`met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Unknown never means \"not met\"."
+            "description": "`met`, `not_met` or `unknown`. Nutrition: `met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Composition: decided by the identity of the matched ingredients; a line that is not matched or not classified keeps the tag `unknown` unless another line already decides it. Unknown never means \"not met\"."
           },
           "conditions": {
             "type": "array",
@@ -2715,8 +2740,52 @@
                 }
               }
             }
+          },
+          "identity": {
+            "type": "string",
+            "description": "Composition tags: version of the ingredient identity file used."
+          },
+          "lines": {
+            "type": "array",
+            "description": "Composition tags: the ingredient lines that decide the outcome or keep it open; lines that merely agree are left out.",
+            "items": {
+              "type": "object",
+              "required": [
+                "line",
+                "ingredient",
+                "status",
+                "reason"
+              ],
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "ingredient": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Matched catalogue ingredient, `null` when the line is not matched."
+                },
+                "status": {
+                  "enum": [
+                    "met",
+                    "not_met",
+                    "unknown"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why the line is unknown."
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Outcome of one derived tag. A nutrition tag carries `conditions`, a composition tag carries `identity` and `lines`."
       }
     }
   }

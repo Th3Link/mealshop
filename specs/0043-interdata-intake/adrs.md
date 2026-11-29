@@ -8,6 +8,7 @@
 - [ADR 0044](../../docs/adr/0044-interdata-moderation-records.md) — decisions as immutable files, moderator secret, no database
 - [ADR 0045](../../docs/adr/0045-interdata-published-data-set.md) — published items are accepted decisions, public reading, withdrawal
 - [ADR 0047](../../docs/adr/0047-interdata-derived-nutrition-tags.md) — nutrition tags derived from rules in the vocabulary, published with their rule
+- [ADR 0049](../../docs/adr/0049-interdata-composition-identity.md) — ingredient identity file, composition tags derived and published only when derived
 - [ADR 0048](../../docs/adr/0048-interdata-access-settings.md) — general access token, optional token-only reading
 - [ADR 0023](../../docs/adr/0023-reviewed-recipe-link-import.md)
 - ADR 0039 (unweighed recipe quantities; arrives with F39, PR #88, not on main yet)

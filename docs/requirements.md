@@ -207,8 +207,9 @@ F43-THRESHOLDS of 2026-11-29: Mealshop's own classification for main meals, a re
 condition and an amount per serving, with the legal definitions shown for comparison and full
 transparency in documentation and clients). The operator chooses the access: separate upload
 and moderator secrets or one general token, and public or token-only reading (ADR 0048,
-F43-ACCESS). Composition tags,
-contradiction rules and model checks are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
+F43-ACCESS). Slice 5c derives the composition tags from a curated identity of each catalogue
+ingredient (ADR 0049) and publishes them only when derived. Contradiction rules for condition
+tags and model checks are not implemented. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see
 [F43](../specs/0043-interdata-intake/specification.md).

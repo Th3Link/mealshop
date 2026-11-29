@@ -174,8 +174,8 @@ Finding kinds: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredie
 `unknown_unit`, `zero_amount`, `amount_implausible` (more than 2000 g of one ingredient per
 serving), `nutrition_incomplete` (which lines lack an ingredient, a mass or a nutrition
 profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`
-(a composition tag, or a nutrition tag whose rule could not be evaluated), `tag_confirmed` and
-`tag_contradicted` (a declared nutrition tag against the calculation) and
+(a composition or nutrition tag that could not be derived), `tag_confirmed` and
+`tag_contradicted` (a declared composition or nutrition tag against what was derived) and
 `condition_tag_unverified`. For an
 ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
 
@@ -236,7 +236,42 @@ What these tags are not:
 A nutrition tag is never taken from a contributor. A declared one only produces a finding:
 `tag_confirmed`, `tag_contradicted` or `declared_tag_unconfirmed`.
 
-Composition tags (vegan, gluten-free …) are not derived yet.
+### Composition tags
+`vegan`, `vegetarian`, `fish`, `beef`, `lactose-free` and `gluten-free` are derived from what
+the matched ingredients are. They are **Mealshop's own classification by ingredient identity**,
+not a declaration of the products used and never a clearance for an allergy, an intolerance or
+coeliac disease.
+
+[`data/composition.json`](../../data/composition.json) classifies each catalogue ingredient by
+the identity of its source record: `origin` (plant, fungus, other non-animal, milk, egg,
+poultry, beef, fish), `gluten_cereal`, `lactose` and `slaughter_products`. Of 313 ingredients
+280 are classified; 33 compound, fortified or unspecified products are listed as unclassified
+with the reason. `python3 scripts/verify_composition.py` checks that every catalogue
+ingredient is in one of the two lists and that no entry contradicts `data/allergens.json`.
+
+| Tag | Derived when |
+|---|---|
+| `vegan` | every line is a plant, a fungus or another non-animal substance |
+| `vegetarian` | every line is non-animal, milk or egg, and none may contain products of slaughter |
+| `fish`, `beef` | at least one line is fish, or meat of cattle (the catalogue has neither yet) |
+| `lactose-free` | no line is a milk product, except one its record names as lactose-free |
+| `gluten-free` | no line is, or is made of, wheat, rye, barley, oats, spelt or kamut |
+
+A tag is `met` or `not_met` only on what is known. A line that is not matched, or whose
+ingredient is unclassified, keeps every tag `unknown` unless another line already decides it
+(one wheat flour makes a recipe not gluten-free whatever the rest is). Unknown never means
+"not met". Deliberately unknown: cheese, quark, skyr and whey for `vegetarian` (rennet may
+come from calves), and butter, cheese and protein powders for `lactose-free`.
+
+`derived_tags` in the rule report names, per tag, the `lines` that decide the outcome or keep
+it open, with the reason. `GET /v1/tags` carries the rule text, its limits and, for
+`gluten-free`, the legal statement of Regulation (EU) No 828/2014 for comparison (20 mg/kg in
+the food as sold, which no ingredient list can show), in English and German, plus a general
+`composition` text. **A client that shows a derived tag must show that text with it.**
+
+Not covered: additives, flavourings, processing aids such as fining agents, traces,
+cross-contact and the product actually used. A composition tag is never taken from a
+contributor; a declared one only produces a finding, like a nutrition tag.
 
 ## Moderation
 Set `INTERDATA_MODERATOR_SECRET` and send it as the bearer token. It must differ from the upload
@@ -294,10 +329,10 @@ One item holds:
   none), findings that were still open, and the rule-set and catalogue
   versions.
 - `tags`: each with its `class` and `basis`. Nutrition tags appear only with
-  `basis: "derived"` and the `rule` that produced them (see Nutrition tags). Composition and
-  condition tags are the declared ones that are in the vocabulary, with `basis: "declared"`:
-  not derived and not verified. A condition tag is an unverified suitability hint, not a
-  medical statement; a "free from" tag is never an allergy clearance.
+  `basis: "derived"` and the `rule` that produced them (see Nutrition tags), and so do
+  composition tags (see Composition tags). Condition tags are the declared ones that are in
+  the vocabulary, with `basis: "declared"`: not derived and not verified, an unverified
+  suitability hint, not a medical statement. A "free from" tag is never an allergy clearance.
 - `license: "CC0-1.0"` for recipes. An ingredient keeps the licence named in its `source`.
 
 The reviewer, the moderator's reason and a replaced original are never part of it. The public

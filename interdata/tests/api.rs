@@ -427,7 +427,7 @@ async fn tag_vocabulary_is_listed() {
     // The vocabulary explains published tags and is read like the published data set.
     let (status, body) = get(&app, "/v1/tags", false).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["version"], "interdata-tags-2");
+    assert_eq!(body["version"], "interdata-tags-3");
     let tags = body["tags"].as_array().unwrap();
     assert_eq!(tags.len(), 15);
     let hashimoto = tags.iter().find(|t| t["id"] == "hashimoto").unwrap();
@@ -877,14 +877,17 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
     assert_eq!(item["published_at"], answer["decision"]["decided_at"]);
     // The accepted version is published, with its source URL; the upload as sent is not.
     assert_eq!(item["content"], corrected);
-    // Only vocabulary tags are published. Declared ones are marked as declared; the corrected
-    // recipe is olive oil only, so the rules derive low-carb from its calculated nutrition.
+    // Only vocabulary tags are published. A condition tag is marked as declared; the corrected
+    // recipe is olive oil only, so the rules derive its composition and low-carb.
     assert_eq!(
         item["tags"],
         json!([
             {"id": "fatty-liver", "class": "condition", "basis": "declared"},
-            {"id": "low-carb", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-carb"},
-            {"id": "vegan", "class": "composition", "basis": "declared"}
+            {"id": "gluten-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/gluten-free"},
+            {"id": "lactose-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/lactose-free"},
+            {"id": "low-carb", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/low-carb"},
+            {"id": "vegan", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegan"},
+            {"id": "vegetarian", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegetarian"}
         ])
     );
     assert_eq!(item["checks"]["lines"][0]["ingredient"]["id"], "olive-oil");
@@ -905,7 +908,7 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
             "published_at": item["published_at"],
             "title": "Linsensuppe",
             "language": "de",
-            "tags": ["fatty-liver", "low-carb", "vegan"]
+            "tags": ["fatty-liver", "gluten-free", "lactose-free", "low-carb", "vegan", "vegetarian"]
         }]})
     );
 
@@ -936,8 +939,8 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
     let app = app("published-list");
     let accept = json!({"decision": "accept", "reviewer": "x"});
     let variants = [
-        ("Suppe", "de", json!(["vegan"])),
-        ("Salad", "en", json!(["vegan", "gluten-free"])),
+        ("Suppe", "de", json!(["fatty-liver", "vegan"])),
+        ("Salad", "en", json!(["fatty-liver", "hashimoto"])),
         ("Brot", "de", json!([])),
     ];
     let mut by_title = std::collections::BTreeMap::new();
@@ -968,12 +971,17 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
         ids
     };
     assert_eq!(listed("").await, of(&["Suppe", "Salad", "Brot"]));
-    assert_eq!(listed("?tag=vegan").await, of(&["Suppe", "Salad"]));
-    assert_eq!(listed("?tag=vegan&tag=gluten-free").await, of(&["Salad"]));
-    // A nutrition tag is never published from a declaration.
+    assert_eq!(listed("?tag=fatty-liver").await, of(&["Suppe", "Salad"]));
+    assert_eq!(
+        listed("?tag=fatty-liver&tag=hashimoto").await,
+        of(&["Salad"])
+    );
+    // A nutrition or composition tag is never published from a declaration; the recipe has a
+    // line the catalogue does not know, so neither can be derived.
     assert_eq!(listed("?tag=low-fat").await, of(&[]));
+    assert_eq!(listed("?tag=vegan").await, of(&[]));
     assert_eq!(listed("?language=de").await, of(&["Suppe", "Brot"]));
-    assert_eq!(listed("?language=de&tag=vegan").await, of(&["Suppe"]));
+    assert_eq!(listed("?language=de&tag=fatty-liver").await, of(&["Suppe"]));
     assert_eq!(listed("?tag=diabetes").await, of(&[]));
 
     for query in ["tag=made-up", "limit=0", "limit=101", "page=2", "after=x"] {
@@ -1109,7 +1117,7 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
     assert_eq!(
         derived("high-protein"),
         json!({"id": "high-protein", "class": "nutrition", "status": "met",
-        "rule": "interdata-tags-2/high-protein",
+        "rule": "interdata-tags-3/high-protein",
         "conditions": [
             {"kind": "energy_share", "nutrient": "protein", "compare": "at_least",
                 "threshold": "20", "unit": "% of energy", "status": "met", "value": "28.93"},
@@ -1135,9 +1143,13 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
         item["tags"],
         json!([
             {"id": "diabetes", "class": "condition", "basis": "declared"},
-            {"id": "high-fibre", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-fibre"},
-            {"id": "high-protein", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-protein"},
-            {"id": "low-fat", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-fat"}
+            {"id": "gluten-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/gluten-free"},
+            {"id": "high-fibre", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/high-fibre"},
+            {"id": "high-protein", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/high-protein"},
+            {"id": "lactose-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/lactose-free"},
+            {"id": "low-fat", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/low-fat"},
+            {"id": "vegan", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegan"},
+            {"id": "vegetarian", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegetarian"}
         ])
     );
     assert_eq!(
@@ -1148,21 +1160,43 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
         ids_of(&public(&app, "/v1/recipes?tag=low-carb").await.1).len(),
         0
     );
+}
 
-    // The vocabulary carries what a client must show next to a derived tag.
+/// The vocabulary carries what a client must show next to a derived tag.
+#[tokio::test]
+async fn the_vocabulary_states_the_rule_of_every_derived_tag() {
+    let app = app("vocabulary-rules");
     let (_, vocabulary) = get(&app, "/v1/tags", true).await;
-    assert_eq!(vocabulary["version"], "interdata-tags-2");
+    assert_eq!(vocabulary["version"], "interdata-tags-3");
     assert!(vocabulary["derivation"]["statement"].is_string());
     assert!(vocabulary["derivation"]["translations"]["de"]["statement"].is_string());
+    assert!(vocabulary["composition"]["statement"].is_string());
+    assert!(vocabulary["composition"]["translations"]["de"]["statement"].is_string());
+    assert_eq!(
+        vocabulary["composition"]["identity"]["version"],
+        "composition-identity-1"
+    );
     for tag in vocabulary["tags"].as_array().unwrap() {
         let rule = &tag["rule"];
-        if tag["class"] != "nutrition" {
+        if tag["class"] == "condition" {
             assert_eq!(rule, &Value::Null, "{tag}");
             continue;
         }
         for field in ["statement", "limits"] {
             assert!(rule[field].is_string(), "{tag}");
             assert!(rule["translations"]["de"][field].is_string(), "{tag}");
+        }
+        if tag["class"] == "composition" {
+            // A composition rule is Mealshop's own, names its check and shows the legal
+            // definition where one exists.
+            assert_eq!(rule["authority"], "mealshop", "{tag}");
+            assert!(rule["composition"]["check"].is_string(), "{tag}");
+            assert_eq!(
+                rule["legal_definition"].is_object(),
+                tag["id"] == "gluten-free",
+                "{tag}"
+            );
+            continue;
         }
         // Every rule is Mealshop's own, has two conditions and shows the legal definition
         // for comparison, or says that there is none.
