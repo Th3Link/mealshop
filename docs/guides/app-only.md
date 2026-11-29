@@ -27,8 +27,25 @@ that confirmation before they are saved.
 Finishing the assistant asks once whether your own recipes may be shared publicly. Nothing is
 preselected, skipping counts as no, and nothing is sent: the app cannot upload yet.
 **More → Privacy** shows where your data is, what a backup contains, how to export and erase, and
-lets you change or withdraw the sharing answer. Dish ranking and in-app dictation are specified in
-F41/F42 and not available yet.
+lets you change or withdraw the sharing answer. Dish ranking is specified in F41 and not available
+yet.
+
+## Dictate instead of typing
+
+Allergy notes, intolerance notes and excluded tags in the person tour, and the instruction of a
+recipe step, have a microphone button. The first time, the app explains that it needs a speech
+model and offers two: a more accurate one (190 MB) and a smaller, faster one (60 MB) that makes
+noticeably more mistakes in German. It downloads only what you pick and checks it before use; an
+interrupted download continues where it stopped. It then states why it needs the microphone before Android
+asks. Speak, tap **Done**, correct the recognised text and tap **Insert** — nothing is added to
+your answer before that, and typed text is never replaced. You can switch the spoken language
+between German and English while recording; one recording is at most two minutes.
+
+Recognition runs on the phone and works without a network once the model is there. Audio is not
+saved and neither audio nor text leaves the device. Recognition makes mistakes, typically with
+numbers and names, and gives no accuracy guarantee. Refusing the model or the microphone leaves
+typing as before. **More → Privacy** shows which models are on the device and removes them; to
+switch, remove one and dictate again.
 
 ## Save and restore a backup
 

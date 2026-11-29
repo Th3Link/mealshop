@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.22)
+project(mealshop_speech CXX C)
+# MEALSHOP_WHISPER is the pinned whisper.cpp checkout; see clients/flutter/speech.json.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+add_subdirectory(${MEALSHOP_WHISPER} whisper EXCLUDE_FROM_ALL)
+add_library(mealshop_speech SHARED speech.cpp)
+target_link_libraries(mealshop_speech PRIVATE whisper)
+target_link_options(mealshop_speech PRIVATE -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL)

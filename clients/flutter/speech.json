@@ -1,0 +1,29 @@
+{
+  "engine": {
+    "name": "whisper.cpp",
+    "version": "1.9.6",
+    "repository": "https://github.com/ggml-org/whisper.cpp",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "licence": "MIT"
+  },
+  "models": [
+    {
+      "id": "accurate",
+      "name": "ggml-small-q5_1.bin",
+      "description": "OpenAI Whisper small, multilingual, 5-bit quantised for whisper.cpp",
+      "licence": "MIT",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+      "bytes": 190085487
+    },
+    {
+      "id": "compact",
+      "name": "ggml-base-q5_1.bin",
+      "description": "OpenAI Whisper base, multilingual, 5-bit quantised for whisper.cpp",
+      "licence": "MIT",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+      "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+      "bytes": 59707625
+    }
+  ]
+}

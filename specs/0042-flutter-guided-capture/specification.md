@@ -1,6 +1,6 @@
 # Flutter guided recipe capture with on-device reading and dictation
 
-Status: Draft
+Status: In progress
 Priority: Must
 Milestone: M2
 Origin: Customer request, 2026-11-28 (second workstream, Flutter app).
@@ -30,10 +30,10 @@ embeddable models where possible.
    always reviewed next to the picture, with unreadable parts left empty rather than guessed.
 4. Dictation transcribes on the device, in German and English, shows the text for correction
    before it is read into a recipe, and works without a network once its model is present.
-5. Models are pinned by source, version, licence and SHA-256 like the existing OCR data. Whether
-   Speech and handwriting models are fetched once after explicit consent (FL-MODELS B, customer
-   decision 2026-11-28), resumable and verified before use; the printed-text data stays bundled. No audio, image or
-   text leaves the device for recognition. Licence notices ship in the app.
+5. Models are pinned by source, version, licence and SHA-256 like the existing OCR data. Speech
+   and handwriting models are fetched once after explicit consent (FL-MODELS B, customer decision
+   2026-11-28), resumable and verified before use; the printed-text data stays bundled. No audio,
+   image or text leaves the device for recognition. Licence notices ship in the app.
 6. Measured evidence precedes any quality statement: a synthetic, versioned test set of printed
    and handwritten German/English recipe pages and spoken recipes, with character/word error
    rates, model size, memory and time on the reference emulator and on a physical handset.
@@ -48,6 +48,16 @@ Android first. No external OCR, speech or AI service. No video. A generative mod
 or "improves" recipes is not part of this feature; structuring stays deterministic and reviewed.
 Handwriting quality for German is uncertain until measured (AC6); if no embeddable model reaches
 a useful level, the picture-beside-typing path remains and the limit is documented.
+
+## Delivered so far
+
+Slice B (dictation, 2026-11-29, ADR 0046): acceptance 4 and the speech part of 5 and 7 — a
+microphone button on the free-text answers of the person tour (allergy notes, intolerance notes,
+excluded tags; F41 acceptance 7) and on recipe step instructions, recognition on the device with
+the pinned whisper.cpp and one of two pinned models fetched after consent, review before the text is
+inserted, removal under **More → Privacy**. Acceptance 6 is measured for speech on the
+development host and the reference emulator only; a handset measurement is open. Everything else
+(1–3, the Add-recipe assistant, handwriting, the shared reader) is specified, not delivered.
 
 ## Links
 

@@ -3,7 +3,7 @@
 All entries are proposals until the measurement in the plan is done; the accepted outcome is
 recorded as a cross-cutting ADR in `docs/adr/` in the slice that adds the first model.
 
-## D1 — Speech recognition candidates (proposed)
+## D1 — Speech recognition (decided: whisper.cpp with Whisper small or base `q5_1`, ADR 0046)
 
 Requirement: offline, German and English, embeddable, licence compatible with AGPL-3.0-only.
 Candidates to measure: whisper.cpp (MIT) with multilingual tiny/base models (MIT), and
@@ -11,6 +11,10 @@ sherpa-onnx (Apache-2.0) with a small multilingual or German/English model. The 
 recogniser is not a candidate: it is not part of the app and may send audio to its vendor
 (same reasoning as the rejected ML Kit in ADR 0031). The keyboard's own voice typing remains
 usable in every text field and is the user's own choice.
+
+Outcome 2026-11-29 (ADR 0046): whisper.cpp 1.9.6 with tiny, base and small models was measured;
+sherpa-onnx was not, because it would run the same Whisper weights behind a second runtime. The
+app offers *small* (more accurate, 190 MB) and *base* (60 MB); *base* alone is too weak in German.
 
 ## D2 — Handwriting recognition candidates (proposed)
 
@@ -24,8 +28,9 @@ One on-device inference runtime should serve both speech and handwriting if poss
 
 Bundling keeps first use offline but grows every APK; fetching needs a pinned, checksummed
 source, explicit consent, resumable download and a place to host or mirror the files.
-Decision: fetch after consent. Still open with the measurement: the exact pinned upstream or a
-mirror on the customer's server, and removal of a downloaded model from More.
+Decision: fetch after consent. The speech model is pinned to an immutable upstream revision and
+can be removed under More → Privacy (ADR 0046). Still open: a mirror on the customer's server
+(FL-MIRROR).
 
 ## D4 — One recipe-text reader for two clients (proposed)
 

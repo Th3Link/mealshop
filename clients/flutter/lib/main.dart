@@ -25,6 +25,12 @@ Future<void> main() async {
   });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
+      'whisper.cpp',
+      'Whisper speech model',
+    ], await rootBundle.loadString('assets/speech-notices.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
       'Mealshop Rust core and dependencies',
     ], await DeviceGateway().notices());
   });

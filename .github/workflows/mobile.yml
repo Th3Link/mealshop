@@ -27,7 +27,9 @@ jobs:
             var/mobile/jdk
             var/mobile/jdk-info.json
             var/mobile/rust-target
-          key: android-${{ runner.os }}-${{ hashFiles('clients/flutter/toolchain.json', 'clients/flutter/pubspec.lock', 'Cargo.lock') }}
+            var/mobile/speech-src
+            var/mobile/speech-build
+          key: android-${{ runner.os }}-${{ hashFiles('clients/flutter/toolchain.json', 'clients/flutter/pubspec.lock', 'Cargo.lock', 'clients/flutter/speech.json') }}
       - name: Set up pinned project-local tools
         run: python3 scripts/mobile.py bootstrap
       - name: Verify immutable dependencies and package licence inventory

@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../capture/dictation.dart';
 import '../connection/nextcloud.dart';
 import '../content/api.dart';
 import 'common.dart';
+import 'dictation.dart';
 import 'messages.dart';
 
 String exactNumber(BuildContext context, String value) =>
@@ -212,51 +214,73 @@ class EditText extends StatelessWidget {
     this.integer = false,
     this.max = 200,
     this.hint,
+    this.dictation = false,
   });
   final String label, value;
   final ValueChanged<String> changed;
   final bool required, numeric, signed, integer;
+
+  /// Offers the on-device microphone button for this free-text answer (F41 AC7, F42 AC4).
+  final bool dictation;
   final int lines, max;
   final String? hint;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: TextFormField(
-      key: ValueKey(label),
-      initialValue: value,
-      onChanged: changed,
-      maxLines: lines,
-      maxLength: max,
-      keyboardType: numeric
-          ? TextInputType.numberWithOptions(decimal: true, signed: signed)
-          : null,
-      decoration: InputDecoration(
-        labelText: messages.containsKey(label) ? context.t(label) : label,
-        helperText: hint == null ? null : context.t(hint!),
-        counterText: '',
-      ),
-      validator: (text) {
-        if (text == null || text.trim().isEmpty) {
-          return required ? context.t('name_required') : null;
+  Widget build(BuildContext context) {
+    final decoration = InputDecoration(
+      labelText: messages.containsKey(label) ? context.t(label) : label,
+      helperText: hint == null ? null : context.t(hint!),
+      counterText: '',
+    );
+    String? validate(String? text) {
+      if (text == null || text.trim().isEmpty) {
+        return required ? context.t('name_required') : null;
+      }
+      if (integer && int.tryParse(text) == null) {
+        return context.t('integer_required');
+      }
+      if (numeric) {
+        try {
+          exactInput(
+            text,
+            Localizations.localeOf(context).languageCode,
+            signed: signed,
+          );
+        } on ApiFailure {
+          return context.t('quantity_invalid');
         }
-        if (integer && int.tryParse(text) == null) {
-          return context.t('integer_required');
-        }
-        if (numeric) {
-          try {
-            exactInput(
-              text,
-              Localizations.localeOf(context).languageCode,
-              signed: signed,
-            );
-          } on ApiFailure {
-            return context.t('quantity_invalid');
-          }
-        }
-        return null;
-      },
-    ),
-  );
+      }
+      return null;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: dictation && Dictation.offered
+          ? DictatedField(
+              key: ValueKey(label),
+              value: value,
+              changed: changed,
+              decoration: decoration,
+              lines: lines,
+              max: max,
+              validator: validate,
+            )
+          : TextFormField(
+              key: ValueKey(label),
+              initialValue: value,
+              onChanged: changed,
+              maxLines: lines,
+              maxLength: max,
+              keyboardType: numeric
+                  ? TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: signed,
+                    )
+                  : null,
+              decoration: decoration,
+              validator: validate,
+            ),
+    );
+  }
 }
 
 class Choice extends StatelessWidget {

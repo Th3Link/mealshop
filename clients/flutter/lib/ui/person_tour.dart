@@ -482,6 +482,7 @@ class _PersonTourState extends State<PersonTour> {
                           (v) => change(() => person['allergies'] = lines(v)),
                           lines: 3,
                           max: 4000,
+                          dictation: true,
                         ),
                         EditText(
                           'intolerance_notes',
@@ -490,6 +491,7 @@ class _PersonTourState extends State<PersonTour> {
                               change(() => person['intolerances'] = lines(v)),
                           lines: 3,
                           max: 4000,
+                          dictation: true,
                         ),
                         EditText(
                           'tags',
@@ -498,6 +500,7 @@ class _PersonTourState extends State<PersonTour> {
                               change(() => person['excluded_tags'] = lines(v)),
                           lines: 2,
                           max: 2400,
+                          dictation: true,
                         ),
                       ],
                       if (step == 4) ...[

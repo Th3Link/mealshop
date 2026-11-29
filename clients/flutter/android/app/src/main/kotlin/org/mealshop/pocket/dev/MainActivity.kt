@@ -12,6 +12,7 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         DeviceReminders.permissionResult(applicationContext, requestCode)
+        dictation.permissionResult(requestCode, grantResults)
     }
     companion object {
         // Activity recreation must not create a second writer to the same atomic file.
@@ -19,6 +20,7 @@ class MainActivity : FlutterActivity() {
     }
     private val capture by lazy { DeviceCapture(applicationContext) }
     private val backups by lazy { DeviceBackups(this) }
+    private val dictation by lazy { DeviceDictation(applicationContext) }
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         DeviceCapture.receive(applicationContext, intent)
@@ -91,6 +93,8 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.mealshop/capture")
             .setMethodCallHandler { call, result -> capture.handle(this, call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.mealshop/dictation")
+            .setMethodCallHandler { call, result -> dictation.handle(this, call, result) }
         val vault = DeviceVault(applicationContext)
         val main = Handler(Looper.getMainLooper())
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.mealshop/device_vault")

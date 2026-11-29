@@ -523,4 +523,97 @@ const contentMessages = <String, (String, String)>{
   'sharing_declined': ('You declined', 'Du hast abgelehnt'),
   'sharing_change': ('Change or withdraw', 'Ändern oder widerrufen'),
   'sharing_ask': ('Answer the question', 'Frage beantworten'),
+  'dictate': ('Dictate', 'Diktieren'),
+  'dictation_model_title': (
+    'Speech recognition on this phone',
+    'Spracherkennung auf diesem Handy',
+  ),
+  'dictation_model_what': (
+    'Dictation needs a speech model. It is downloaded once from huggingface.co and checked before use. After that, dictation works without a network.',
+    'Zum Diktieren wird ein Sprachmodell gebraucht. Es wird einmal von huggingface.co geladen und vor der Nutzung geprüft. Danach funktioniert das Diktieren ohne Netz.',
+  ),
+  'dictation_model_private': (
+    'Your voice and the recognised text stay on this device. Recognition makes mistakes; you always check the text before it is used.',
+    'Deine Stimme und der erkannte Text bleiben auf diesem Gerät. Die Erkennung macht Fehler; du prüfst den Text immer, bevor er verwendet wird.',
+  ),
+  'dictation_choice': (
+    'The larger model understands German clearly better but needs longer for each recording. The smaller one is faster and makes noticeably more mistakes in German.',
+    'Das größere Modell versteht Deutsch deutlich besser, braucht aber länger pro Aufnahme. Das kleinere ist schneller und macht auf Deutsch merklich mehr Fehler.',
+  ),
+  'dictation_download_accurate': (
+    'More accurate ({size} MB)',
+    'Genauer ({size} MB)',
+  ),
+  'dictation_download_compact': (
+    'Smaller and faster ({size} MB)',
+    'Kleiner und schneller ({size} MB)',
+  ),
+  'dictation_not_now': ('Not now, I will type', 'Jetzt nicht, ich tippe'),
+  'dictation_downloading': (
+    'Downloading the speech model',
+    'Sprachmodell wird geladen',
+  ),
+  'dictation_download': (
+    'The download did not finish. What was loaded is kept; try again when you are online.',
+    'Der Download wurde nicht fertig. Das bereits Geladene bleibt erhalten; versuche es erneut, wenn du online bist.',
+  ),
+  'dictation_model_invalid': (
+    'The downloaded file did not match its checksum and was deleted.',
+    'Die geladene Datei passte nicht zur Prüfsumme und wurde gelöscht.',
+  ),
+  'dictation_purpose': (
+    'The microphone is used only while this sheet is listening. The recording is not saved and is discarded after recognition.',
+    'Das Mikrofon wird nur genutzt, solange dieses Blatt zuhört. Die Aufnahme wird nicht gespeichert und nach der Erkennung verworfen.',
+  ),
+  'dictation_allow': ('Allow the microphone', 'Mikrofon erlauben'),
+  'dictation_permission': (
+    'The microphone is not allowed. You can keep typing, or allow it in the Android settings.',
+    'Das Mikrofon ist nicht erlaubt. Du kannst weiter tippen oder es in den Android-Einstellungen erlauben.',
+  ),
+  'dictation_listening': (
+    'Listening – speak now',
+    'Ich höre zu – sprich jetzt',
+  ),
+  'dictation_limit': ('up to 2 minutes', 'bis zu 2 Minuten'),
+  'dictation_stop': ('Done', 'Fertig'),
+  'dictation_working': (
+    'Recognising on this device …',
+    'Wird auf diesem Gerät erkannt …',
+  ),
+  'dictation_review': (
+    'Check the text before you insert it, numbers and names in particular.',
+    'Prüfe den Text vor dem Einfügen, besonders Zahlen und Namen.',
+  ),
+  'dictation_text': ('Recognised text', 'Erkannter Text'),
+  'dictation_insert': ('Insert', 'Einfügen'),
+  'dictation_again': ('Record more', 'Weiter aufnehmen'),
+  'dictation_nothing': (
+    'Nothing was understood.',
+    'Es wurde nichts verstanden.',
+  ),
+  'dictation_failed': (
+    'Dictation did not work. You can keep typing.',
+    'Das Diktieren hat nicht funktioniert. Du kannst weiter tippen.',
+  ),
+  'dictation_model': (
+    'The speech model is missing.',
+    'Das Sprachmodell fehlt.',
+  ),
+  'dictation_unavailable': (
+    'Dictation is not available on this device.',
+    'Diktieren ist auf diesem Gerät nicht verfügbar.',
+  ),
+  'speech_model_title': (
+    'Speech model for dictation',
+    'Sprachmodell zum Diktieren',
+  ),
+  'speech_model_present': (
+    'On this device: {size} MB. It is used only for dictation and is not part of a backup.',
+    'Auf diesem Gerät: {size} MB. Es wird nur zum Diktieren genutzt und ist nicht Teil einer Sicherung.',
+  ),
+  'speech_model_absent': (
+    'Not downloaded. Dictation asks before it fetches anything.',
+    'Nicht geladen. Das Diktieren fragt, bevor es etwas lädt.',
+  ),
+  'speech_model_remove': ('Remove ({size} MB)', 'Entfernen ({size} MB)'),
 };

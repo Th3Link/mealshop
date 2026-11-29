@@ -831,6 +831,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
         required: true,
         lines: 3,
         max: 4000,
+        dictation: true,
       ),
       references('uses_lines', step, 'ingredient_line_ids', {
         for (final l in ingredients)
