@@ -51,13 +51,24 @@ a useful level, the picture-beside-typing path remains and the limit is document
 
 ## Delivered so far
 
+Slice A (Add-recipe assistant, 2026-11-29): acceptance 1 and the typed/pasted/dictated part of
+2 — **Recipes → Add recipe** offers the four ways; typed, pasted or dictated text is read with
+a live preview and reviewed in the existing editor, where every original ingredient line stays
+visible until it is identified or removed on purpose; it is saved as the household's own recipe.
+Photo and link open the unchanged reviewed import. The reading rules are a Dart twin of the F39
+reader, held equal by shared vectors (`tests/recipe-text/vectors.json`) that both test suites
+run; a single shared implementation (decision D4) is still open, so the "one shared definition"
+part of acceptance 2 is not met. A photo is not yet read by these rules (its lines are still
+assigned by hand), and dictated prose without line breaks is not split into ingredient lines.
+
 Slice B (dictation, 2026-11-29, ADR 0046): acceptance 4 and the speech part of 5 and 7 — a
 microphone button on the free-text answers of the person tour (allergy notes, intolerance notes,
 excluded tags; F41 acceptance 7) and on recipe step instructions, recognition on the device with
 the pinned whisper.cpp and one of two pinned models fetched after consent, review before the text is
 inserted, removal under **More → Privacy**. Acceptance 6 is measured for speech on the
 development host and the reference emulator only; a handset measurement is open. Everything else
-(1–3, the Add-recipe assistant, handwriting, the shared reader) is specified, not delivered.
+(3, handwriting, reading a photo with the same rules, the single shared reader) is specified, not
+delivered.
 
 ## Links
 

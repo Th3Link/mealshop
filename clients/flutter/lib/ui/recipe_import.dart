@@ -11,9 +11,17 @@ import 'capture_photo.dart';
 import 'capture_classify.dart';
 
 class RecipeImport extends StatefulWidget {
-  const RecipeImport(this.api, {super.key, this.sharedText});
+  const RecipeImport(
+    this.api, {
+    super.key,
+    this.sharedText,
+    this.startWithPhoto = false,
+  });
   final HouseholdApi api;
   final String? sharedText;
+
+  /// Opens the camera or gallery at once, for the photo card of the Add-recipe assistant.
+  final bool startWithPhoto;
   @override
   State<RecipeImport> createState() => _RecipeImportState();
 }
@@ -33,6 +41,13 @@ class _RecipeImportState extends State<RecipeImport> {
     if (Uri.tryParse(text)?.scheme == 'https' &&
         !RegExp(r'\s').hasMatch(text)) {
       url.text = text;
+    }
+    if (widget.startWithPhoto &&
+        widget.api.writable &&
+        widget.api.controller.draft(ImportSession.key) == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) fromPhoto();
+      });
     }
   }
 

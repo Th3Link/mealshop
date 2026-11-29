@@ -6,7 +6,8 @@ OCR/AI provider, runtime model download, continuous camera feed or video downloa
 
 ## Recipe from link or Android sharing
 
-Open Recipes → Import recipe. Android's text/plain share destination also accepts a URL or text; an
+Open Recipes → Add recipe → From a website (see "Add a recipe" in the app-only guide for the
+other ways). Android's text/plain share destination also accepts a URL or text; an
 incoming banner asks you to review the selected account/household. It never fetches a shared URL or
 opens a route automatically. The protected inbox keeps one unreviewed item until dismissed and never
 overwrites it with another share. Dismiss the old item before sharing another one. Sign-out clears it.

@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:http/testing.dart';
+import 'package:mealshop/capture/recipe_text.dart';
 import 'package:mealshop/connection/device.dart';
 import 'package:mealshop/connection/nextcloud.dart';
 import 'package:mealshop/connection/vault.dart';
+import 'package:mealshop/content/api.dart' show objects;
 import 'package:mealshop/cooking/device.dart';
 import 'package:mealshop/main.dart';
 import 'package:mealshop/shopping/controller.dart';
@@ -205,6 +207,27 @@ void main() {
         ),
         orderedEquals(png),
       );
+      // A recipe read from typed text (F42) is accepted by the real core: exact German decimal,
+      // a count without a weight, and only the exactly named ingredient identified.
+      final read = parseRecipeText(
+        'Synthetic text recipe\n2 Portionen\n1,5 kg Synthetic local ingredient\n'
+            '3 Synthetic local ingredient\n2 EL Synthetic unknown food\nMix.',
+        'de',
+      );
+      final seed = TextSeed(
+        read,
+        objects((await call('/household/ingredients'))['ingredients']),
+        'de',
+      );
+      expect(objects(seed.recipe['lines']).map((l) => l['id']), [
+        'line-text-0',
+        'line-text-1',
+      ]);
+      final typed = await call('/recipes', method: 'POST', body: seed.recipe);
+      final typedLines = objects(object(typed['recipe'])['lines']);
+      expect(typedLines[0]['grams'], '1500.000000');
+      expect(typedLines[1]['quantity'], {'amount': '3', 'unit': 'piece'});
+      expect(typedLines[1].containsKey('grams'), false);
       final before = (await device.status())['process'] as int;
       // ignore: avoid_print
       print('MEALSHOP_VERIFY_CRASH $before');
