@@ -69,4 +69,7 @@ The European Union has no legal definition of "vegan" or "vegetarian".
 - The classification is Mealshop's reading of food identity. It does not cover additives,
   processing aids, traces or cross-contact, and it is never an allergy clearance.
 - Published items keep the tags derived at acceptance under the rule version they name.
+- Items accepted before this ADR have no derived composition tags in their stored report, so a
+  composition tag they declared is no longer shown. They are not recomputed; a corrected
+  revision (ADR 0050) gets the derived tags.
 - Contradiction rules for condition tags remain unbuilt.
