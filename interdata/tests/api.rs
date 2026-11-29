@@ -6,7 +6,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use mealshop_interdata::{Config, MAX_BODY_BYTES, ReadAccess, router};
+use mealshop_interdata::{Config, MAX_BODY_BYTES, ModelApi, ModelConfig, ReadAccess, router};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tower::ServiceExt;
@@ -27,6 +27,8 @@ fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        micro_model: None,
+        frontier_model: None,
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -172,6 +174,8 @@ async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        micro_model: None,
+        frontier_model: None,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -461,6 +465,7 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
             "/v1/moderation/queue",
             "/v1/moderation/submissions/{id}",
             "/v1/moderation/submissions/{id}/decision",
+            "/v1/moderation/submissions/{id}/model-checks",
             "/v1/moderation/submissions/{id}/withdrawal",
             "/v1/recipes",
             "/v1/recipes/{id}",
@@ -567,6 +572,8 @@ async fn moderation_needs_its_own_secret() {
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        micro_model: None,
+        frontier_model: None,
         data_dir: dir("moderator-start"),
         cdn_origin: None,
         capacity: 1,
@@ -1246,6 +1253,8 @@ fn access_with(
         access_token: general.map(str::to_owned),
         read_access,
         read_token: reader.map(str::to_owned),
+        micro_model: None,
+        frontier_model: None,
         data_dir: dir(name),
         cdn_origin: None,
         capacity: 10,
@@ -1651,4 +1660,351 @@ async fn a_revision_needs_a_published_item_of_its_kind() {
     let reject =
         json!({"decision": "reject", "reviewer": "me", "reason": "The recipe was withdrawn"});
     assert_eq!(decide(&app, &late, &reject).await.0, StatusCode::CREATED);
+}
+
+type Calls = std::sync::Arc<std::sync::Mutex<Vec<(String, axum::http::HeaderMap, Value)>>>;
+
+/// A stand-in model endpoint on a local port. It speaks both request shapes, answers every
+/// call with `answer` as the model's text and records what it was sent.
+async fn stub_model(status: StatusCode, answer: String) -> (String, Calls) {
+    use axum::{Json, extract::State, http::HeaderMap, routing::post};
+    let calls = Calls::default();
+    let reply = |path: &'static str| {
+        let answer = answer.clone();
+        post(
+            move |State(calls): State<Calls>, headers: HeaderMap, Json(body): Json<Value>| async move {
+                calls.lock().unwrap().push((path.to_owned(), headers, body));
+                let body = if path == "/chat/completions" {
+                    json!({"choices": [{"message": {"role": "assistant", "content": answer}}]})
+                } else {
+                    json!({"stop_reason": "end_turn", "content": [
+                        {"type": "thinking", "thinking": ""},
+                        {"type": "text", "text": answer}
+                    ]})
+                };
+                (status, Json(body))
+            },
+        )
+    };
+    let app = Router::new()
+        .route("/chat/completions", reply("/chat/completions"))
+        .route("/v1/messages", reply("/v1/messages"))
+        .with_state(calls.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, calls)
+}
+
+fn with_models(name: &str, micro: Option<ModelConfig>, frontier: Option<ModelConfig>) -> Router {
+    router(Config {
+        upload_secret: Some(SECRET.to_owned()),
+        moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: micro,
+        frontier_model: frontier,
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+    .unwrap()
+}
+
+fn endpoint(api: ModelApi, url: &str, model: &str) -> ModelConfig {
+    ModelConfig {
+        api,
+        url: url.to_owned(),
+        model: model.to_owned(),
+        key: None,
+    }
+}
+
+/// Two lines the rules cannot settle and one they can.
+fn open_recipe() -> Value {
+    json!({
+        "license": "CC0-1.0",
+        "title": "Linsen",
+        "ingredients": [
+            {"text": "1/2 TL Kümmel, ganz"},
+            {"text": "250 g rote Linsen vom Markt"},
+            {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}
+        ]
+    })
+}
+
+async fn model_check(
+    app: &Router,
+    id: &str,
+    stage: &str,
+    token: Option<&str>,
+) -> (StatusCode, Value) {
+    with_token(
+        app,
+        Request::post(format!("/v1/moderation/submissions/{id}/model-checks")),
+        token,
+        Some(&json!({"stage": stage, "reviewer": "me"})),
+    )
+    .await
+}
+
+fn candidates(question: &Value, line: usize) -> Vec<String> {
+    question["lines"][line]["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn the_frontier_model_runs_only_when_a_moderator_asks_and_only_suggests() {
+    // The answer mixes what was asked with what must be dropped: an id that was not offered,
+    // a line that was not sent, a second answer for a line and an amount that is no decimal.
+    let answer = json!({"lines": [
+        {"line": 1, "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+        {"line": 2, "ingredient_id": "olive-oil", "amount": "about 250", "unit": "g"},
+        {"line": 3, "ingredient_id": "olive-oil", "amount": "10", "unit": "g"},
+        {"line": 1, "ingredient_id": null, "amount": "1", "unit": null}
+    ]});
+    let (url, calls) = stub_model(StatusCode::OK, answer.to_string()).await;
+    let app = with_models(
+        "frontier",
+        None,
+        Some(endpoint(ModelApi::Anthropic, &url, "frontier-test")),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    // Nothing is sent on upload or by reading; only the moderator's request calls the model.
+    moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert!(calls.lock().unwrap().is_empty());
+    assert_eq!(
+        model_check(&app, &id, "frontier", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        model_check(&app, &id, "frontier", Some(SECRET)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = model_check(&app, &id, "micro", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&body), "model_not_configured");
+    assert!(calls.lock().unwrap().is_empty());
+
+    let (status, check) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CREATED, "{check}");
+    assert_eq!(check["stage"], "frontier");
+    assert_eq!(check["model"], "frontier-test");
+    assert_eq!(check["approved_by"], "me");
+    assert_eq!(check["asked_lines"], json!([1, 2]));
+    assert_eq!(
+        check["suggestions"],
+        json!([
+            {"line": 1, "text": "1/2 TL Kümmel, ganz", "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+            {"line": 2, "text": "250 g rote Linsen vom Markt", "ingredient_id": null, "amount": null, "unit": "g"}
+        ])
+    );
+    assert_eq!(check["dropped"], 4);
+
+    // What was sent: the Messages API shape, the open lines only, candidates from the catalogue.
+    {
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        let (path, headers, sent) = &calls[0];
+        assert_eq!(path, "/v1/messages");
+        assert_eq!(headers["anthropic-version"], "2026-10-21");
+        assert!(headers.get("x-api-key").is_none() && headers.get("authorization").is_none());
+        assert_eq!(sent["model"], "frontier-test");
+        assert_eq!(sent["output_config"]["format"]["type"], "json_schema");
+        assert!(sent.get("temperature").is_none() && sent.get("thinking").is_none());
+        assert!(
+            sent["system"]
+                .as_str()
+                .unwrap()
+                .contains("A similar food is not the same food")
+        );
+        let question: Value =
+            serde_json::from_str(sent["messages"][0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(question["lines"].as_array().unwrap().len(), 2);
+        assert!(candidates(&question, 0).contains(&"caraway-seed".to_owned()));
+        assert!(candidates(&question, 1).contains(&"red-lentils-dry".to_owned()));
+        assert!(!candidates(&question, 1).contains(&"olive-oil".to_owned()));
+        assert!(candidates(&question, 1).len() <= 12);
+    }
+
+    // Stored once: a repeat answers from the record and does not call the model again.
+    let (status, again) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(again, check);
+    assert_eq!(calls.lock().unwrap().len(), 1);
+    // The moderator sees it next to the rule report; the submission itself is untouched.
+    let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert_eq!(review["model_checks"], json!([check]));
+    assert_eq!(review["content"], open_recipe());
+    assert_eq!(
+        review["report"]["lines"][0]["ingredient"]["id"],
+        Value::Null
+    );
+
+    // Nothing to ask when the rules settled every line, and nothing after a decision.
+    let settled = json!({"license": "CC0-1.0", "title": "Öl", "ingredients": [
+        {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]});
+    let other = submitted(&app, RECIPES, "model-check-key-0002", &settled).await;
+    let (status, body) = model_check(&app, &other, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&body), "nothing_to_check");
+    let third = submitted(&app, RECIPES, "model-check-key-0003", &titled("Ei", None)).await;
+    accept(&app, &third, None).await;
+    let (status, body) = model_check(&app, &third, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&body), "already_decided");
+    assert_eq!(calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_micro_model_runs_by_itself_and_the_frontier_model_gets_the_rest() {
+    let micro_answer = json!({"lines": [
+        {"line": 1, "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+        {"line": 2, "ingredient_id": null, "amount": null, "unit": null}
+    ]});
+    let frontier_answer = json!({"lines": [
+        {"line": 2, "ingredient_id": "red-lentils-dry", "amount": "250", "unit": "g"}
+    ]});
+    let (micro_url, micro_calls) = stub_model(StatusCode::OK, micro_answer.to_string()).await;
+    let (frontier_url, frontier_calls) =
+        stub_model(StatusCode::OK, frontier_answer.to_string()).await;
+    let app = with_models(
+        "micro",
+        Some(endpoint(ModelApi::OpenAi, &micro_url, "micro-test")),
+        Some(endpoint(
+            ModelApi::Anthropic,
+            &frontier_url,
+            "frontier-test",
+        )),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let path = format!("/v1/moderation/submissions/{id}");
+    let mut review = Value::Null;
+    for _ in 0..200 {
+        review = moderator(&app, &path).await.1;
+        if review["model_checks"]
+            .as_array()
+            .is_some_and(|checks| !checks.is_empty())
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let micro = &review["model_checks"][0];
+    assert_eq!(micro["stage"], "micro");
+    assert_eq!(micro["model"], "micro-test");
+    assert_eq!(micro["approved_by"], Value::Null);
+    assert_eq!(micro["suggestions"].as_array().unwrap().len(), 1);
+    {
+        let calls = micro_calls.lock().unwrap();
+        let (path, _, sent) = &calls[0];
+        assert_eq!(path, "/chat/completions");
+        assert_eq!(sent["response_format"]["type"], "json_object");
+        assert_eq!(sent["temperature"], 0);
+        assert_eq!(sent["messages"][0]["role"], "system");
+    }
+    // The paid model was not called by any of this.
+    assert!(frontier_calls.lock().unwrap().is_empty());
+
+    // On approval it is asked only about the line the micro model had nothing for.
+    let (status, check) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CREATED, "{check}");
+    assert_eq!(check["asked_lines"], json!([2]));
+    assert_eq!(check["suggestions"][0]["ingredient_id"], "red-lentils-dry");
+    let (_, review) = moderator(&app, &path).await;
+    assert_eq!(review["model_checks"].as_array().unwrap().len(), 2);
+    // A fully settled upload is never sent to the micro model.
+    let before = micro_calls.lock().unwrap().len();
+    let settled = json!({"license": "CC0-1.0", "title": "Öl", "ingredients": [
+        {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]});
+    let other = submitted(&app, RECIPES, "model-check-key-0004", &settled).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(micro_calls.lock().unwrap().len(), before);
+    let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{other}")).await;
+    assert_eq!(review["model_checks"], json!([]));
+}
+
+#[tokio::test]
+async fn a_failing_or_rambling_model_stores_nothing() {
+    for (number, (status, answer)) in [
+        (StatusCode::INTERNAL_SERVER_ERROR, "{}".to_owned()),
+        (
+            StatusCode::OK,
+            "Sure! Here are the lines you asked for.".to_owned(),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (url, calls) = stub_model(status, answer).await;
+        let app = with_models(
+            &format!("model-fails-{number}"),
+            None,
+            Some(endpoint(ModelApi::OpenAi, &url, "frontier-test")),
+        );
+        let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+        for attempt in 1..=2 {
+            let (status, body) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+            assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+            assert_eq!(code(&body), "model_failed");
+            // Not stored, so the request can be repeated and asks again.
+            assert_eq!(calls.lock().unwrap().len(), attempt);
+        }
+        let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+        assert_eq!(review["model_checks"], json!([]));
+    }
+    // An endpoint that is not there.
+    let app = with_models(
+        "model-absent",
+        None,
+        Some(endpoint(
+            ModelApi::OpenAi,
+            "http://127.0.0.1:1",
+            "frontier-test",
+        )),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let (status, body) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(!body.to_string().contains("127.0.0.1"));
+}
+
+#[test]
+fn model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start() {
+    let start = |url: &str, model: &str, key: Option<&str>| {
+        router(Config {
+            upload_secret: Some(SECRET.to_owned()),
+            moderator_secret: None,
+            access_token: None,
+            read_access: ReadAccess::Public,
+            read_token: None,
+            micro_model: None,
+            frontier_model: Some(ModelConfig {
+                api: ModelApi::Anthropic,
+                url: url.to_owned(),
+                model: model.to_owned(),
+                key: key.map(str::to_owned),
+            }),
+            data_dir: dir("model-start"),
+            cdn_origin: None,
+            capacity: 1,
+            uploads_per_minute: 1,
+        })
+    };
+    assert!(start("https://api.example", "m", Some("key")).is_ok());
+    assert!(start("http://models.internal:11434", "m", None).is_ok());
+    // A key would travel unencrypted.
+    assert!(start("http://models.internal:11434", "m", Some("key")).is_err());
+    assert!(start("ftp://models.internal", "m", None).is_err());
+    assert!(start("not a url", "m", None).is_err());
+    assert!(start("https://api.example", " ", None).is_err());
+    assert_eq!("openai".parse(), Ok(ModelApi::OpenAi));
+    assert_eq!("anthropic".parse(), Ok(ModelApi::Anthropic));
+    assert!("ollama".parse::<ModelApi>().is_err());
 }

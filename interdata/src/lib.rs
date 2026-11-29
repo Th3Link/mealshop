@@ -8,6 +8,7 @@
 mod checks;
 mod decimal;
 mod model;
+mod models;
 mod moderation;
 mod published;
 mod store;
@@ -20,6 +21,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+pub use models::{ModelApi, ModelConfig};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -70,6 +72,10 @@ pub struct Config {
     pub read_access: ReadAccess,
     /// Token that only reads, for clients of a service whose reading needs a token.
     pub read_token: Option<String>,
+    /// Self-hosted model asked about lines the rules left open; no model stage without it.
+    pub micro_model: Option<ModelConfig>,
+    /// Model asked only when a moderator approves it for one submission.
+    pub frontier_model: Option<ModelConfig>,
     /// Directory that holds the submission buffer.
     pub data_dir: PathBuf,
     /// HTTPS origin image links must point to; image links are rejected while it is absent.
@@ -86,6 +92,10 @@ struct Shared {
     general: Option<Vec<u8>>,
     reader: Option<Vec<u8>>,
     read_access: ReadAccess,
+    micro: Option<models::Model>,
+    frontier: Option<models::Model>,
+    /// Submissions waiting for the automatic micro stage; absent without a micro model.
+    micro_queue: Option<tokio::sync::mpsc::UnboundedSender<String>>,
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
     store: Mutex<Store>,
@@ -156,7 +166,29 @@ pub fn router(config: Config) -> Result<Router, String> {
     store
         .published(&mut |record, decision, live| index.insert(&rules, record, decision, live))
         .map_err(|e| format!("Cannot read the decisions: {e}"))?;
+    let micro = config
+        .micro_model
+        .map(|model| models::Model::new(model, "micro"))
+        .transpose()?;
+    let frontier = config
+        .frontier_model
+        .map(|model| models::Model::new(model, "frontier"))
+        .transpose()?;
+    // The automatic stage needs a runtime to work in; without one (or without a micro model)
+    // a moderator can still ask for a run.
+    let waiting = store.undecided();
+    let worker = micro
+        .as_ref()
+        .and_then(|_| tokio::runtime::Handle::try_current().ok())
+        .map(|runtime| (runtime, tokio::sync::mpsc::unbounded_channel()));
+    let (micro_queue, start) = match worker {
+        Some((runtime, (sender, receiver))) => (Some(sender), Some((runtime, receiver))),
+        None => (None, None),
+    };
     let shared = Arc::new(Shared {
+        micro,
+        frontier,
+        micro_queue,
         secret: config.upload_secret.map(String::into_bytes),
         moderator: config.moderator_secret.map(String::into_bytes),
         general: config.access_token.map(String::into_bytes),
@@ -167,7 +199,17 @@ pub fn router(config: Config) -> Result<Router, String> {
         store: Mutex::new(store),
         published: Mutex::new(index),
     });
-    Ok(Router::new()
+    if let Some((runtime, receiver)) = start {
+        runtime.spawn(models::worker(Arc::downgrade(&shared), receiver));
+        for id in waiting {
+            shared.enqueue(&id);
+        }
+    }
+    Ok(routes(shared))
+}
+
+fn routes(shared: Arc<Shared>) -> Router {
+    Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route(
             "/openapi.json",
@@ -194,6 +236,10 @@ pub fn router(config: Config) -> Result<Router, String> {
         .route(
             "/v1/moderation/submissions/{id}/decision",
             post(moderation::decide),
+        )
+        .route(
+            "/v1/moderation/submissions/{id}/model-checks",
+            post(moderation::model_check),
         )
         .route(
             "/v1/moderation/submissions/{id}/withdrawal",
@@ -224,7 +270,17 @@ pub fn router(config: Config) -> Result<Router, String> {
             get(|s, h, p, q| published::read(s, h, p, q, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .with_state(shared))
+        .with_state(shared)
+}
+
+impl Shared {
+    /// Hands a submission to the automatic micro stage, if there is one.
+    fn enqueue(&self, id: &str) {
+        if let Some(queue) = &self.micro_queue {
+            // A closed queue only means the worker is gone; the upload itself is stored.
+            let _ = queue.send(id.to_owned());
+        }
+    }
 }
 
 fn problem(status: StatusCode, code: &str, message: &str) -> Response {
@@ -432,12 +488,15 @@ async fn submit(
         );
     }
     let now = now();
-    match with_store(shared, move |store| {
+    match with_store(shared.clone(), move |store| {
         store.submit(kind, &key, &original, now)
     })
     .await
     {
         Ok(Outcome::Created(record)) => {
+            if kind == Kind::Recipe {
+                shared.enqueue(&record.id);
+            }
             (StatusCode::CREATED, Json(summary(&record))).into_response()
         }
         Ok(Outcome::Replayed(record)) => Json(summary(&record)).into_response(),

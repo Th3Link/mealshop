@@ -21,6 +21,8 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 | `INTERDATA_ACCESS_TOKEN` | unset | One general token, at least 32 bytes, accepted for uploading, moderating and reading. See Access. |
 | `INTERDATA_READ_ACCESS` | `public` | `public`: anyone reads the published data set and the tag vocabulary. `token`: reading needs one of the configured tokens. |
 | `INTERDATA_READ_TOKEN` | unset | Token that only reads, at least 32 bytes. Allowed only with `INTERDATA_READ_ACCESS=token`. |
+| `INTERDATA_MICRO_MODEL`, `_URL`, `_API`, `_KEY` | unset | Self-hosted model for the automatic check stage. See Model checks. |
+| `INTERDATA_FRONTIER_MODEL`, `_URL`, `_API`, `_KEY` | unset | Model that runs only on a moderator's request. See Model checks. |
 | `INTERDATA_LISTEN_ADDR` | `127.0.0.1:3100` | Listen address. Terminate TLS in front of it. |
 | `INTERDATA_DATA_DIR` | `var/interdata` | Submission buffer directory. |
 | `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
@@ -92,6 +94,7 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
 | `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |
 | `POST /v1/moderation/submissions/{id}/withdrawal` | Take an accepted submission out again. |
+| `POST /v1/moderation/submissions/{id}/model-checks` | Ask a model about the lines the rules left open. |
 | `GET /v1/recipes`, `GET /v1/ingredients` | Published items; no secret needed by default. |
 | `GET /v1/recipes/{id}`, `GET /v1/ingredients/{id}` | One published item; no secret needed by default. |
 
@@ -310,6 +313,65 @@ curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
 ```
 A withdrawal is final. The item answers `410 withdrawn` and leaves the lists; its files stay
 in the data volume until the operator removes them.
+
+## Model checks
+The rules settle what they can and never guess. Two optional model stages help a moderator
+with the rest (F43-AI). Both are **off until the operator names a model**, and both only
+**suggest**: they change no submission, match no ingredient and publish nothing.
+
+| Stage | Runs | Meant for |
+|---|---|---|
+| `micro` | by itself after a recipe upload, for lines the rules left open; also on request | a small model you host yourself |
+| `frontier` | only when a moderator asks for it for one submission | a large, paid model |
+
+A line is open when it has text and either no matched ingredient or no amount the rules could
+read (a fraction, a range, an inflected name). The model gets the line's text and up to twelve
+candidate ingredients from the catalogue: the rule report's candidates, or catalogue names that
+share a word with the line. It answers per line an ingredient, an amount and a unit, or nothing.
+The service keeps of that answer only a candidate it offered for that line, an exact decimal
+and a known unit; everything else is dropped and counted in `dropped`.
+
+```sh
+curl -X POST https://<host>/v1/moderation/submissions/<id>/model-checks \
+  -H "Authorization: Bearer $INTERDATA_MODERATOR_SECRET" -H 'Content-Type: application/json' \
+  -d '{"stage": "frontier", "reviewer": "Marc"}'
+```
+- For `frontier` this request is the approval of that one call, stored with the reviewer's
+  name. Nothing else ever calls the frontier model. It is asked only about lines the micro
+  stage had no suggestion for.
+- A result is stored once per stage and submission and returned on a repeat without asking
+  again. `GET /v1/moderation/submissions/{id}` shows the results as `model_checks`.
+- `409 nothing_to_check` when no line is left, `409 already_decided` after a decision,
+  `503 model_not_configured`, `502 model_failed` (nothing stored, repeat the request).
+- To use a suggestion, the moderator accepts with a corrected version that carries it. The rule
+  report of that version is then stored with the decision as always.
+
+Settings, each stage on its own (`MICRO` or `FRONTIER` for `<STAGE>`):
+
+| Variable | Meaning |
+|---|---|
+| `INTERDATA_<STAGE>_MODEL` | Model name as the endpoint knows it. Naming it switches the stage on. |
+| `INTERDATA_<STAGE>_MODEL_API` | `openai`: `POST <url>/chat/completions`, as Ollama, llama.cpp, vLLM and others offer it (default for `MICRO`). `anthropic`: `POST <url>/v1/messages`, the Claude API (default for `FRONTIER`). |
+| `INTERDATA_<STAGE>_MODEL_URL` | Base URL. Required for `openai` (for example `http://ollama:11434/v1`); defaults to `https://api.anthropic.com` for `anthropic`. |
+| `INTERDATA_<STAGE>_MODEL_KEY` | Key, if the endpoint needs one. Only accepted with an `https` URL. |
+
+For example a Claude model as the frontier stage: `INTERDATA_FRONTIER_MODEL=claude-opus-5-5`
+and `INTERDATA_FRONTIER_MODEL_KEY`. Which models to use is the operator's choice; nothing is
+built in.
+
+What leaves the service: the text of the open lines and catalogue names, to the endpoint you
+configured. No secret of the service, no reviewer name and no other part of the recipe. Recipe
+uploads are public-domain dedications, but a line can still hold whatever an uploader typed.
+
+Limits:
+- Verified against a stand-in endpoint only. No real model was run; how good the suggestions
+  of a given model are is not known.
+- One call per stage, up to 60 open lines; `truncated` says when a recipe had more.
+- The micro stage does not retry. A failure is written to standard error with the submission
+  id and no content; the moderator can ask for the run.
+- A refusal or a cut-off answer of the Claude API counts as a failure; no fallback model is
+  requested.
+- Ingredient uploads are not sent to a model.
 
 ## Published data set
 ```sh

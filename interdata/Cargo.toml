@@ -12,12 +12,17 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 axum = "0.8"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync"] }
+# Outbound calls to the configured model endpoints only (ADR 0051); same TLS setup as the server.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
 subtle = "2.6"
 url = "2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["time"] }
 
 [lints.rust]
 unsafe_code = "forbid"

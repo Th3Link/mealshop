@@ -1095,12 +1095,15 @@ name = "mealshop-interdata"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "subtle",
  "tokio",
  "tower",
  "url",
+ "webpki-roots",
 ]
 
 [[package]]

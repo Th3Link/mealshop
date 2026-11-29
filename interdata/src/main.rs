@@ -1,4 +1,5 @@
 //! Runs the Interdata intake service.
+use mealshop_interdata::{ModelApi, ModelConfig};
 use std::{env, error::Error, net::SocketAddr};
 
 fn optional(name: &str) -> Result<Option<String>, Box<dyn Error>> {
@@ -19,6 +20,32 @@ fn number<T: std::str::FromStr>(name: &str, default: T) -> Result<T, Box<dyn Err
     }
 }
 
+/// A model stage is configured by naming its model. The API defaults to what the stage
+/// usually speaks; the Claude API has a default URL, a self-hosted server has none.
+fn model(stage: &str, usual: ModelApi) -> Result<Option<ModelConfig>, Box<dyn Error>> {
+    let name = |part: &str| format!("INTERDATA_{stage}_MODEL{part}");
+    let Some(model) = optional(&name(""))? else {
+        return Ok(None);
+    };
+    let api = match optional(&name("_API"))? {
+        Some(value) => value
+            .parse()
+            .map_err(|e| format!("{}: {e}", name("_API")))?,
+        None => usual,
+    };
+    let url = match (optional(&name("_URL"))?, api) {
+        (Some(url), _) => url,
+        (None, ModelApi::Anthropic) => "https://api.anthropic.com".to_owned(),
+        (None, ModelApi::OpenAi) => return Err(format!("{} is required", name("_URL")).into()),
+    };
+    Ok(Some(ModelConfig {
+        api,
+        url,
+        model,
+        key: optional(&name("_KEY"))?,
+    }))
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let address: SocketAddr = optional("INTERDATA_LISTEN_ADDR")?
@@ -37,6 +64,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
             },
         )?,
         read_token: optional("INTERDATA_READ_TOKEN")?,
+        micro_model: model("MICRO", ModelApi::OpenAi)?,
+        frontier_model: model("FRONTIER", ModelApi::Anthropic)?,
         data_dir: optional("INTERDATA_DATA_DIR")?
             .unwrap_or_else(|| "var/interdata".to_owned())
             .into(),

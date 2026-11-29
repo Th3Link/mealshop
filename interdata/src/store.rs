@@ -150,6 +150,7 @@ pub(crate) struct Store {
     keys: PathBuf,
     decisions: PathBuf,
     withdrawals: PathBuf,
+    model_checks: PathBuf,
     limits: Limits,
     /// Undecided submissions, oldest first, as `(received_at, id)`.
     pending: BTreeSet<(u64, String)>,
@@ -223,11 +224,14 @@ impl Store {
         let withdrawals = root.join("withdrawals");
         fs::create_dir_all(&decisions)?;
         fs::create_dir_all(&withdrawals)?;
+        let model_checks = root.join("model-checks");
+        fs::create_dir_all(&model_checks)?;
         let mut store = Self {
             submissions,
             keys,
             decisions,
             withdrawals,
+            model_checks,
             limits,
             pending: BTreeSet::new(),
             window: (0, 0),
@@ -244,6 +248,42 @@ impl Store {
             }
         }
         Ok(store)
+    }
+
+    /// The stored result of a model stage for a submission, if that stage ran.
+    pub(crate) fn model_check(&self, id: &str, stage: &str) -> Result<Option<Value>, Error> {
+        if !valid_id(id) {
+            return Err(Error::NotFound);
+        }
+        match read(&self.model_checks.join(format!("{id}.{stage}.json"))) {
+            Ok(text) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|_| Error::Storage),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(Error::Storage),
+        }
+    }
+
+    /// Stores the result of a model stage once; a second result for the same stage is not
+    /// written and the first is returned.
+    pub(crate) fn save_model_check(
+        &mut self,
+        id: &str,
+        stage: &str,
+        check: &Value,
+    ) -> Result<Outcome<Value>, Error> {
+        if let Some(stored) = self.model_check(id, stage)? {
+            return Ok(Outcome::Replayed(stored));
+        }
+        let json = serde_json::to_vec(check).map_err(|_| Error::Storage)?;
+        write_new(&self.model_checks.join(format!("{id}.{stage}.json")), &json)
+            .map_err(|_| Error::Storage)?;
+        Ok(Outcome::Created(check.clone()))
+    }
+
+    /// Ids of all undecided submissions, oldest first.
+    pub(crate) fn undecided(&self) -> Vec<String> {
+        self.pending.iter().map(|(_, id)| id.clone()).collect()
     }
 
     fn decision(&self, id: &str) -> Result<Option<Decision>, Error> {

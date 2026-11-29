@@ -3,7 +3,9 @@
 //! A decision is stored once and never changed. Accepting may carry a corrected version; the
 //! upload itself stays as it was sent.
 use crate::{
-    Shared, challenge, json_body, model, now, problem, published, storage,
+    Shared, challenge, json_body, model,
+    models::{self, Failure, Stage},
+    now, problem, published, storage,
     store::{self, Decision, Kind, Outcome, Record, Verdict, Withdrawal},
     summary, with_store,
 };
@@ -141,8 +143,17 @@ pub(crate) async fn read(
     if let Some(response) = refused(&shared, &headers) {
         return response;
     }
-    let entry = match with_store(shared.clone(), move |store| store.get(&id)).await {
-        Ok(entry) => entry,
+    let found = with_store(shared.clone(), move |store| {
+        let entry = store.get(&id)?;
+        let mut checks = Vec::new();
+        for stage in [Stage::Micro, Stage::Frontier] {
+            checks.extend(store.model_check(&id, stage.name())?);
+        }
+        Ok((entry, checks))
+    })
+    .await;
+    let (entry, model_checks) = match found {
+        Ok(found) => found,
         Err(error) => return storage(&error),
     };
     let body = (|| {
@@ -157,6 +168,7 @@ pub(crate) async fn read(
         body["published"] = json!(located.as_ref().map(|(public, _)| public));
         body["revision"] = json!(located.map(|(_, revision)| revision));
         body["withdrawal"] = json!(entry.withdrawal.as_ref().map(withdrawal_body));
+        body["model_checks"] = json!(model_checks);
         Some(body)
     })();
     body.map_or_else(
@@ -404,4 +416,65 @@ pub(crate) async fn withdraw(
         Json(json!({"id": id, "status": "withdrawn", "withdrawal": withdrawal_body(&withdrawal)})),
     )
         .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelRun {
+    stage: Stage,
+    reviewer: String,
+}
+
+/// Runs a model stage for one undecided submission because a moderator asks for it. For the
+/// frontier stage this request is the approval; no frontier call happens without it.
+pub(crate) async fn model_check(
+    State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
+    Segment(id): Segment<String>,
+    body: Bytes,
+) -> Response {
+    if let Some(response) = refused(&shared, &headers) {
+        return response;
+    }
+    if !json_body(&headers) {
+        return problem(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "json_required",
+            "Send the request as application/json",
+        );
+    }
+    let run = match serde_json::from_slice::<ModelRun>(&body) {
+        Ok(run)
+            if model::text(&run.reviewer, MAX_REVIEWER_BYTES)
+                && !run.reviewer.contains(['\n', '\t']) =>
+        {
+            run
+        }
+        _ => {
+            return invalid(
+                "invalid_model_check",
+                "Send {\"stage\": \"micro\" or \"frontier\", \"reviewer\": one line of 1–100 bytes}",
+            );
+        }
+    };
+    match models::run(shared, id, run.stage, Some(run.reviewer)).await {
+        Ok(Outcome::Created(check)) => (StatusCode::CREATED, Json(check)).into_response(),
+        Ok(Outcome::Replayed(check)) => Json(check).into_response(),
+        Err(Failure::NotConfigured) => problem(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "model_not_configured",
+            "The operator has not configured a model for this stage",
+        ),
+        Err(Failure::NothingOpen) => problem(
+            StatusCode::CONFLICT,
+            "nothing_to_check",
+            "No line is left for this stage: the rules read and matched every line, or an earlier stage already has a suggestion for each open one",
+        ),
+        Err(Failure::Model(reason)) => problem(
+            StatusCode::BAD_GATEWAY,
+            "model_failed",
+            &format!("{reason}; nothing was stored and the request can be repeated"),
+        ),
+        Err(Failure::Storage(error)) => storage(&error),
+    }
 }

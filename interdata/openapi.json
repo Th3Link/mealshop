@@ -590,6 +590,13 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "model_checks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ModelCheck"
+                      },
+                      "description": "Results of the model stages that ran, micro first."
                     }
                   }
                 }
@@ -1275,6 +1282,139 @@
           },
           "503": {
             "$ref": "#/components/responses/ModerationUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/moderation/submissions/{id}/model-checks": {
+      "post": {
+        "summary": "Ask a model about the lines the rules left open",
+        "description": "Runs one model stage for an undecided recipe submission and stores the result once. For `frontier` this request is the moderator's approval of that one call; the service never calls the frontier model otherwise. A stored result is returned without asking the model again.",
+        "security": [
+          {
+            "moderatorSecret": []
+          },
+          {
+            "accessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "reviewer"
+                ],
+                "properties": {
+                  "stage": {
+                    "enum": [
+                      "micro",
+                      "frontier"
+                    ]
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              },
+              "example": {
+                "stage": "frontier",
+                "reviewer": "Marc"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stage ran and its result is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCheck"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The stage had run before; the stored result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`nothing_to_check`: no line is left for this stage. `already_decided`: the submission is decided.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "description": "`invalid_model_check`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`model_failed`: the endpoint could not be reached, refused or answered something unusable. Nothing was stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`model_not_configured`: the operator configured no model for this stage. `moderation_unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -2877,6 +3017,122 @@
           }
         },
         "description": "Outcome of one derived tag. A nutrition tag carries `conditions`, a composition tag carries `identity` and `lines`."
+      },
+      "ModelCheck": {
+        "type": "object",
+        "description": "The stored result of one model stage for a submission. Suggestions for the moderator; they change nothing by themselves.",
+        "required": [
+          "submission",
+          "stage",
+          "api",
+          "model",
+          "ran_at",
+          "approved_by",
+          "rules",
+          "asked_lines",
+          "truncated",
+          "suggestions",
+          "dropped"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "submission": {
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "micro",
+              "frontier"
+            ]
+          },
+          "api": {
+            "enum": [
+              "openai",
+              "anthropic"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "The model name the operator configured."
+          },
+          "ran_at": {
+            "type": "integer"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The moderator who asked for the run; `null` for the automatic micro stage."
+          },
+          "rules": {
+            "type": "string",
+            "description": "Rule set whose open lines were asked."
+          },
+          "asked_lines": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the recipe had more open lines than one call takes."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "line",
+                "text",
+                "ingredient_id",
+                "amount",
+                "unit"
+              ],
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A catalogue ingredient that was offered to the model for this line."
+                },
+                "amount": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "enum": [
+                    "g",
+                    "kg",
+                    "ml",
+                    "l",
+                    "tsp",
+                    "tbsp",
+                    "piece",
+                    null
+                  ]
+                }
+              }
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "description": "Parts of the model's answer that were not kept: a line that was not asked, an ingredient that was not offered, a value that is no exact decimal or no known unit."
+          }
+        }
       }
     }
   }

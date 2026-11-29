@@ -234,6 +234,8 @@ pub(crate) struct Rules {
     catalogue_version: String,
     /// Normalized name or alias in any language to the ingredient ids that carry it.
     names: BTreeMap<String, BTreeSet<String>>,
+    /// Ingredient id to its English catalogue name.
+    labels: BTreeMap<String, String>,
     /// Ingredient id to whether the catalogue has an energy reading for it.
     /// Readings per 100 g edible portion of each catalogue ingredient, by nutrient id.
     profiles: BTreeMap<String, BTreeMap<String, Micro>>,
@@ -364,6 +366,17 @@ fn written(text: &str) -> Written {
     }
 }
 
+/// A recipe line the rules could not settle, as it is put to a model: its text and the
+/// catalogue ingredients it may be, by id and English name.
+pub(crate) struct OpenLine {
+    pub(crate) line: usize,
+    pub(crate) text: String,
+    pub(crate) candidates: Vec<(String, String)>,
+}
+
+/// Most candidates offered for one line.
+const MAX_CANDIDATES: usize = 12;
+
 struct Matched {
     status: &'static str,
     id: Option<String>,
@@ -399,7 +412,9 @@ impl Rules {
         let mut names: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut profiles = BTreeMap::new();
         let mut nutrients = BTreeSet::new();
+        let mut labels = BTreeMap::new();
         for entry in catalogue.ingredients {
+            labels.insert(entry.id.clone(), entry.name.clone());
             let translated = entry
                 .translations
                 .values()
@@ -464,6 +479,7 @@ impl Rules {
         Ok(Self {
             catalogue_version: catalogue.version,
             names,
+            labels,
             profiles,
             nutrients,
             conversions_version: conversion_file.version,
@@ -480,6 +496,72 @@ impl Rules {
             compositions,
             vocabulary,
         })
+    }
+
+    /// Catalogue ingredients whose names share a word with what was written, best first. A
+    /// plain lexical shortlist to keep a model's choice inside the catalogue; it matches
+    /// nothing by itself.
+    fn shortlist(&self, written: &str) -> Vec<String> {
+        let wanted = normalize(written);
+        let words: Vec<&str> = wanted.split(' ').filter(|w| w.len() >= 3).collect();
+        let mut scores: BTreeMap<&String, usize> = BTreeMap::new();
+        for (name, ids) in &self.names {
+            let score = words
+                .iter()
+                .filter(|word| {
+                    name.split(' ')
+                        .filter(|part| part.len() >= 3)
+                        .any(|part| part.contains(**word) || word.contains(part))
+                })
+                .count();
+            for id in ids.iter().filter(|_| score > 0) {
+                let best = scores.entry(id).or_default();
+                *best = (*best).max(score);
+            }
+        }
+        let mut ranked: Vec<(&String, usize)> = scores.into_iter().collect();
+        ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        ranked
+            .into_iter()
+            .take(MAX_CANDIDATES)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The lines of a recipe's rule report that a model may help with: a written line whose
+    /// ingredient is not matched or whose amount could not be read.
+    pub(crate) fn open_lines(&self, report: &Value) -> Vec<OpenLine> {
+        let mut open = Vec::new();
+        for line in report["lines"].as_array().into_iter().flatten() {
+            let (Some(number), Some(text)) = (line["line"].as_u64(), line["text"].as_str()) else {
+                continue;
+            };
+            let unmatched = line["ingredient"]["id"].is_null();
+            if !unmatched && !line["amount"].is_null() {
+                continue;
+            }
+            let listed: Vec<String> = line["ingredient"]["candidates"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect();
+            let ids = match line["ingredient"]["id"].as_str() {
+                Some(id) => vec![id.to_owned()],
+                None if listed.is_empty() => self.shortlist(&written(text).name),
+                None => listed,
+            };
+            open.push(OpenLine {
+                line: usize::try_from(number).unwrap_or(usize::MAX),
+                text: text.to_owned(),
+                candidates: ids
+                    .into_iter()
+                    .filter_map(|id| Some((self.labels.get(&id)?.clone(), id)))
+                    .map(|(label, id)| (id, label))
+                    .collect(),
+            });
+        }
+        open
     }
 
     /// The class of a tag of the vocabulary.

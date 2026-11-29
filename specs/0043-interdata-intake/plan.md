@@ -33,8 +33,8 @@ findings. Nothing is published without a moderator (F43-AI proposal "a person ac
 | 5c | Derive composition tags | `data/composition.json` classifies 280 of 313 catalogue ingredients by identity; vegan, vegetarian, fish, beef, lactose-free, gluten-free derived from matched ingredients and published only when derived | 10 (composition) | — | Done |
 | Revisions | Correct a published item | Upload field `revises`; acceptance publishes the next revision under the same id; `?revision=`; withdrawal per revision | 9, 12 | — | Done |
 | Clients | Show the data set | Read published recipes in the app, the Nextcloud client and the standalone client, with the transparency requirement of F43-THRESHOLDS | — | Own feature and `ux-notes.md` | Not started |
-| 6 | Settle more without a person | Self-hosted micro model for open findings (line reading, match candidates) | 5 (stage b), 6 | F43-MODELS | Proposed |
-| 7 | Escalate the rest, on approval | Queue of items for a frontier model; one moderator approval per item | 5 (stage c) | F43-MODELS, slice 3 | Proposed |
+| 6 | Settle more without a person | Micro stage: a configured self-hosted model suggests ingredient, amount and unit for lines the rules left open; automatic after upload | 5 (stage b), 6 | A model named by the operator | Done, not run against a real model |
+| 7 | Escalate the rest, on approval | Frontier stage: `POST …/model-checks` is the moderator's approval of one call for one submission; asked only about what the micro stage left | 5 (stage c) | A model named by the operator | Done, not run against a real model |
 | UI | Moderate without an HTTP client | A moderator view in the Vue web client (Nextcloud `ExApp` shell and standalone shell); not in the Flutter app | 9 | Slice 3; customer go-ahead; `ux-notes.md` | Undecided (F43-MODERATION) |
 
 Order rationale: slices 3 and 4 come before more checking because they are the shortest way to a
@@ -47,13 +47,13 @@ exists), registration (F43-RIGHTS, replaces the upload secret), and the CDN.
 ## Decisions that block a slice
 | ID | Blocks | Whose | Proposal |
 |---|---|---|---|
-| F43-MODELS: micro model, its host, the frontier provider | 6, 7 | Customer | Open; the order is decided (F43-AI). |
+| F43-MODELS: which models the deployment uses | nothing in code | Customer | Name them in the environment file; see the guide, Model checks. |
 
 ## Affected modules
 `interdata/` (`src/checks.rs`, `src/decimal.rs`, `src/moderation.rs`, `src/store.rs`, `tags.json`,
 `openapi.json`), `interdata/Dockerfile` (copies the reference data the checks embed),
 `src/published.rs`, `src/lib.rs`, `src/main.rs`, `deploy/interdata/compose.yaml`, `docs/guides/interdata.md`, ADR 0040, ADR 0041,
-ADR 0044, ADR 0045, ADR 0047, ADR 0048, ADR 0049, ADR 0050; `data/composition.json`, `scripts/verify_composition.py`.
+ADR 0044, ADR 0045, ADR 0047, ADR 0048, ADR 0049, ADR 0050, ADR 0051; `src/models.rs`; `data/composition.json`, `scripts/verify_composition.py`.
 
 ## Validation
 `interdata/tests/api.rs` and unit tests in `interdata/src/{model,checks,decimal}.rs`:
@@ -75,6 +75,7 @@ ADR 0044, ADR 0045, ADR 0047, ADR 0048, ADR 0049, ADR 0050; `data/composition.js
 | 10 (composition class) | `composition_tags_follow_the_identity_of_every_matched_ingredient`, `composition_tags_stay_unknown_instead_of_being_guessed` (unmatched, unclassified, rennet, lactose, oats), `every_catalogue_ingredient_is_classified_or_explicitly_left_open`, `an_accepted_submission_is_published_and_read_without_a_secret` (published as derived), `scripts/verify_composition.py` |
 | 10 (vocabulary) | `tag_vocabulary_is_listed`, `tags_are_compared_with_the_vocabulary_by_class` |
 | 13 | `oversized_and_non_json_uploads_are_refused`, `rate_limit_and_capacity_refuse_new_uploads_but_not_replays`, `unknown_submission_is_not_found`; no submitted URL is fetched and nothing is logged per request |
+| 5 (stages b, c) | `the_micro_model_runs_by_itself_and_the_frontier_model_gets_the_rest`, `the_frontier_model_runs_only_when_a_moderator_asks_and_only_suggests` (request shape, candidates, dropped answers, stored once, submission untouched), `a_failing_or_rambling_model_stores_nothing`, `model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start`; all against a stand-in endpoint |
 | Revisions | `a_corrected_recipe_becomes_the_next_revision_of_the_same_item` (same id, numbers, earlier revision readable, restart, withdrawal of one revision), `a_revision_needs_a_published_item_of_its_kind` (shape, unknown item, revision as target, withdrawn item) |
 | Access (F43-ACCESS) | `one_access_token_runs_a_personal_service`, `the_access_token_works_next_to_separate_secrets`, `reading_can_be_limited_to_token_holders`, `a_read_token_reads_and_does_nothing_else`, `access_settings_that_cannot_work_refuse_to_start`, `tag_vocabulary_is_listed` (public by default) |
 | API description | `api_description_is_public_and_its_examples_are_accepted` (upload and decision examples) |
@@ -84,10 +85,13 @@ Commands and results are recorded in the pull request.
 Not covered or not built in slices 2 and 5: fish and beef in the catalogue (the two tags cannot be met yet); product-level facts such as rennet or the lactose of butter and cheese; nutrition per
 100 g of the prepared dish, cooking losses and ranges of uncertainty;
 contradiction rules for condition tags; reading ranges, fractions, plurals or inflected names
-from text lines (left open for slice 6); time plausibility (times are free text); allergen ids
+from text lines by rules (the micro stage suggests them); time plausibility (times are free text); allergen ids
 of ingredient uploads; concurrent instances on one directory and the crash window of ADR 0040.
 
 Not built in slices 3 and 4: undoing a decision or a withdrawal; per-moderator identities; a
 moderator user interface; a diff between revisions; search; CORS; a read rate limit.
 Not built with the access settings: upload or moderation without any token; per-client tokens.
 The endpoints were exercised through the router in tests, not against the deployed instance.
+Not built with the model stages: a run against a real model and any measurement of suggestion
+quality; retries; cost accounting; model checks for ingredient uploads and condition tags;
+sending a key over plain HTTP (refused at start).

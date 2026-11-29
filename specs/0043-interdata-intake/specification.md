@@ -56,7 +56,12 @@ are derived from the matched ingredients and published only when derived.
 Revisions (2026-11-29, ADR 0050): an upload that names a published item in `revises` becomes,
 once accepted, the next revision under the same public id; earlier revisions stay readable.
 
-Not implemented: contradiction rules for condition tags (10) and the model stages of 5.
+Slices 6 and 7 (2026-11-29, ADR 0051): the model stages of criterion 5 as optional,
+operator-configured endpoints. The micro stage runs by itself for lines the rules left open;
+the frontier stage runs only on a moderator's request per submission. Both store
+suggestions and change nothing. Verified against a stand-in endpoint, not a real model.
+
+Not implemented: contradiction rules for condition tags (10).
 Condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
@@ -201,7 +206,9 @@ servers to consume the data set is a later slice.
   clients must show the tag rules from it.
 
 ## Open customer decisions
-- **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
+- **F43-MODELS**: which micro model, where it runs and which frontier model. It no longer
+  blocks a slice: the stages take any endpoint by configuration (ADR 0051). The customer
+  still chooses the models for the deployment; none is set.
 - Registration (F43-RIGHTS) blocks nothing yet.
 
 ## Limits of slice 3
