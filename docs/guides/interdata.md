@@ -3,8 +3,8 @@
 Interdata is a separate service that receives recipes and ingredients for a shared data set
 ([F43](../../specs/0043-interdata-intake/specification.md)). **Intake, the rule checks, moderation and the published data set exist today:**
 uploads are validated for shape and size and buffered unchanged, a rule report can be read for
-each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is not
-calculated, tags are not derived and no model is involved.
+each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is
+calculated for fully resolved recipes; tags are not derived and no model is involved.
 Accepted recipes will be published under CC0 1.0.
 
 ## Run locally
@@ -148,7 +148,21 @@ profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unco
 (composition and nutrition tags cannot be derived yet) and `condition_tag_unverified`. For an
 ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
 
-Nutrition is not calculated and no tag is derived yet.
+### Nutrition
+For a recipe the report has a `nutrition` block. It is `complete` only when every line has a
+matched ingredient, a mass and a catalogue profile; otherwise it is `incomplete`, names the
+lines and what each lacks, and holds no values. Nothing is estimated.
+
+A complete block lists per nutrient its `unit`, the `total` of the recipe and the value
+`per_serving` (`null` without servings). A nutrient for which one of the ingredients has no
+reading is listed under `unknown` with those ingredients; it is never a partial sum or zero.
+Values are line mass times the catalogue reading per 100 g edible portion, summed exactly and
+rounded once to two decimal places, half up. They describe the ingredients as entered:
+reference compositions, not measurements of the products used, without cooking losses or
+yield. `carbohydrate` (includes fibre) and `available_carbohydrate` (excludes fibre) are
+different nutrients and are never merged.
+
+No tag is derived yet.
 
 ## Moderation
 Set `INTERDATA_MODERATOR_SECRET` and send it as the bearer token. It must differ from the upload
@@ -201,7 +215,8 @@ One item holds:
 - `content`: the accepted version in the upload shape (the moderator's corrected version if
   there was one), including `source_url` and `author` if stated.
 - `checks`: the rule report stored at acceptance: matched ingredient ids, normalized amounts,
-  masses with their evidence, findings that were still open, and the rule-set and catalogue
+  masses with their evidence, the `nutrition` block (items accepted before this existed have
+  none), findings that were still open, and the rule-set and catalogue
   versions.
 - `tags`: the declared tags that are in the vocabulary, each with its `class` and
   `basis: "declared"`. They are not derived or verified. A condition tag is an unverified

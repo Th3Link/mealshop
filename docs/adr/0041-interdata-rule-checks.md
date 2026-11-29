@@ -44,6 +44,25 @@ server and left persistence beyond the file buffer to the review slice.
 - A finding is either informational or open. Open findings are the input of later stages and
   of the reviewer; this slice has neither.
 
+## Amendment 2026-11-29: nutrition (F43 slice 5a, rule set `interdata-rules-2`)
+- The report of a recipe carries a `nutrition` block. It has values only when every line has
+  a matched ingredient, a mass and a catalogue profile with an energy reading; otherwise it
+  says which lines lack what and holds no values. Partial sums were rejected: they read as
+  totals.
+- A nutrient is reported only when every ingredient has a reading for it. Otherwise it is
+  listed as unknown with the ingredients that lack it. Different carbohydrate definitions are
+  never merged.
+- Sums are exact integers (line mass in millionths of a gram times reading in millionths per
+  100 g). The only rounding is the final division, to two decimal places, half up, as the
+  household server reports totals; per serving is divided before rounding. The report states
+  the basis and the rounding.
+- Values describe the ingredients as entered: reference compositions without cooking losses
+  or yield, so nothing per 100 g of the prepared dish is given. The household server's ranges
+  of uncertainty are not reproduced.
+- Units come from a copy of the server's nutrient table; a test compares the two.
+- A published item keeps the report from its acceptance (ADR 0045); items accepted under
+  `interdata-rules-1` have no nutrition block.
+
 ## Consequences
 - A report can change when the service is updated; the versions say why. Once a model stage
   or a moderator decision depends on a report, that stage must store what it saw (slice 3

@@ -194,7 +194,8 @@ slice 2 adds a rule report per submission and a closed tag vocabulary (ADR 0041)
 moderation as a REST API behind a separate moderator secret (ADR 0044; customer decision of
 2026-11-29: not in the app, a view at most in the existing web client); slice 4 publishes
 accepted submissions for reading by tag and language and lets a moderator withdraw them
-(ADR 0045; reading needs no secret, customer decision of 2026-11-29). Nutrition, derived tags and model checks
+(ADR 0045; reading needs no secret, customer decision of 2026-11-29). Slice 5a calculates exact nutrition per recipe and
+serving in the rule report when every line is resolved. Derived tags and model checks
 are not implemented; published tags are the declared ones. Recipes are published under CC0 1.0 with a mandatory dedication on upload;
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see

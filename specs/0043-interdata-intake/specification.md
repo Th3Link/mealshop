@@ -38,7 +38,11 @@ Slice 4 (2026-11-29): criterion 12 and the rest of criterion 9 (ADR 0045). An ac
 submission is a published item, readable without a secret under `/v1/recipes` and
 `/v1/ingredients` with filtering by tag and language; a moderator can withdraw it.
 
-Not implemented: nutrition calculation and derived tags (8, 10) and the model stages of 5.
+Slice 5a (2026-11-29): criterion 8. The rule report of a recipe carries exact nutrition totals
+and values per serving when every line is resolved, and an explicit incomplete result
+otherwise.
+
+Not implemented: derived tags and contradiction rules (10) and the model stages of 5.
 Published tags are the declared ones, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
@@ -70,7 +74,7 @@ a household boundary; AI checking is not implemented anywhere (F39 only records 
 ## Behaviour
 Criteria 1–4 and 13 are delivered with slice 1; 5 (rules stage), 6, 7 and the vocabulary of 10
 with slice 2; the decisions of 9 and criterion 11 with slice 3; the published revision of 9 and
-criterion 12 with slice 4. The rest remain proposals until their slice is Ready.
+criterion 12 with slice 4; criterion 8 with slice 5a. The rest remain proposals until their slice is Ready.
 
 ### Acceptance criteria
 1. Given an upload presenting the configured upload secret (F43-ADMISSION) and, for a recipe,

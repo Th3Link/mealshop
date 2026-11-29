@@ -1,8 +1,8 @@
 # Plan for Interdata
 
-Slices 1 to 4 are implemented: a recipe can be uploaded, checked by rules, accepted and read by
-an app. The customer runs the service at `mealshoprecipes.luehr.dev`.
-Everything from slice 5 on is a proposal until the customer accepts it.
+Slices 1 to 5a are implemented: a recipe can be uploaded, checked by rules with its nutrition
+calculated, accepted and read by an app. The customer runs the service at `mealshoprecipes.luehr.dev`.
+Everything from slice 5b on is a proposal until the customer accepts it.
 
 ## Where this is going
 One path from an upload to a recipe the apps can read. Each slice adds one step and is usable
@@ -27,7 +27,8 @@ findings. Nothing is published without a moderator (F43-AI proposal "a person ac
 | 2 | Tell what the rules can settle | `GET /v1/submissions/{id}/checks`: exact ingredient match, unit normalization, mass with evidence, basic plausibility, nutrition completeness; closed tag vocabulary at `GET /v1/tags` | 5 (stage a), 6, 7, 10 (vocabulary) | — | Done |
 | 3 | Let a moderator decide | REST only: queue of submissions with their reports; accept with corrections, reject with reason, return; moderator secret | 9 (decisions), 11 | — | Done |
 | 4 | Let the apps read | Published items from accepted decisions; `GET` recipes and ingredients by tag and language without a secret; withdrawal | 9 (published revision), 12 | — | Done |
-| 5 | Calculate nutrition and derive tags | Exact nutrition per recipe and serving from matched lines; nutrition tags against sourced thresholds; composition tags; contradiction rules for condition tags | 8, 10 | F43-THRESHOLDS; diet and allergen identity in the catalogue | Proposed |
+| 5a | Calculate nutrition | Exact nutrition per recipe and serving from matched lines in the rule report; unknown stays unknown | 8 | — | Done |
+| 5b | Derive tags | Nutrition tags against sourced thresholds; composition tags; contradiction rules for condition tags | 10 | F43-THRESHOLDS; diet and allergen identity in the catalogue | Proposed, blocked |
 | 6 | Settle more without a person | Self-hosted micro model for open findings (line reading, match candidates) | 5 (stage b), 6 | F43-MODELS | Proposed |
 | 7 | Escalate the rest, on approval | Queue of items for a frontier model; one moderator approval per item | 5 (stage c) | F43-MODELS, slice 3 | Proposed |
 | UI | Moderate without an HTTP client | A moderator view in the Vue web client (Nextcloud `ExApp` shell and standalone shell); not in the Flutter app | 9 | Slice 3; customer go-ahead; `ux-notes.md` | Undecided (F43-MODERATION) |
@@ -63,6 +64,7 @@ ADR 0044, ADR 0045.
 | 5 (stage a) | `rule_report_is_read_per_submission_and_changes_nothing` (stage, rule and versions on the report; submission unchanged), `a_fully_resolved_recipe_is_settled` |
 | 6 | `nearby_or_ambiguous_names_are_never_substituted`, `exact_match_normalizes_and_converts_only_with_evidence`, `ingredient_uploads_are_compared_with_the_catalogue` |
 | 7 | `exact_match_normalizes_and_converts_only_with_evidence` (kg to g; a spoon without retained evidence stays unknown), `written_lines_are_read_without_guessing`, `decimals_round_trip_and_multiply_exactly` |
+| 8 | `nutrition_is_summed_exactly_from_matched_lines_and_rounded_once` (values calculated by hand), `nutrition_is_incomplete_instead_of_guessed`, `nutrient_units_match_the_household_server`, `division_rounds_half_up_to_two_places` |
 | 9 (decisions) | `a_decision_is_final_and_its_reason_reaches_the_uploader`, `accepting_keeps_the_upload_and_records_the_corrected_version_with_its_report`, `queue_lists_undecided_submissions_with_their_open_findings`, `moderation_needs_its_own_secret`, `capacity_counts_only_undecided_submissions` |
 | 9 (published revision), 12 | `an_accepted_submission_is_published_and_read_without_a_secret` (accepted version, checks and catalogue version; no reviewer, note or submission id), `published_lists_filter_by_tag_and_language_and_survive_a_restart`, `a_withdrawal_takes_a_published_item_out_for_good` |
 | 11 | `an_ingredient_without_a_source_is_accepted_as_an_identity_only`, `ingredient_nutrients_need_a_source` |
@@ -72,7 +74,8 @@ ADR 0044, ADR 0045.
 
 Commands and results are recorded in the pull request.
 
-Not covered or not built in slice 2: nutrition totals and every derived tag (AC 8, 10 → slice 5);
+Not covered or not built in slices 2 and 5a: every derived tag (AC 10 → slice 5b); nutrition per
+100 g of the prepared dish, cooking losses and ranges of uncertainty;
 contradiction rules for condition tags; reading ranges, fractions, plurals or inflected names
 from text lines (left open for slice 6); time plausibility (times are free text); allergen ids
 of ingredient uploads; concurrent instances on one directory and the crash window of ADR 0040.

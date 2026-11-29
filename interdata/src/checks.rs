@@ -13,8 +13,37 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Version of the rule set; part of every report so that results stay attributable.
-pub(crate) const RULES_VERSION: &str = "interdata-rules-1";
+pub(crate) const RULES_VERSION: &str = "interdata-rules-2";
 const STAGE: &str = "rules";
+/// Units of the catalogue's nutrient ids; the same table as `src/nutrition/nutrients.rs` of
+/// the household server (a test compares them).
+const NUTRIENT_UNITS: &[(&str, &str)] = &[
+    ("energy_kcal", "kcal"),
+    ("energy_kj", "kJ"),
+    ("total_sugars", "g"),
+    ("saturated_fat", "g"),
+    ("salt", "g"),
+    ("protein", "g"),
+    ("fat", "g"),
+    ("carbohydrate", "g"),
+    ("available_carbohydrate", "g"),
+    ("fibre", "g"),
+    ("calcium", "mg"),
+    ("iron", "mg"),
+    ("magnesium", "mg"),
+    ("potassium", "mg"),
+    ("sodium", "mg"),
+    ("vitamin_c", "mg"),
+    ("folate", "µg"),
+    ("food_folate", "µg"),
+    ("beta_glucan", "g"),
+    ("soluble_fibre", "g"),
+];
+/// Mass times reading is in 10⁻¹² units per 100 g; this divisor turns the sum into the unit.
+const PER_100_G: u128 = 100_000_000_000_000;
+const NUTRITION_BASIS: &str = "Line masses times the catalogue readings per 100 g edible portion of the matched ingredients as entered: reference compositions, not measurements of the products used, and without cooking losses or yield.";
+const NUTRITION_ROUNDING: &str =
+    "Two decimal places, half up, from exact sums; per serving is divided before rounding.";
 /// A line above this mass per serving is flagged for a second look. A heuristic, not a limit.
 const GRAMS_PER_SERVING_FLAG: u32 = 2000;
 
@@ -88,7 +117,8 @@ pub(crate) struct Rules {
     /// Normalized name or alias in any language to the ingredient ids that carry it.
     names: BTreeMap<String, BTreeSet<String>>,
     /// Ingredient id to whether the catalogue has an energy reading for it.
-    profiles: BTreeMap<String, bool>,
+    /// Readings per 100 g edible portion of each catalogue ingredient, by nutrient id.
+    profiles: BTreeMap<String, BTreeMap<String, Micro>>,
     nutrients: BTreeSet<String>,
     conversions_version: String,
     conversions: BTreeMap<(String, String), Vec<Conversion>>,
@@ -253,12 +283,13 @@ impl Rules {
                     names.entry(key).or_default().insert(entry.id.clone());
                 }
             }
-            let energy = entry
+            nutrients.extend(entry.nutrients.keys().cloned());
+            let readings = entry
                 .nutrients
-                .get("energy_kcal")
-                .is_some_and(|a| a.amount.is_some());
-            nutrients.extend(entry.nutrients.into_keys());
-            profiles.insert(entry.id, energy);
+                .into_iter()
+                .filter_map(|(id, reading)| Some((id, Micro::parse(reading.amount.as_deref()?)?)))
+                .collect();
+            profiles.insert(entry.id, readings);
         }
         let mut conversions: BTreeMap<(String, String), Vec<Conversion>> = BTreeMap::new();
         for entry in conversion_file.entries {
@@ -384,7 +415,7 @@ impl Rules {
         line: &model::Line,
         servings: Option<u32>,
         f: &mut Findings,
-    ) -> (Value, Option<&'static str>) {
+    ) -> (Value, Result<(String, Micro), &'static str>) {
         let text = written(line.text.as_deref().unwrap_or(""));
         // Structured fields win; a line that states any of them is not read for the others.
         let structured = line.amount.is_some() || line.unit.is_some();
@@ -443,11 +474,12 @@ impl Rules {
                 json!({"grams": grams.to_string(), "servings": servings}),
             );
         }
-        let missing = match &matched.id {
-            None => Some("ingredient"),
-            Some(_) if grams.is_none() => Some("mass"),
-            Some(id) if self.profiles.get(id) != Some(&true) => Some("nutrition_profile"),
-            Some(_) => None,
+        // What the nutrition sum needs from this line, or what is missing for it.
+        let part = match (&matched.id, grams) {
+            (None, _) => Err("ingredient"),
+            (Some(_), None) => Err("mass"),
+            (Some(id), Some(_)) if !self.has_energy(id) => Err("nutrition_profile"),
+            (Some(id), Some(grams)) => Ok((id.clone(), grams)),
         };
         let value = json!({
             "line": n,
@@ -463,7 +495,7 @@ impl Rules {
             "grams": grams.map(|g| g.to_string()),
             "grams_evidence": evidence,
         });
-        (value, missing)
+        (value, part)
     }
 
     fn tag(&self, tag: &str, f: &mut Findings) {
@@ -497,20 +529,27 @@ impl Rules {
         let mut f = Findings::default();
         let mut lines = Vec::new();
         let mut incomplete = Vec::new();
+        let mut parts = Vec::new();
         for (index, line) in recipe.ingredients.iter().enumerate() {
-            let (value, missing) = self.line(index + 1, line, recipe.servings, &mut f);
+            let (value, part) = self.line(index + 1, line, recipe.servings, &mut f);
             lines.push(value);
-            if let Some(missing) = missing {
-                incomplete.push(json!({"line": index + 1, "missing": missing}));
+            match part {
+                Ok(part) => parts.push(part),
+                Err(missing) => incomplete.push(json!({"line": index + 1, "missing": missing})),
             }
         }
+        let nutrition = if incomplete.is_empty() {
+            self.nutrition(&parts, recipe.servings)
+        } else {
+            json!({"status": "incomplete", "missing": incomplete})
+        };
         if !incomplete.is_empty() {
             f.add(
                 "nutrition_incomplete",
                 Level::Open,
                 None,
                 format!(
-                    "Nutrition cannot be calculated: {} of {} lines lack a matched ingredient, a mass or a nutrition profile",
+                    "Nutrition is not calculated: {} of {} lines lack a matched ingredient, a mass or a nutrition profile",
                     incomplete.len(),
                     lines.len()
                 ),
@@ -538,7 +577,62 @@ impl Rules {
         for tag in &recipe.tags {
             self.tag(tag, &mut f);
         }
-        json!({"lines": lines, "findings": f.0})
+        json!({"lines": lines, "nutrition": nutrition, "findings": f.0})
+    }
+
+    fn has_energy(&self, ingredient: &str) -> bool {
+        self.profiles
+            .get(ingredient)
+            .is_some_and(|readings| readings.contains_key("energy_kcal"))
+    }
+
+    /// Sums the catalogue readings of fully resolved lines. A nutrient is reported only when
+    /// every ingredient has a reading for it; otherwise it is listed as unknown, never as zero.
+    fn nutrition(&self, parts: &[(String, Micro)], servings: Option<u32>) -> Value {
+        let mut nutrients = Vec::new();
+        let mut unknown = Vec::new();
+        for (id, unit) in NUTRIENT_UNITS {
+            if !self.nutrients.contains(*id) {
+                continue;
+            }
+            let mut sum = Some(0u128);
+            let mut lacking = BTreeSet::new();
+            for (ingredient, grams) in parts {
+                match self.profiles.get(ingredient).and_then(|p| p.get(*id)) {
+                    Some(reading) => {
+                        sum = sum
+                            .zip(grams.product(*reading))
+                            .and_then(|(sum, part)| sum.checked_add(part));
+                    }
+                    None => {
+                        lacking.insert(ingredient.as_str());
+                    }
+                }
+            }
+            let total = sum.and_then(|sum| Micro::rounded(sum, PER_100_G));
+            let (Some(sum), Some(total), true) = (sum, total, lacking.is_empty()) else {
+                unknown.push(json!({"id": id, "unit": unit, "ingredients": lacking}));
+                continue;
+            };
+            let per_serving = servings
+                .filter(|servings| *servings > 0)
+                .and_then(|servings| PER_100_G.checked_mul(u128::from(servings)))
+                .and_then(|portion| Micro::rounded(sum, portion));
+            nutrients.push(json!({
+                "id": id,
+                "unit": unit,
+                "total": total.to_string(),
+                "per_serving": per_serving.map(|value| value.to_string()),
+            }));
+        }
+        json!({
+            "status": "complete",
+            "servings": servings,
+            "basis": NUTRITION_BASIS,
+            "rounding": NUTRITION_ROUNDING,
+            "nutrients": nutrients,
+            "unknown": unknown,
+        })
     }
 
     fn ingredient(&self, ingredient: &model::Ingredient) -> Value {
@@ -706,6 +800,110 @@ mod tests {
         );
         assert_eq!(r["findings"], json!([]));
         assert_eq!(r["settled"], true);
+    }
+
+    fn reading<'a>(report: &'a Value, list: &str, id: &str) -> &'a Value {
+        report["nutrition"][list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["id"] == id)
+            .unwrap_or(&Value::Null)
+    }
+
+    #[test]
+    fn nutrition_is_summed_exactly_from_matched_lines_and_rounded_once() {
+        // 250 g olive oil and 2 tsp caraway seed (2.1 g each, retained evidence), 2 servings.
+        let r = recipe(
+            &json!([{"text": "250 g Olivenöl"}, {"ingredient_id": "caraway-seed", "amount": "2", "unit": "tsp"}]),
+            &json!([]),
+        );
+        let n = &r["nutrition"];
+        assert_eq!(n["status"], "complete");
+        assert_eq!(n["servings"], 2);
+        assert!(
+            n["basis"]
+                .as_str()
+                .unwrap()
+                .contains("per 100 g edible portion")
+        );
+        assert!(n["rounding"].as_str().unwrap().contains("half up"));
+        // Calculated by hand from the catalogue readings per 100 g:
+        // kcal 250×8.99 + 4.2×3.33 = 2261.486; fat 249.75 + 0.6132 = 250.3632;
+        // protein 4.2×0.198 = 0.8316; fibre 4.2×0.38 = 1.596;
+        // calcium 250×0.00231528 + 4.2×6.89 = 29.51682.
+        for (id, unit, total, per_serving) in [
+            ("energy_kcal", "kcal", "2261.49", "1130.74"),
+            ("fat", "g", "250.36", "125.18"),
+            ("protein", "g", "0.83", "0.42"),
+            ("fibre", "g", "1.6", "0.8"),
+            ("calcium", "mg", "29.52", "14.76"),
+        ] {
+            assert_eq!(
+                reading(&r, "nutrients", id),
+                &json!({"id": id, "unit": unit, "total": total, "per_serving": per_serving}),
+            );
+        }
+        // A reading one ingredient lacks makes the nutrient unknown, never a partial sum.
+        assert_eq!(reading(&r, "nutrients", "carbohydrate"), &Value::Null);
+        assert_eq!(
+            reading(&r, "unknown", "carbohydrate"),
+            &json!({"id": "carbohydrate", "unit": "g", "ingredients": ["olive-oil"]}),
+        );
+        assert_eq!(
+            reading(&r, "unknown", "available_carbohydrate")["ingredients"],
+            json!(["caraway-seed"]),
+        );
+        // Nutrients the catalogue does not carry at all are not listed.
+        assert_eq!(reading(&r, "unknown", "salt"), &Value::Null);
+        assert_eq!(r["versions"]["rules"], "interdata-rules-2");
+    }
+
+    #[test]
+    fn nutrition_is_incomplete_instead_of_guessed() {
+        let r = recipe(
+            &json!([{"text": "250 g Olivenöl"}, {"text": "1 Prise Salz"}, {"text": "2 EL Olivenöl"}]),
+            &json!([]),
+        );
+        assert_eq!(
+            r["nutrition"],
+            json!({"status": "incomplete", "missing": [
+                {"line": 2, "missing": "ingredient"},
+                {"line": 3, "missing": "mass"}
+            ]}),
+        );
+        assert!(kinds(&r).contains(&"nutrition_incomplete"));
+
+        // Without servings there is a total but no value per serving.
+        let whole = report(
+            Kind::Recipe,
+            &json!({"license": "CC0-1.0", "title": "T", "ingredients": [{"text": "100 g Olivenöl"}]}),
+        );
+        assert_eq!(
+            reading(&whole, "nutrients", "energy_kcal"),
+            &json!({"id": "energy_kcal", "unit": "kcal", "total": "899", "per_serving": null}),
+        );
+        // Ingredient uploads have no nutrition block.
+        let lentil = report(Kind::Ingredient, &json!({"name": "Zzz new food"}));
+        assert_eq!(lentil.get("nutrition"), None);
+    }
+
+    #[test]
+    fn nutrient_units_match_the_household_server() {
+        let server = include_str!("../../src/nutrition/nutrients.rs");
+        let defined: Vec<&str> = server.lines().filter(|l| l.contains("=> (\"")).collect();
+        assert_eq!(defined.len(), NUTRIENT_UNITS.len());
+        for (id, unit) in NUTRIENT_UNITS {
+            let line = defined
+                .iter()
+                .find(|l| l.contains(&format!("=> (\"{id}\", ")))
+                .unwrap_or_else(|| panic!("{id} is not a server nutrient"));
+            assert!(line.contains(&format!(", \"{unit}\", ")), "{id}: {line}");
+        }
+        let rules = Rules::embedded().unwrap();
+        for id in &rules.nutrients {
+            assert!(NUTRIENT_UNITS.iter().any(|(known, _)| known == id), "{id}");
+        }
     }
 
     #[test]

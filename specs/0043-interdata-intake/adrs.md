@@ -57,6 +57,10 @@ Options that were offered:
   repository; merging publishes. No tool at all, but ties the data set to GitHub and makes
   every submission public before review.
 
+## Nutrition in the rule report (slice 5a, engineering)
+Recorded as an amendment to ADR 0041: exact sums, one rounding, per-nutrient unknown, no
+partial results.
+
 ## Customer decision F43-READ (2026-11-29)
 Offered: A, read without a secret; B, read with the upload secret; C, a separate read secret.
 The customer chose **A**. Recorded in ADR 0045.
