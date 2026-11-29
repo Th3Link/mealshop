@@ -176,21 +176,106 @@ void main() {
     },
   );
   testWidgets(
-    'OCR classification preserves original cup text and requires explicit line assignments',
+    'recognised photo lines are pre-assigned by the text rules and stay correctable',
     (tester) async {
+      tester.view.physicalSize = const Size(600, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Json? result;
       await tester.pumpWidget(
-        app(const CaptureClassify('Synthetic title\n1 cup oats\nMix gently')),
+        app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await Navigator.push<Json>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CaptureClassify(
+                    'Synthetic title\nFor 4 servings\nIngredients:\n- 1 cup oats\n'
+                    '• 2,5 kg salt\nMethod\n1. Mix gently\nPrinted by a synthetic press',
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
       );
+      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text('Original only'), findsNWidgets(3));
-      await tester.tap(find.byType(PopupMenuButton<String>).at(1));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ingredients').last);
-      await tester.pumpAndSettle();
-      expect(find.text('1 cup oats'), findsOneWidget);
-      expect(find.text('Ingredients'), findsOneWidget);
+      // Headings stay with the original; list markers are removed, wording is not changed.
       expect(find.text('Original only'), findsNWidgets(2));
+      expect(find.text('Title'), findsOneWidget);
+      expect(find.text('Servings'), findsOneWidget);
+      expect(find.text('Ingredients'), findsNWidgets(2));
+      expect(find.text('1 cup oats'), findsOneWidget);
+      // The footer was read as a step; the cook takes it out again.
+      await tester.tap(find.byType(PopupMenuButton<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Original only').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(result!['title'], 'Synthetic title');
+      expect(result!['yield_text'], 'For 4 servings');
+      expect(result!['ingredients'], ['1 cup oats', '2,5 kg salt']);
+      expect(objects(result!['steps']).map((s) => s['text']), ['Mix gently']);
       await tester.pumpWidget(const SizedBox());
+    },
+  );
+  test(
+    'a photo import is seeded by the text rules, a link import is not',
+    () async {
+      final f = ContentFixture();
+      await f.start();
+      final api = HouseholdApi(f.controller);
+      final items = objects(catalogue()['ingredients']);
+      Json source(bool photo) => {
+        ...preview(),
+        if (photo) 'capture': {'image_id': 'image-1', 'text': 'synthetic'},
+        'candidates': [
+          {
+            ...blankCandidate(),
+            'title': 'Synthetic source',
+            'language': 'de',
+            'yield_text': 'Für 4 Personen',
+            'ingredients': [
+              '2,5 kg Haferflocken',
+              '1-2 Eier',
+              '3 Ei',
+              '2 EL synthetic alias',
+              '1.500 g Haferflocken',
+            ],
+            'steps': <Json>[],
+          },
+        ],
+      };
+      final photo = ImportSession(api, source(true), 0).seed(catalogue: items);
+      expect(photo['servings'], 4);
+      // Exact German decimal; a count without a weight; an ambiguous separator stays empty.
+      // A range and an alias shared by two ingredients identify nothing.
+      expect(photo['lines'], [
+        {
+          'id': 'line-import-0',
+          'ingredient_id': 'oats',
+          'quantity': {'amount': '2.5', 'unit': 'kg'},
+        },
+        {
+          'id': 'line-import-2',
+          'ingredient_id': 'egg',
+          'quantity': {'amount': '3', 'unit': 'piece'},
+        },
+        {
+          'id': 'line-import-4',
+          'ingredient_id': 'oats',
+          'quantity': {'amount': '', 'unit': 'g'},
+        },
+      ]);
+      // Without the ingredient list nothing is identified.
+      expect(ImportSession(api, source(true), 0).seed()['lines'], isEmpty);
+      final link = ImportSession(api, source(false), 0).seed(catalogue: items);
+      expect(link['servings'], isNull);
+      expect(link['lines'], isEmpty);
+      f.controller.dispose();
     },
   );
   testWidgets(
