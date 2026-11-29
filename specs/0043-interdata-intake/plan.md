@@ -24,11 +24,12 @@ findings. Nothing is published without a moderator (F43-AI proposal "a person ac
 |---|---|---|---|---|---|
 | 1 | Take uploads safely | `POST`/`GET` submissions, upload secret, idempotency, bounds, image-link rule, container image, `OpenAPI` description | 1–4, 13 | — | Done |
 | 2 | Tell what the rules can settle | `GET /v1/submissions/{id}/checks`: exact ingredient match, unit normalization, mass with evidence, basic plausibility, nutrition completeness; closed tag vocabulary at `GET /v1/tags` | 5 (stage a), 6, 7, 10 (vocabulary) | — | Done |
-| 3 | Let a moderator decide | Queue of submissions with their reports; accept with corrections, reject with reason, return; moderator secret; the moderator tool | 9, 11 | F43-MODERATION, persistence ADR | Proposed, next |
+| 3 | Let a moderator decide | REST only: queue of submissions with their reports; accept with corrections, reject with reason, return; moderator secret | 9, 11 | Persistence ADR | Proposed, next |
 | 4 | Let the apps read | Immutable published revisions; `GET` recipes and ingredients by tag and language | 12 | Slice 3 | Proposed |
 | 5 | Calculate nutrition and derive tags | Exact nutrition per recipe and serving from matched lines; nutrition tags against sourced thresholds; composition tags; contradiction rules for condition tags | 8, 10 | F43-THRESHOLDS; diet and allergen identity in the catalogue | Proposed |
 | 6 | Settle more without a person | Self-hosted micro model for open findings (line reading, match candidates) | 5 (stage b), 6 | F43-MODELS | Proposed |
 | 7 | Escalate the rest, on approval | Queue of items for a frontier model; one moderator approval per item | 5 (stage c) | F43-MODELS, slice 3 | Proposed |
+| UI | Moderate without an HTTP client | A moderator view in the Vue web client (Nextcloud `ExApp` shell and standalone shell); not in the Flutter app | 9 | Slice 3; customer go-ahead; `ux-notes.md` | Undecided (F43-MODERATION) |
 
 Order rationale: slices 3 and 4 come before more checking because they are the shortest way to a
 first published recipe that the apps can consume. Slices 5–7 then reduce moderator work; they do
@@ -40,7 +41,6 @@ exists), registration (F43-RIGHTS, replaces the upload secret), and the CDN.
 ## Decisions that block a slice
 | ID | Blocks | Whose | Proposal |
 |---|---|---|---|
-| F43-MODERATION: how a moderator works | 3 | Customer | A command-line tool on the same REST API; no web app. See [adrs.md](adrs.md). |
 | Persistence for decisions and published revisions | 3 | Engineering, ADR | Decide with slice 3; the file buffer suits one instance (ADR 0040). |
 | F43-THRESHOLDS: what "low carb", "high-protein" … mean | 5 | Customer | EU Regulation 1924/2006 annex where it defines the claim; "low carb" has no such definition and needs the customer's rule. |
 | F43-MODELS: micro model, its host, the frontier provider | 6, 7 | Customer | Open; the order is decided (F43-AI). |

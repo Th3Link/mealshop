@@ -33,9 +33,18 @@
   recipes and to continue the app.
 - Whether there will be an admin interface is undecided; it must not be another web app.
 
-## Proposal F43-MODERATION (not accepted)
-Moderation is a set of REST endpoints (queue, report, accept, reject, return) behind a
-moderator secret that is separate from the upload secret. How a person uses them:
+## Customer decision F43-MODERATION (2026-11-29)
+None of the options below as proposed: moderation is **not in the app**; a user interface, if
+there is one, lives in the Nextcloud `ExApp` or the standalone web UI. Consequences recorded
+here as proposals:
+- Moderation is first a set of REST endpoints (queue, report, accept, reject, return) behind a
+  moderator secret separate from the upload secret (slice 3). They are usable with any HTTP
+  client, so the path to a published recipe does not wait for a UI.
+- A moderator view is a later slice in the existing Vue web client, shared by both shells. It
+  must not put the moderator secret into household data or sync it to other devices; how the
+  web client holds that secret is decided with that slice.
+
+Options that were offered:
 - **A — command-line tool (recommended).** A `moderate` subcommand of the same binary that
   talks to the deployed service: list the queue, show a submission beside its findings, accept
   with corrections from an edited file, reject or return with a reason. Nothing to host, works

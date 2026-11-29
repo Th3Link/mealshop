@@ -144,19 +144,20 @@ servers to consume the data set is a later slice.
   CDN are not covered.
 - **F43-DOCKER.** A container image definition and a compose file are part of slice 1 so that
   the customer can deploy the service.
+- **F43-MODERATION** (2026-11-29). Moderation is not part of the Mealshop app (Flutter) and gets
+  no web app of its own. If it gets a user interface, that is a view in the existing web
+  client: the Nextcloud `ExApp` shell or the standalone shell (F22, ADR 0007). Whether there
+  will be one is not decided.
 
 ## Open customer decisions
-- **F43-MODERATION** (blocks slice 3): how a moderator works. The customer ruled out another
-  web app (2026-11-29). Proposal: a command-line tool on the same REST API; see
-  [adrs.md](adrs.md).
 - **F43-THRESHOLDS** (blocks slice 5): the rule behind each nutrition tag; "low carb" has no
   regulatory definition.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
 - Registration (F43-RIGHTS) blocks nothing yet.
 
 ## UX notes
-The moderator workflow (queue, finding display, corrections) needs `ux-notes.md` before slice 3
-is Ready, also for a command-line tool. It will not be a web app (customer, 2026-11-29).
+Slice 3 is API-only. A moderator view in the web client (F43-MODERATION) is its own slice and
+needs `ux-notes.md` and a UX review before it is Ready.
 
 ## Links
 Requirement: [F43](../../docs/requirements.md). Delivery tasks: [plan.md](plan.md). Decisions:
