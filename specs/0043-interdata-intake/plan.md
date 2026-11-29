@@ -18,6 +18,8 @@ Slice 1 is implemented and not deployed. Later slices stay unchecked proposals.
 - [ ] Slice 4 — self-hosted micro model for what the rules leave open (AC 5, 6).
 - [ ] Slice 5 — frontier escalation queue with moderator approval per item (AC 5).
 - [x] Container image definition and compose file (F43-DOCKER).
+- [x] `OpenAPI` 3.1 description `interdata/openapi.json`, served at `GET /openapi.json`
+      (customer request 2026-11-29); `api_description_is_public_and_its_examples_are_accepted`.
 - [ ] Deployment to `interdata.mealshop.luehr.dev` (DNS, TLS, reverse proxy, published image);
       done by the customer.
 

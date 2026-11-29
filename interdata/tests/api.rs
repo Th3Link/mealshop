@@ -349,3 +349,47 @@ async fn unknown_submission_is_not_found() {
         assert_eq!(code(&body), "submission_not_found");
     }
 }
+
+#[tokio::test]
+async fn api_description_is_public_and_its_examples_are_accepted() {
+    let app = app("openapi");
+    let (status, doc) = send(
+        &app,
+        Request::get("/openapi.json").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let mut paths: Vec<&str> = doc["paths"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "/health",
+            "/openapi.json",
+            INGREDIENTS,
+            RECIPES,
+            "/v1/submissions/{id}"
+        ]
+    );
+    let mut key = 0;
+    for path in [RECIPES, INGREDIENTS] {
+        let content = &doc["paths"][path]["post"]["requestBody"]["content"]["application/json"];
+        for (name, example) in content["examples"].as_object().unwrap() {
+            key += 1;
+            let (status, body) = post(
+                &app,
+                path,
+                &format!("openapi-example-{key:04}"),
+                &example["value"],
+            )
+            .await;
+            assert_eq!(status, StatusCode::CREATED, "{path} {name}: {body}");
+        }
+    }
+    assert_eq!(key, 3);
+}
