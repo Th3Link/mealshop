@@ -1,9 +1,10 @@
 # Interdata service
 
 Interdata is a separate service that receives recipes and ingredients for a shared data set
-([F43](../../specs/0043-interdata-intake/specification.md)). **Intake and the rule checks exist today:**
-uploads are validated for shape and size and buffered unchanged, and a rule report can be read
-for each. Nothing is reviewed or published yet; no model is involved.
+([F43](../../specs/0043-interdata-intake/specification.md)). **Intake, the rule checks, moderation and the published data set exist today:**
+uploads are validated for shape and size and buffered unchanged, a rule report can be read for
+each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is not
+calculated, tags are not derived and no model is involved.
 Accepted recipes will be published under CC0 1.0.
 
 ## Run locally
@@ -15,6 +16,7 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 | Variable | Default | Meaning |
 |---|---|---|
 | `INTERDATA_UPLOAD_SECRET` | required | Shared upload secret, at least 32 bytes. |
+| `INTERDATA_MODERATOR_SECRET` | unset | Moderator secret, at least 32 bytes, different from the upload secret. Unset: moderation answers `503`. |
 | `INTERDATA_LISTEN_ADDR` | `127.0.0.1:3100` | Listen address. Terminate TLS in front of it. |
 | `INTERDATA_DATA_DIR` | `var/interdata` | Submission buffer directory. |
 | `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
@@ -26,18 +28,21 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 docker compose -f deploy/interdata/compose.yaml --env-file /path/to/private.env up -d --build
 ```
 The private environment file sets `INTERDATA_UPLOAD_SECRET` and optionally
+`INTERDATA_MODERATOR_SECRET`,
 `INTERDATA_CDN_ORIGIN`, `INTERDATA_CAPACITY`, `INTERDATA_UPLOADS_PER_MINUTE`,
 `INTERDATA_BIND_ADDR` (default `127.0.0.1`) and `INTERDATA_PORT` (default `3100`). The
 container speaks plain HTTP on that port: put a TLS-terminating reverse proxy for the public
-host in front of it and do not publish the port directly. Submissions live in the
+host in front of it and do not publish the port directly. Submissions and decisions live in the
 `submissions` volume; back it up. The image runs as an unprivileged user on a read-only root
 file system. Without compose: `docker build -f interdata/Dockerfile .` from the repository root.
 
-The secret admits uploads and identifies nobody; who uploaded what is not recorded. One process
+The upload secret admits uploads and identifies nobody; who uploaded what is not recorded. One process
 owns the data directory.
 
 ## API
-All `/v1` requests need `Authorization: Bearer <secret>`. Uploads also need
+Reading the published data set (`/v1/recipes`, `/v1/ingredients`) needs no secret. All other
+`/v1` requests need `Authorization: Bearer <secret>`: the upload secret, or the moderator
+secret under `/v1/moderation`. Uploads also need
 `Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
 underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
 
@@ -51,9 +56,15 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /openapi.json` | The API description, no secret needed. |
 | `POST /v1/submissions/recipes` | `201` with `id`, `kind`, `status: "received"`, `received_at`. |
 | `POST /v1/submissions/ingredients` | Same for an ingredient. |
-| `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`. |
+| `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`; once decided also `decided_at` and `reason`. |
 | `GET /v1/submissions/{id}/checks` | The rule report, see below. |
 | `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations. |
+| `GET /v1/moderation/queue` | Undecided submissions, see Moderation. |
+| `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
+| `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |
+| `POST /v1/moderation/submissions/{id}/withdrawal` | Take an accepted submission out again. |
+| `GET /v1/recipes`, `GET /v1/ingredients` | Published items, no secret needed. |
+| `GET /v1/recipes/{id}`, `GET /v1/ingredients/{id}` | One published item, no secret needed. |
 
 Repeating an upload with the same key and body returns `200` and the first submission; the same
 key with a different body returns `409`. Errors are `{"error": {"code", "message"}}` with a
@@ -115,7 +126,7 @@ the licence of its source record; it is not relabelled as CC0.
 ## Rule report
 `GET /v1/submissions/{id}/checks` is the first check stage: deterministic rules, computed on
 request, never changing the submission. `settled` is `true` when no finding is `open`. Open
-findings wait for a later stage or a moderator; neither exists yet.
+findings wait for a moderator; the model stages do not exist yet.
 
 For a recipe, `lines` holds one entry per ingredient line:
 - `ingredient.status` is `matched` for a known `ingredient_id` or when exactly one catalogue
@@ -138,3 +149,64 @@ profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unco
 ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
 
 Nutrition is not calculated and no tag is derived yet.
+
+## Moderation
+Set `INTERDATA_MODERATOR_SECRET` and send it as the bearer token. It must differ from the upload
+secret; keep it out of clients that upload.
+
+```sh
+curl -H "Authorization: Bearer $MODERATOR" https://<host>/v1/moderation/queue
+curl -H "Authorization: Bearer $MODERATOR" https://<host>/v1/moderation/submissions/<id>
+curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
+  -d '{"decision": "return", "reviewer": "Your name", "reason": "Please add amounts."}' \
+  https://<host>/v1/moderation/submissions/<id>/decision
+```
+
+- The queue lists undecided submissions oldest first with `title`, `settled` and
+  `open_findings`; `pending` counts all of them. Filter with `kind=recipe|ingredient`; page with
+  `limit` (1–100, default 50) and `after=<next>`.
+- A decision is `accept`, `reject` or `return` with a `reviewer` name. `reject` and `return`
+  need a `reason`; the uploader reads it on the submission. `accept` may carry `content`: the
+  corrected recipe or ingredient in the upload shape, validated like an upload. The upload
+  itself is never changed.
+- The decision stores the rule report of what was decided on, including open findings: the
+  moderator may accept despite them.
+- **A decision is final.** Sending the same one again returns it (`200`); a different one is
+  refused with `409 already_decided`.
+- `reviewer` is a stated name, not a login. Everyone with the moderator secret can decide.
+- Decided submissions no longer count against `INTERDATA_CAPACITY`.
+
+**Accepting publishes.** The answer names the public id in `published`.
+
+To take a published item out again:
+```sh
+curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
+  -d '{"reviewer": "Your name", "reason": "Rights complaint"}' \
+  https://<host>/v1/moderation/submissions/<id>/withdrawal
+```
+A withdrawal is final. The item answers `410 withdrawn` and leaves the lists; its files stay
+in the data volume until the operator removes them.
+
+## Published data set
+```sh
+curl 'https://<host>/v1/recipes?tag=vegan&language=de'
+curl https://<host>/v1/recipes/rec-<n>
+```
+No secret is needed. Lists are ordered oldest first and return `id`, `revision`,
+`published_at`, `title`, `language` and `tags`. Repeat `tag` to require several; page with
+`limit` (1–100, default 50) and `after=<next>`. Ingredients work the same under
+`/v1/ingredients`.
+
+One item holds:
+- `content`: the accepted version in the upload shape (the moderator's corrected version if
+  there was one), including `source_url` and `author` if stated.
+- `checks`: the rule report stored at acceptance: matched ingredient ids, normalized amounts,
+  masses with their evidence, findings that were still open, and the rule-set and catalogue
+  versions.
+- `tags`: the declared tags that are in the vocabulary, each with its `class` and
+  `basis: "declared"`. They are not derived or verified. A condition tag is an unverified
+  suitability hint, not a medical statement; a "free from" tag is never an allergy clearance.
+- `license: "CC0-1.0"` for recipes. An ingredient keeps the licence named in its `source`.
+
+The reviewer, the moderator's reason and a replaced original are never part of it. The public
+id is `rec-` or `ing-` plus the number of the submission id; `revision` is always 1.

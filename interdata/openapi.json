@@ -1,17 +1,30 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Mealshop Interdata intake API",
+    "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake and the first check stage exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission. Nothing is reviewed or published yet, and there is no endpoint that lists or publishes recipes.\n\nEvery `/v1` request needs the operator's upload secret as a bearer token. The secret admits uploads and identifies nobody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
-    "license": {"name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only"}
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable without a secret under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it. Nutrition is not calculated and no tag is derived yet; published tags are the declared ones.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    }
   },
   "servers": [
-    {"url": "https://mealshoprecipes.luehr.dev", "description": "Customer deployment"},
-    {"url": "http://127.0.0.1:3100", "description": "Local development"}
+    {
+      "url": "https://mealshoprecipes.luehr.dev",
+      "description": "Customer deployment"
+    },
+    {
+      "url": "http://127.0.0.1:3100",
+      "description": "Local development"
+    }
   ],
-  "security": [{"uploadSecret": []}],
+  "security": [
+    {
+      "uploadSecret": []
+    }
+  ],
   "paths": {
     "/health": {
       "get": {
@@ -21,10 +34,21 @@
         "responses": {
           "200": {
             "description": "The service is running.",
-            "content": {"application/json": {"schema": {
-              "type": "object", "required": ["status"],
-              "properties": {"status": {"const": "ok"}}
-            }}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -34,51 +58,113 @@
         "operationId": "openapi",
         "summary": "This description",
         "security": [],
-        "responses": {"200": {"description": "OpenAPI 3.1 document.", "content": {"application/json": {}}}}
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document.",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
       }
     },
     "/v1/submissions/recipes": {
       "post": {
         "operationId": "submitRecipe",
         "summary": "Upload a recipe into the buffer",
-        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": {"application/json": {
-            "schema": {"$ref": "#/components/schemas/Recipe"},
-            "examples": {
-              "raw": {"summary": "Raw lines only", "value": {
-                "license": "CC0-1.0",
-                "title": "Linsensuppe",
-                "language": "de",
-                "servings": 4,
-                "ingredients": [{"text": "250 g rote Linsen"}, {"text": "1 Prise Salz"}],
-                "steps": [{"text": "Alles 20 Minuten kochen."}],
-                "tags": ["vegan", "fatty-liver"]
-              }},
-              "structured": {"summary": "Structured line", "value": {
-                "license": "CC0-1.0",
-                "title": "Lentil soup",
-                "language": "en",
-                "ingredients": [
-                  {"text": "250 g red lentils", "ingredient_id": "red-lentils", "amount": "250", "unit": "g"}
-                ]
-              }}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Recipe"
+              },
+              "examples": {
+                "raw": {
+                  "summary": "Raw lines only",
+                  "value": {
+                    "license": "CC0-1.0",
+                    "title": "Linsensuppe",
+                    "language": "de",
+                    "servings": 4,
+                    "ingredients": [
+                      {
+                        "text": "250 g rote Linsen"
+                      },
+                      {
+                        "text": "1 Prise Salz"
+                      }
+                    ],
+                    "steps": [
+                      {
+                        "text": "Alles 20 Minuten kochen."
+                      }
+                    ],
+                    "tags": [
+                      "vegan",
+                      "fatty-liver"
+                    ]
+                  }
+                },
+                "structured": {
+                  "summary": "Structured line",
+                  "value": {
+                    "license": "CC0-1.0",
+                    "title": "Lentil soup",
+                    "language": "en",
+                    "ingredients": [
+                      {
+                        "text": "250 g red lentils",
+                        "ingredient_id": "red-lentils",
+                        "amount": "250",
+                        "unit": "g"
+                      }
+                    ]
+                  }
+                }
+              }
             }
-          }}
+          }
         },
         "responses": {
-          "201": {"$ref": "#/components/responses/Created"},
-          "200": {"$ref": "#/components/responses/Replayed"},
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "401": {"$ref": "#/components/responses/Unauthorized"},
-          "409": {"$ref": "#/components/responses/Conflict"},
-          "413": {"$ref": "#/components/responses/TooLarge"},
-          "415": {"$ref": "#/components/responses/JsonRequired"},
-          "422": {"$ref": "#/components/responses/Invalid"},
-          "429": {"$ref": "#/components/responses/TooManyUploads"},
-          "500": {"$ref": "#/components/responses/StorageFailed"},
-          "507": {"$ref": "#/components/responses/BufferFull"}
+          "201": {
+            "$ref": "#/components/responses/Created"
+          },
+          "200": {
+            "$ref": "#/components/responses/Replayed"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyUploads"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "507": {
+            "$ref": "#/components/responses/BufferFull"
+          }
         }
       }
     },
@@ -86,30 +172,67 @@
       "post": {
         "operationId": "submitIngredient",
         "summary": "Upload an ingredient into the buffer",
-        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": {"application/json": {
-            "schema": {"$ref": "#/components/schemas/Ingredient"},
-            "examples": {
-              "identity": {"summary": "Identity with unknown nutrition", "value": {
-                "name": "Rote Linsen", "language": "de", "aliases": ["Linsen, rot"]
-              }}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingredient"
+              },
+              "examples": {
+                "identity": {
+                  "summary": "Identity with unknown nutrition",
+                  "value": {
+                    "name": "Rote Linsen",
+                    "language": "de",
+                    "aliases": [
+                      "Linsen, rot"
+                    ]
+                  }
+                }
+              }
             }
-          }}
+          }
         },
         "responses": {
-          "201": {"$ref": "#/components/responses/Created"},
-          "200": {"$ref": "#/components/responses/Replayed"},
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "401": {"$ref": "#/components/responses/Unauthorized"},
-          "409": {"$ref": "#/components/responses/Conflict"},
-          "413": {"$ref": "#/components/responses/TooLarge"},
-          "415": {"$ref": "#/components/responses/JsonRequired"},
-          "422": {"$ref": "#/components/responses/Invalid"},
-          "429": {"$ref": "#/components/responses/TooManyUploads"},
-          "500": {"$ref": "#/components/responses/StorageFailed"},
-          "507": {"$ref": "#/components/responses/BufferFull"}
+          "201": {
+            "$ref": "#/components/responses/Created"
+          },
+          "200": {
+            "$ref": "#/components/responses/Replayed"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyUploads"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "507": {
+            "$ref": "#/components/responses/BufferFull"
+          }
         }
       }
     },
@@ -117,25 +240,80 @@
       "get": {
         "operationId": "readSubmission",
         "summary": "Read one buffered submission",
-        "parameters": [{
-          "name": "id", "in": "path", "required": true,
-          "schema": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"}
-        }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The submission with the uploaded content.",
-            "content": {"application/json": {"schema": {
-              "allOf": [{"$ref": "#/components/schemas/Submission"}],
-              "required": ["content"],
-              "properties": {"content": {
-                "description": "The uploaded JSON. The service keeps the request body byte for byte; this is its parsed form.",
-                "type": "object"
-              }}
-            }}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Submission"
+                    }
+                  ],
+                  "required": [
+                    "content"
+                  ],
+                  "properties": {
+                    "content": {
+                      "description": "The uploaded JSON. The service keeps the request body byte for byte; this is its parsed form.",
+                      "type": "object"
+                    },
+                    "decided_at": {
+                      "type": "integer",
+                      "description": "Present once a moderator decided."
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Present once decided: why it was rejected or returned, or a note on an acceptance."
+                    },
+                    "published": {
+                      "type": "string",
+                      "description": "The public id while the submission is published."
+                    },
+                    "withdrawn_at": {
+                      "type": "integer",
+                      "description": "Present once withdrawn."
+                    },
+                    "withdrawal_reason": {
+                      "type": "string",
+                      "description": "Present once withdrawn."
+                    }
+                  }
+                }
+              }
+            }
           },
-          "401": {"$ref": "#/components/responses/Unauthorized"},
-          "404": {"description": "`submission_not_found`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "500": {"$ref": "#/components/responses/StorageFailed"}
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
         }
       }
     },
@@ -144,15 +322,44 @@
         "operationId": "readChecks",
         "summary": "Rule report for one submission (check stage 1)",
         "description": "Deterministic rules only: exact ingredient matching against the Mealshop catalogue, unit normalization, mass with retained evidence, basic plausibility, nutrition completeness and the tag vocabulary. Computed on request from the stored upload; the submission is never changed. Findings with `open: true` are left for a later check stage or a reviewer; neither exists yet.",
-        "parameters": [{
-          "name": "id", "in": "path", "required": true,
-          "schema": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"}
-        }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "The report.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckReport"}}}},
-          "401": {"$ref": "#/components/responses/Unauthorized"},
-          "404": {"description": "`submission_not_found`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "500": {"$ref": "#/components/responses/StorageFailed"}
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
         }
       }
     },
@@ -161,8 +368,772 @@
         "operationId": "listTags",
         "summary": "The closed tag vocabulary",
         "responses": {
-          "200": {"description": "Versioned vocabulary with stable English ids and translations.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TagVocabulary"}}}},
-          "401": {"$ref": "#/components/responses/Unauthorized"}
+          "200": {
+            "description": "Versioned vocabulary with stable English ids and translations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagVocabulary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/v1/moderation/queue": {
+      "get": {
+        "operationId": "listQueue",
+        "summary": "Undecided submissions, oldest first",
+        "security": [
+          {
+            "moderatorSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "recipe",
+                "ingredient"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` value of the previous page.",
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the queue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "pending",
+                    "submissions",
+                    "next"
+                  ],
+                  "properties": {
+                    "pending": {
+                      "type": "integer",
+                      "description": "All undecided submissions of both kinds."
+                    },
+                    "submissions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QueueEntry"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `after` for the next page; `null` on the last."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_query`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`submission_not_found`: `after` names no submission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModerationUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/moderation/submissions/{id}": {
+      "get": {
+        "operationId": "reviewSubmission",
+        "summary": "One submission with its upload, current rule report and decision",
+        "security": [
+          {
+            "moderatorSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The submission as a moderator sees it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Submission"
+                    }
+                  ],
+                  "required": [
+                    "content",
+                    "report",
+                    "decision"
+                  ],
+                  "properties": {
+                    "content": {
+                      "type": "object",
+                      "description": "The upload as sent, parsed."
+                    },
+                    "report": {
+                      "$ref": "#/components/schemas/CheckReport",
+                      "description": "Computed now from the upload as sent."
+                    },
+                    "decision": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Decision"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id while published."
+                    },
+                    "withdrawal": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Withdrawal"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModerationUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/moderation/submissions/{id}/decision": {
+      "post": {
+        "operationId": "decideSubmission",
+        "summary": "Accept, reject or return a submission",
+        "description": "A submission gets one decision and it is final. Repeating the same decision returns the stored one (`200`); a different one is refused (`409`). Accepting publishes: the accepted version becomes readable without a secret under the `published` id of the answer.",
+        "security": [
+          {
+            "moderatorSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              },
+              "examples": {
+                "accept": {
+                  "summary": "Accept as sent",
+                  "value": {
+                    "decision": "accept",
+                    "reviewer": "Moderator"
+                  }
+                },
+                "accept_corrected": {
+                  "summary": "Accept a corrected version",
+                  "value": {
+                    "decision": "accept",
+                    "reviewer": "Moderator",
+                    "reason": "Ingredient references added",
+                    "content": {
+                      "license": "CC0-1.0",
+                      "title": "Lentil soup",
+                      "language": "en",
+                      "ingredients": [
+                        {
+                          "text": "250 g red lentils",
+                          "ingredient_id": "red-lentils",
+                          "amount": "250",
+                          "unit": "g"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "return": {
+                  "summary": "Return for changes",
+                  "value": {
+                    "decision": "return",
+                    "reviewer": "Moderator",
+                    "reason": "Please add amounts to the ingredient lines."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Decided.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Submission"
+                    }
+                  ],
+                  "required": [
+                    "decision"
+                  ],
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id when this request published the submission."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The same decision was already stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Submission"
+                    }
+                  ],
+                  "required": [
+                    "decision"
+                  ],
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    },
+                    "published": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The public id when this request published the submission."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_decided`: a different decision is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "description": "`invalid_decision`, `reason_required`, or the content code of an invalid corrected version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModerationUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/recipes": {
+      "get": {
+        "operationId": "listPublishedRecipes",
+        "summary": "Published recipes, oldest first",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "A tag id from `GET /v1/tags`. Repeat it to require several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language code stated in the content, for example `de`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` value of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_query`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/recipes/{id}": {
+      "get": {
+        "operationId": "readPublishedRecipes",
+        "summary": "One published item",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The published item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedRecipe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`withdrawn`: it was published and has been taken out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/ingredients": {
+      "get": {
+        "operationId": "listPublishedIngredients",
+        "summary": "Published ingredients, oldest first",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "A tag id from `GET /v1/tags`. Repeat it to require several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language code stated in the content, for example `de`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` value of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_query`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/ingredients/{id}": {
+      "get": {
+        "operationId": "readPublishedIngredients",
+        "summary": "One published item",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The published item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedIngredient"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`withdrawn`: it was published and has been taken out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
+    },
+    "/v1/moderation/submissions/{id}/withdrawal": {
+      "post": {
+        "operationId": "withdrawSubmission",
+        "summary": "Take an accepted submission out of the published data set",
+        "description": "Final. The item answers `410` afterwards and leaves the lists; its records are kept. A repeat returns the stored withdrawal (`200`).",
+        "security": [
+          {
+            "moderatorSecret": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sub-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reviewer",
+                  "reason"
+                ],
+                "properties": {
+                  "reviewer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "The uploader can read it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "status",
+                    "withdrawal"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "withdrawn"
+                    },
+                    "withdrawal": {
+                      "$ref": "#/components/schemas/Withdrawal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "It was already withdrawn; the stored withdrawal."
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_published`: the submission is not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "description": "`invalid_withdrawal`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModerationUnavailable"
+          }
         }
       }
     }
@@ -170,126 +1141,491 @@
   "components": {
     "securitySchemes": {
       "uploadSecret": {
-        "type": "http", "scheme": "bearer",
+        "type": "http",
+        "scheme": "bearer",
         "description": "The operator-configured upload secret (`INTERDATA_UPLOAD_SECRET`)."
+      },
+      "moderatorSecret": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The operator-configured moderator secret (`INTERDATA_MODERATOR_SECRET`). Moderation answers `503 moderation_unavailable` while it is not set."
       }
     },
     "parameters": {
       "IdempotencyKey": {
-        "name": "Idempotency-Key", "in": "header", "required": true,
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
         "description": "Client-chosen key, for example a UUID. The same key with the same body returns the first submission; the same key with a different body conflicts.",
-        "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        }
       }
     },
     "responses": {
-      "Created": {"description": "Buffered as a new submission.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Submission"}}}},
-      "Replayed": {"description": "Replay of an earlier upload with the same key and body; the first submission is returned.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Submission"}}}},
-      "BadRequest": {"description": "`idempotency_key_required`, or `invalid_json` for a body that is not UTF-8.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "Unauthorized": {"description": "`upload_secret_required`.", "headers": {"WWW-Authenticate": {"schema": {"const": "Bearer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "Conflict": {"description": "`idempotency_conflict`: the key was used for a different upload.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "TooLarge": {"description": "The body exceeds 262144 bytes. This response has no JSON error body."},
-      "JsonRequired": {"description": "`json_required`: send `Content-Type: application/json`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Created": {
+        "description": "Buffered as a new submission.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Submission"
+            }
+          }
+        }
+      },
+      "Replayed": {
+        "description": "Replay of an earlier upload with the same key and body; the first submission is returned.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Submission"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "`idempotency_key_required`, or `invalid_json` for a body that is not UTF-8.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "`upload_secret_required`.",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "const": "Bearer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "`idempotency_conflict`: the key was used for a different upload.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The body exceeds 262144 bytes. This response has no JSON error body."
+      },
+      "JsonRequired": {
+        "description": "`json_required`: send `Content-Type: application/json`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
       "Invalid": {
         "description": "The content was rejected; nothing was stored. Codes: `invalid_json`, `license_required`, `invalid_recipe`, `invalid_source_url`, `invalid_ingredients`, `invalid_amount`, `invalid_steps`, `invalid_tags`, `invalid_image_links`, `image_links_unavailable`, `invalid_ingredient`, `invalid_source`, `nutrients_need_source`, `invalid_nutrients`.",
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       },
-      "TooManyUploads": {"description": "`too_many_uploads`: the per-minute ceiling for new submissions across all uploaders is reached.", "headers": {"Retry-After": {"schema": {"type": "string"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "StorageFailed": {"description": "`storage_failed`: nothing was accepted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "BufferFull": {"description": "`buffer_full`: the buffer is at capacity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+      "TooManyUploads": {
+        "description": "`too_many_uploads`: the per-minute ceiling for new submissions across all uploaders is reached.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "StorageFailed": {
+        "description": "`storage_failed`: nothing was accepted.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "BufferFull": {
+        "description": "`buffer_full`: the buffer is at capacity.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ModeratorUnauthorized": {
+        "description": "`moderator_secret_required`: the moderator secret is missing or wrong.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ModerationUnavailable": {
+        "description": "`moderation_unavailable`: the operator has not set a moderator secret.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
     },
     "schemas": {
       "Error": {
-        "type": "object", "required": ["error"],
-        "properties": {"error": {
-          "type": "object", "required": ["code", "message"],
-          "properties": {
-            "code": {"type": "string", "description": "Stable identifier; translate from this, not from the message."},
-            "message": {"type": "string", "description": "English explanation."}
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Stable identifier; translate from this, not from the message."
+              },
+              "message": {
+                "type": "string",
+                "description": "English explanation."
+              }
+            }
           }
-        }}
+        }
       },
       "Submission": {
-        "type": "object", "required": ["id", "kind", "status", "received_at"],
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "received_at"
+        ],
         "properties": {
-          "id": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"},
-          "kind": {"enum": ["recipe", "ingredient"]},
-          "status": {"enum": ["received"], "description": "More states arrive with the check and review stages; treat unknown values as not published."},
-          "received_at": {"type": "integer", "description": "Unix time in seconds."}
+          "id": {
+            "type": "string",
+            "pattern": "^sub-[0-9a-f]{32}$"
+          },
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "status": {
+            "enum": [
+              "received",
+              "accepted",
+              "rejected",
+              "returned",
+              "withdrawn"
+            ],
+            "description": "`received` until a moderator decides. `accepted` means published. `returned` means: upload a changed version as a new submission. `withdrawn` was accepted and later taken out of the published data set."
+          },
+          "received_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          }
         }
       },
       "CheckReport": {
         "type": "object",
-        "required": ["id", "kind", "stage", "settled", "versions", "findings"],
+        "required": [
+          "id",
+          "kind",
+          "stage",
+          "settled",
+          "versions",
+          "findings"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "kind": {"enum": ["recipe", "ingredient"]},
-          "stage": {"const": "rules"},
-          "settled": {"type": "boolean", "description": "True when no finding is open."},
-          "versions": {
-            "type": "object", "required": ["rules", "catalogue", "conversions", "tags"],
-            "description": "Rule set and reference data the report was computed with.",
-            "additionalProperties": {"type": "string"}
+          "id": {
+            "type": "string"
           },
-          "lines": {"type": "array", "description": "Recipes only: one entry per ingredient line, in order.", "items": {"$ref": "#/components/schemas/CheckedLine"}},
-          "findings": {"type": "array", "items": {"$ref": "#/components/schemas/Finding"}}
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "stage": {
+            "const": "rules"
+          },
+          "settled": {
+            "type": "boolean",
+            "description": "True when no finding is open."
+          },
+          "versions": {
+            "type": "object",
+            "required": [
+              "rules",
+              "catalogue",
+              "conversions",
+              "tags"
+            ],
+            "description": "Rule set and reference data the report was computed with.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "description": "Recipes only: one entry per ingredient line, in order.",
+            "items": {
+              "$ref": "#/components/schemas/CheckedLine"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          }
         }
       },
       "CheckedLine": {
         "type": "object",
-        "required": ["line", "ingredient"],
+        "required": [
+          "line",
+          "ingredient"
+        ],
         "properties": {
-          "line": {"type": "integer", "minimum": 1},
-          "text": {"type": ["string", "null"]},
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ingredient": {
-            "type": "object", "required": ["status", "candidates"],
+            "type": "object",
+            "required": [
+              "status",
+              "candidates"
+            ],
             "properties": {
-              "status": {"enum": ["matched", "ambiguous", "unmatched", "unknown_id", "missing"], "description": "`matched` only for a known `ingredient_id` or exactly one exact name or alias match. A nearby food is never substituted."},
-              "id": {"type": ["string", "null"]},
-              "candidates": {"type": "array", "items": {"type": "string"}, "description": "Catalogue ids for an ambiguous name."}
+              "status": {
+                "enum": [
+                  "matched",
+                  "ambiguous",
+                  "unmatched",
+                  "unknown_id",
+                  "missing"
+                ],
+                "description": "`matched` only for a known `ingredient_id` or exactly one exact name or alias match. A nearby food is never substituted."
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Catalogue ids for an ambiguous name."
+              }
             }
           },
-          "amount": {"oneOf": [{"$ref": "#/components/schemas/Decimal"}, {"type": "null"}], "description": "As uploaded, or read from a text line of the form `<decimal> [unit] <name>`."},
-          "unit": {"type": ["string", "null"], "description": "As uploaded; for text lines the recognized unit."},
-          "normalized": {
-            "type": ["object", "null"],
-            "description": "Same-dimension normalization: kg to g and l to ml. Null when the amount or a known unit is missing.",
-            "properties": {"amount": {"$ref": "#/components/schemas/Decimal"}, "unit": {"enum": ["g", "ml", "tsp", "tbsp", "piece"]}}
+          "amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As uploaded, or read from a text line of the form `<decimal> [unit] <name>`."
           },
-          "grams": {"oneOf": [{"$ref": "#/components/schemas/Decimal"}, {"type": "null"}], "description": "Stated mass, or a spoon or piece converted with the evidence in `grams_evidence`. Null means unknown; volume is never converted to mass implicitly."},
-          "grams_evidence": {"type": ["object", "null"], "description": "The retained conversion record: `conversion_id`, `grams_per_unit`, `source_url`, `version`, `uncertainty`."}
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As uploaded; for text lines the recognized unit."
+          },
+          "normalized": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Same-dimension normalization: kg to g and l to ml. Null when the amount or a known unit is missing.",
+            "properties": {
+              "amount": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "unit": {
+                "enum": [
+                  "g",
+                  "ml",
+                  "tsp",
+                  "tbsp",
+                  "piece"
+                ]
+              }
+            }
+          },
+          "grams": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stated mass, or a spoon or piece converted with the evidence in `grams_evidence`. Null means unknown; volume is never converted to mass implicitly."
+          },
+          "grams_evidence": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The retained conversion record: `conversion_id`, `grams_per_unit`, `source_url`, `version`, `uncertainty`."
+          }
         }
       },
       "Finding": {
         "type": "object",
-        "required": ["kind", "severity", "open", "stage", "rule", "message"],
+        "required": [
+          "kind",
+          "severity",
+          "open",
+          "stage",
+          "rule",
+          "message"
+        ],
         "properties": {
           "kind": {
             "type": "string",
             "description": "Stable identifier. Recipes: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`, `unknown_unit`, `zero_amount`, `amount_implausible`, `nutrition_incomplete`, `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`, `condition_tag_unverified`. Ingredients: `already_in_catalogue`, `identity_only`, `unknown_nutrient`. Expect more kinds over time."
           },
-          "severity": {"enum": ["info", "warning"]},
-          "open": {"type": "boolean", "description": "Not settled by this stage."},
-          "stage": {"const": "rules"},
-          "rule": {"type": "string", "description": "Rule id and revision, for example `unknown_unit/1`."},
-          "line": {"type": ["integer", "null"], "description": "Ingredient line the finding belongs to, if any."},
-          "message": {"type": "string", "description": "English explanation."},
-          "evidence": {"description": "What the rule looked at; shape depends on `kind`."}
+          "severity": {
+            "enum": [
+              "info",
+              "warning"
+            ]
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Not settled by this stage."
+          },
+          "stage": {
+            "const": "rules"
+          },
+          "rule": {
+            "type": "string",
+            "description": "Rule id and revision, for example `unknown_unit/1`."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Ingredient line the finding belongs to, if any."
+          },
+          "message": {
+            "type": "string",
+            "description": "English explanation."
+          },
+          "evidence": {
+            "description": "What the rule looked at; shape depends on `kind`."
+          }
         }
       },
       "TagVocabulary": {
-        "type": "object", "required": ["version", "classes", "tags"],
+        "type": "object",
+        "required": [
+          "version",
+          "classes",
+          "tags"
+        ],
         "properties": {
-          "version": {"type": "string"},
-          "classes": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Meaning of each tag class."},
-          "tags": {"type": "array", "items": {
-            "type": "object", "required": ["id", "class", "name", "translations"],
-            "properties": {
-              "id": {"type": "string"},
-              "class": {"enum": ["composition", "nutrition", "condition"]},
-              "name": {"type": "string", "description": "English name."},
-              "translations": {"type": "object", "additionalProperties": {"type": "string"}}
+          "version": {
+            "type": "string"
+          },
+          "classes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Meaning of each tag class."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "class",
+                "name",
+                "translations"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "class": {
+                  "enum": [
+                    "composition",
+                    "nutrition",
+                    "condition"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "description": "English name."
+                },
+                "translations": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
             }
-          }}
+          }
         }
       },
       "Decimal": {
@@ -297,99 +1633,606 @@
         "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
         "description": "Exact non-negative decimal as a string with at most six fractional digits. JSON numbers are rejected."
       },
-      "Text200": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Nonblank; the limit counts UTF-8 bytes."},
-      "Language": {"type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$", "minLength": 2, "maxLength": 16, "examples": ["de", "en", "pt-br"]},
+      "Text200": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Nonblank; the limit counts UTF-8 bytes."
+      },
+      "Language": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+        "minLength": 2,
+        "maxLength": 16,
+        "examples": [
+          "de",
+          "en",
+          "pt-br"
+        ]
+      },
       "Tags": {
-        "type": "array", "maxItems": 50, "uniqueItems": true,
-        "items": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "type": "array",
+        "maxItems": 50,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
         "description": "Lowercase ids such as `vegan`, `lactose-free`, `high-protein`, `fatty-liver`. Intake accepts any id; the rule report flags ids outside the vocabulary (`GET /v1/tags`). A health-related tag is an unverified hint, not a medical statement."
       },
       "Recipe": {
-        "type": "object", "additionalProperties": false,
-        "required": ["license", "title", "ingredients"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "license",
+          "title",
+          "ingredients"
+        ],
         "properties": {
-          "license": {"const": "CC0-1.0", "description": "Your confirmation that you may dedicate this recipe to the public domain. For someone else's recipe, write it in your own words and give its `source_url`."},
-          "title": {"$ref": "#/components/schemas/Text200"},
-          "language": {"$ref": "#/components/schemas/Language"},
-          "author": {"$ref": "#/components/schemas/Text200", "description": "Free text shown with the recipe; not an account."},
-          "source_url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS URL of the original recipe, without credentials. Never fetched."},
-          "servings": {"type": "integer", "minimum": 1, "maximum": 10000},
-          "yield_text": {"$ref": "#/components/schemas/Text200"},
-          "prep_time": {"$ref": "#/components/schemas/Text200"},
-          "cook_time": {"$ref": "#/components/schemas/Text200"},
-          "total_time": {"$ref": "#/components/schemas/Text200"},
-          "ingredients": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/components/schemas/Line"}},
-          "steps": {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/Step"}},
-          "tags": {"$ref": "#/components/schemas/Tags"},
+          "license": {
+            "const": "CC0-1.0",
+            "description": "Your confirmation that you may dedicate this recipe to the public domain. For someone else's recipe, write it in your own words and give its `source_url`."
+          },
+          "title": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Text200",
+            "description": "Free text shown with the recipe; not an account."
+          },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "HTTPS URL of the original recipe, without credentials. Never fetched."
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "yield_text": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "prep_time": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "cook_time": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "total_time": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "ingredients": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "tags": {
+            "$ref": "#/components/schemas/Tags"
+          },
           "image_links": {
-            "type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/ImageLink"},
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ImageLink"
+            },
             "description": "Rejected with `image_links_unavailable` while the operator has not configured a CDN origin."
           }
         }
       },
       "Line": {
-        "type": "object", "additionalProperties": false,
+        "type": "object",
+        "additionalProperties": false,
         "description": "One ingredient line. Give the original `text`, an `ingredient_id`, or both. Nothing is converted or matched at intake.",
-        "anyOf": [{"required": ["text"]}, {"required": ["ingredient_id"]}],
+        "anyOf": [
+          {
+            "required": [
+              "text"
+            ]
+          },
+          {
+            "required": [
+              "ingredient_id"
+            ]
+          }
+        ],
         "properties": {
-          "text": {"type": "string", "minLength": 1, "maxLength": 4000, "description": "The line as written, for example `250 g rote Linsen`. Keep ranges and fractions here."},
-          "ingredient_id": {"type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Mealshop catalogue id, if known."},
-          "amount": {"$ref": "#/components/schemas/Decimal"},
-          "unit": {"type": "string", "minLength": 1, "maxLength": 32, "description": "Kept as written."}
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "The line as written, for example `250 g rote Linsen`. Keep ranges and fractions here."
+          },
+          "ingredient_id": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Mealshop catalogue id, if known."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Kept as written."
+          }
         }
       },
       "Step": {
-        "type": "object", "additionalProperties": false, "required": ["text"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
         "properties": {
-          "text": {"type": "string", "minLength": 1, "maxLength": 4000},
-          "section": {"$ref": "#/components/schemas/Text200"}
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "section": {
+            "$ref": "#/components/schemas/Text200"
+          }
         }
       },
       "ImageLink": {
-        "type": "object", "additionalProperties": false, "required": ["url"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
         "properties": {
-          "url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS URL on the configured CDN origin. Never fetched."},
-          "alt": {"type": "string", "minLength": 1, "maxLength": 500}
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "HTTPS URL on the configured CDN origin. Never fetched."
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
         }
       },
       "Ingredient": {
-        "type": "object", "additionalProperties": false, "required": ["name"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
         "description": "Without `source` the ingredient is an identity with unknown nutrition. It keeps the licence of its source record.",
         "properties": {
-          "name": {"$ref": "#/components/schemas/Text200"},
-          "language": {"$ref": "#/components/schemas/Language"},
-          "aliases": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/Text200"}},
-          "form": {"$ref": "#/components/schemas/Text200"},
-          "category": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
-          "source": {"$ref": "#/components/schemas/Source"},
-          "nutrients_per_100g": {
-            "type": "object", "maxProperties": 200,
-            "description": "Readings per 100 g edible portion, keyed by nutrient id such as `protein` or `energy_kcal`. Needs `source`.",
-            "propertyNames": {"pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$", "maxLength": 64},
-            "additionalProperties": {"$ref": "#/components/schemas/Reading"}
+          "name": {
+            "$ref": "#/components/schemas/Text200"
           },
-          "declared_allergens": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}},
-          "tags": {"$ref": "#/components/schemas/Tags"},
-          "note": {"type": "string", "minLength": 1, "maxLength": 4000}
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Text200"
+            }
+          },
+          "form": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "nutrients_per_100g": {
+            "type": "object",
+            "maxProperties": 200,
+            "description": "Readings per 100 g edible portion, keyed by nutrient id such as `protein` or `energy_kcal`. Needs `source`.",
+            "propertyNames": {
+              "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$",
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Reading"
+            }
+          },
+          "declared_allergens": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "tags": {
+            "$ref": "#/components/schemas/Tags"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
         }
       },
       "Source": {
-        "type": "object", "additionalProperties": false,
-        "required": ["name", "url", "record_id", "version", "retrieved_on", "license"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "url",
+          "record_id",
+          "version",
+          "retrieved_on",
+          "license"
+        ],
         "properties": {
-          "name": {"$ref": "#/components/schemas/Text200"},
-          "url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS."},
-          "record_id": {"$ref": "#/components/schemas/Text200"},
-          "version": {"$ref": "#/components/schemas/Text200"},
-          "retrieved_on": {"$ref": "#/components/schemas/Text200", "examples": ["2026-11-28"]},
-          "license": {"$ref": "#/components/schemas/Text200"}
+          "name": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "HTTPS."
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Text200"
+          },
+          "retrieved_on": {
+            "$ref": "#/components/schemas/Text200",
+            "examples": [
+              "2026-11-28"
+            ]
+          },
+          "license": {
+            "$ref": "#/components/schemas/Text200"
+          }
         }
       },
       "Reading": {
-        "type": "object", "additionalProperties": false, "required": ["amount", "unit"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "unit"
+        ],
         "properties": {
-          "amount": {"$ref": "#/components/schemas/Decimal"},
-          "unit": {"type": "string", "minLength": 1, "maxLength": 32}
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "required": [
+          "decision",
+          "decided_at",
+          "reviewer",
+          "reason",
+          "content",
+          "report"
+        ],
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "reject",
+              "return"
+            ]
+          },
+          "decided_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "reviewer": {
+            "type": "string",
+            "description": "The name the moderator stated. It is not an authenticated identity."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The corrected version an accepted submission was decided on; `null` when the upload was decided on as sent."
+          },
+          "report": {
+            "$ref": "#/components/schemas/CheckReport",
+            "description": "The rule report of what was decided on, stored with the decision; its `versions` name the rule set and catalogue used."
+          }
+        }
+      },
+      "DecisionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision",
+          "reviewer"
+        ],
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "reject",
+              "return"
+            ]
+          },
+          "reviewer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "One line naming who decided. Stored with the decision; not shown to uploaders."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Required for `reject` and `return`; the uploader can read it."
+          },
+          "content": {
+            "type": "object",
+            "description": "Only with `accept`: the corrected recipe or ingredient, in the upload shape of its kind and validated like an upload. The original upload is kept unchanged beside it."
+          }
+        }
+      },
+      "QueueEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Submission"
+          }
+        ],
+        "required": [
+          "title",
+          "settled",
+          "open_findings"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Recipe title or ingredient name."
+          },
+          "settled": {
+            "type": "boolean",
+            "description": "No rule finding is open."
+          },
+          "open_findings": {
+            "type": "integer"
+          }
+        }
+      },
+      "PublishedEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "published_at",
+          "title",
+          "language",
+          "tags"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(rec|ing)-[0-9a-f]{32}$"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Always 1; later revisions are not built yet."
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "title": {
+            "type": "string",
+            "description": "Recipe title or ingredient name."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Declared tags that are in the vocabulary."
+          }
+        }
+      },
+      "PublishedList": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedEntry"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` for the next page; `null` on the last."
+          }
+        }
+      },
+      "PublishedTag": {
+        "type": "object",
+        "required": [
+          "id",
+          "class",
+          "basis"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class": {
+            "enum": [
+              "composition",
+              "nutrition",
+              "condition"
+            ]
+          },
+          "basis": {
+            "enum": [
+              "declared"
+            ],
+            "description": "`declared`: stated by the contributor or moderator, not derived from ingredients or nutrition and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+          }
+        }
+      },
+      "PublishedRecipe": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "revision",
+          "published_at",
+          "tags",
+          "checks",
+          "content",
+          "license"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedTag"
+            }
+          },
+          "checks": {
+            "type": "object",
+            "description": "The rule report stored when the item was accepted (see `CheckReport`, without `id` and `kind`): matched ingredient ids, normalized amounts, masses with evidence, findings that were open, and the rule-set and catalogue versions."
+          },
+          "content": {
+            "$ref": "#/components/schemas/Recipe",
+            "description": "The accepted version in the upload shape."
+          },
+          "license": {
+            "const": "CC0-1.0"
+          }
+        }
+      },
+      "PublishedIngredient": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "revision",
+          "published_at",
+          "tags",
+          "checks",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recipe",
+              "ingredient"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "published_at": {
+            "type": "integer",
+            "description": "Unix time in seconds."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedTag"
+            }
+          },
+          "checks": {
+            "type": "object",
+            "description": "The rule report stored when the item was accepted (see `CheckReport`, without `id` and `kind`): matched ingredient ids, normalized amounts, masses with evidence, findings that were open, and the rule-set and catalogue versions."
+          },
+          "content": {
+            "$ref": "#/components/schemas/Ingredient",
+            "description": "The accepted version in the upload shape."
+          }
+        }
+      },
+      "Withdrawal": {
+        "type": "object",
+        "required": [
+          "withdrawn_at",
+          "reviewer",
+          "reason"
+        ],
+        "properties": {
+          "withdrawn_at": {
+            "type": "integer"
+          },
+          "reviewer": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
         }
       }
     }

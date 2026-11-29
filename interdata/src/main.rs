@@ -27,6 +27,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let app = mealshop_interdata::router(mealshop_interdata::Config {
         upload_secret: optional("INTERDATA_UPLOAD_SECRET")?
             .ok_or("INTERDATA_UPLOAD_SECRET is required")?,
+        moderator_secret: optional("INTERDATA_MODERATOR_SECRET")?,
         data_dir: optional("INTERDATA_DATA_DIR")?
             .unwrap_or_else(|| "var/interdata".to_owned())
             .into(),
