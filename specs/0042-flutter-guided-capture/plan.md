@@ -1,7 +1,8 @@
 # Implementation and verification plan
 
 Status: In progress. Slice B (dictation) and slice A (Add-recipe assistant) are delivered;
-handwriting, reading a photo with the text rules and the single shared reader are not.
+recognised photo text is read with the text rules; handwriting and the single shared reader
+are not delivered.
 
 - [x] Speech spike: synthetic spoken set (`tests/dictation/spoken.json`), measurement of the D1
       candidates with `scripts/measure_dictation.py`, licences, ADR 0046.
@@ -10,8 +11,9 @@ handwriting, reading a photo with the text rules and the single shared reader ar
 - [ ] Agree D4 with the F39 workstream: one shared reader implementation instead of two twins.
 - [x] Slice A: Add-recipe assistant with paste, link, empty and the existing printed-text photo
       path; review in the existing editor.
-- [ ] Read recognised photo text with the same rules instead of assigning lines by hand; split
-      dictated prose into ingredient lines; localised unit names in the preview.
+- [x] Read recognised photo text with the same rules instead of assigning lines by hand.
+- [ ] Split dictated prose into ingredient lines; localised unit names in the preview; the
+      picture pinned beside the text while it is corrected (UX notes).
 - [x] Slice B: on-device dictation on the F41 free-text answers and recipe step instructions:
       pinned engine build, consented resumable model download with checksum, microphone purpose
       and permission, review before insertion, removal under More → Privacy, licence notices.
@@ -43,6 +45,12 @@ blocked until every original line is identified or removed, exact body of the sa
 on-device core: exact decimal, a count without a weight, only the exactly named ingredient
 identified. Not covered: the assistant screens on a device or with `TalkBack`, the photo and
 link cards beyond opening the unchanged import, a physical handset.
+
+Photo reading, 2026-11-29: `flutter test` 119 passed (pre-assignment of recognised lines with
+headings and servings set apart and a corrected line; photo import seeded with an exact German
+decimal, a count without a weight, an empty amount for an ambiguous separator, nothing for a
+range or an alias shared by two ingredients; link import unchanged). Not covered: a real photo
+through OCR on a device — the emulator suite does not take pictures — and `TalkBack`.
 
 ## Customer decisions
 

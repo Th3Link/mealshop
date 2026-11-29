@@ -32,6 +32,7 @@ class _RecipeImportState extends State<RecipeImport> {
       ingredients = TextEditingController(),
       steps = TextEditingController();
   Json? preview, photo;
+  String? yieldText;
   bool busy = false;
   String? error;
   @override
@@ -107,6 +108,7 @@ class _RecipeImportState extends State<RecipeImport> {
     if (result == null || !mounted) return;
     setState(() {
       title.text = result['title'] as String? ?? '';
+      yieldText = result['yield_text'] as String?;
       ingredients.text = (result['ingredients'] as List).join('\n');
       steps.text = objects(result['steps']).map((s) => s['text']).join('\n');
     });
@@ -127,6 +129,7 @@ class _RecipeImportState extends State<RecipeImport> {
           {'text': s, 'section': null},
       ];
       original['language'] = widget.api.controller.language;
+      original['yield_text'] = yieldText;
       final value = await widget.api.household(
         '/imports/preview',
         method: 'POST',
@@ -142,7 +145,16 @@ class _RecipeImportState extends State<RecipeImport> {
 
   Future<void> review(int candidate) async {
     final session = ImportSession(widget.api, preview!, candidate);
-    await session.retain(session.seed());
+    List<Json>? known;
+    if (preview!['capture'] != null) {
+      // A photo's lines are read like typed text; without the list every line is chosen by hand.
+      try {
+        known = objects(
+          (await widget.api.household('/ingredients'))['ingredients'],
+        );
+      } catch (_) {}
+    }
+    await session.retain(session.seed(catalogue: known));
     if (!mounted) return;
     final id = await openPage<String>(
       context,

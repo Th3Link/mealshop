@@ -45,6 +45,27 @@ void main() {
       }, v['recipe']);
     }
   });
+  test('lines are assigned to their part and headings are set apart', () {
+    expect(
+      readLines(
+        'Brot\n\nfür 12 Portionen:\nZutaten\n- 500 g Mehl\nSalz\nSo geht\'s\n1) Kneten.\nfür 3 Personen',
+      ).map((l) => '${l.role}: ${l.line}'),
+      [
+        'title: Brot',
+        'servings: für 12 Portionen:',
+        'heading: Zutaten',
+        'ingredients: 500 g Mehl',
+        'ingredients: Salz',
+        'heading: So geht\'s',
+        'steps: Kneten.',
+        'steps: für 3 Personen',
+      ],
+    );
+    expect(readServings('für 12 Portionen:'), 12);
+    expect(readServings('0 Portionen'), isNull);
+    expect(readServings('4'), isNull);
+    expect(readServings(null), isNull);
+  });
   test('an ingredient is identified only by exactly one exact name', () {
     for (final v in objects(vectors['folds'])) {
       expect(foldSearch(v['text'] as String), v['folded']);

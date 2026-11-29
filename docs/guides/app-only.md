@@ -38,8 +38,10 @@ lines and steps. An amount is taken only when it is an exact number ("200 g", "1
 German); a range such as "1-2" stays open. Units are recognised, never converted. An ingredient is
 filled in only when exactly one ingredient has exactly that name; otherwise you choose it in the
 review, where every line you wrote stays visible until you have chosen its ingredient or removed
-the line. Nothing similar is substituted. *Photo or screenshot* and *From a website* open the
-reviewed import described in the capture guide; *Start empty* opens the form. Dictated speech
+the line. Nothing similar is substituted. *Photo or screenshot* reads printed text on the phone
+and sorts its lines into title, servings, ingredients and steps by the same rules; you correct
+the sorting, and the review fills in an ingredient only for an exact name. *From a website*
+opens the reviewed import described in the capture guide; *Start empty* opens the form. Dictated speech
 arrives as running text: put each ingredient on its own line before the review.
 
 ## Dictate instead of typing

@@ -58,8 +58,14 @@ visible until it is identified or removed on purpose; it is saved as the househo
 Photo and link open the unchanged reviewed import. The reading rules are a Dart twin of the F39
 reader, held equal by shared vectors (`tests/recipe-text/vectors.json`) that both test suites
 run; a single shared implementation (decision D4) is still open, so the "one shared definition"
-part of acceptance 2 is not met. A photo is not yet read by these rules (its lines are still
-assigned by hand), and dictated prose without line breaks is not split into ingredient lines.
+part of acceptance 2 is not met. Dictated prose without line breaks is not split into
+ingredient lines.
+
+Photo reading (2026-11-29): the printed text recognised from a photo is read with the same
+rules — its lines are pre-assigned to title, servings, ingredients and steps and stay
+correctable; in the review an ingredient is filled in only for exactly one exact name, with the
+exact amount and the unit as written, and the remaining lines are chosen by hand as before. The
+import stays a reviewed `captured` import with its private original. Link imports are unchanged.
 
 Slice B (dictation, 2026-11-29, ADR 0046): acceptance 4 and the speech part of 5 and 7 — a
 microphone button on the free-text answers of the person tour (allergy notes, intolerance notes,
@@ -67,8 +73,7 @@ excluded tags; F41 acceptance 7) and on recipe step instructions, recognition on
 the pinned whisper.cpp and one of two pinned models fetched after consent, review before the text is
 inserted, removal under **More → Privacy**. Acceptance 6 is measured for speech on the
 development host and the reference emulator only; a handset measurement is open. Everything else
-(3, handwriting, reading a photo with the same rules, the single shared reader) is specified, not
-delivered.
+(handwriting in 3, the single shared reader) is specified, not delivered.
 
 ## Links
 

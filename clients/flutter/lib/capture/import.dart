@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../connection/nextcloud.dart';
 import '../content/api.dart';
+import 'recipe_text.dart';
 
 /// No fractions, ranges, grouping separators or cup-to-gram guesses.
 Json? metricSuggestion(String text, String? language) {
@@ -137,17 +138,39 @@ class ImportSession {
     await api.controller.saveDraft(key, null);
   }
 
-  Json seed() =>
+  bool get captured => preview['capture'] != null;
+  String get language => ['de', 'en'].contains(original['language'])
+      ? original['language'] as String
+      : api.controller.language;
+
+  /// A photo's original lines are read with the recipe-text rules (F42 AC2): exact amounts,
+  /// units as written and an ingredient only for exactly one exact name. A link import keeps
+  /// its own review unchanged.
+  Json seed({List<Json>? catalogue}) =>
       draft ??
       {
         'title': original['title'] ?? '',
         'author': original['author'] ?? '',
-        'language': ['de', 'en'].contains(original['language'])
-            ? original['language']
-            : api.controller.language,
-        'servings': null,
+        'language': language,
+        'servings': captured
+            ? readServings(original['yield_text'] as String?)
+            : null,
         'parts': <Json>[],
-        'lines': <Json>[],
+        'lines': <Json>[
+          if (captured && catalogue != null)
+            for (final (i, raw)
+                in (original['ingredients'] as List).cast<String>().indexed)
+              if (parseIngredientLine(raw, language) case final read)
+                if (matchIngredient(read.name, catalogue) case final String id)
+                  {
+                    'id': 'line-import-$i',
+                    'ingredient_id': id,
+                    'quantity': {
+                      'amount': read.amount ?? '',
+                      'unit': read.unit ?? 'g',
+                    },
+                  },
+        ],
         'steps': [
           for (final s in objects(original['steps']))
             {

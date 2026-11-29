@@ -19,8 +19,8 @@ Restricted video/social-media access is not bypassed.
 
 The always-open editor retains original fields, yield, times, ingredient lines and instructions separately.
 Map every original ingredient to an explicit catalogue/household ID; inline creation remains available.
-Only unambiguous mass values suggest exact amounts. Cups, fractions, ranges, volume conversions and
-ambiguous locale separators stay unresolved. Supply missing servings/language/amounts, review all steps
+For a link import only unambiguous mass values suggest exact amounts. Cups, repeating fractions, ranges,
+volume conversions and ambiguous locale separators stay unresolved. Supply missing servings/language/amounts, review all steps
 and time estimates, then confirm. Every edit clears confirmation. Neither source nutrition nor OCR
 allergy/diet text becomes a catalogue claim or a hard-rule exemption.
 
@@ -42,8 +42,11 @@ normalized for EXIF orientation. Manual rotation reruns recognition. OCR runs on
 20-second recognition cancellation bound; image decode/model setup are separately bounded by size.
 
 Bundled fast English/German Tesseract models run offline. The raw text and engine score are candidates;
-the score is not calibrated confidence or a guarantee. Retain the original, check it visually and classify
-its title/ingredient lines/instructions. Empty recognition supports manual transcription. Only **Keep
+the score is not calibrated confidence or a guarantee. Retain the original and check it visually. For a
+recipe the recognised lines are pre-assigned to title, servings, ingredients and steps by the fixed
+recipe-text rules (F42); correct any line. In the review an ingredient is filled in only when exactly one
+ingredient has exactly that name, with the exact amount and the unit as written (millilitres, spoons and
+pieces are kept, not converted); every other line is still mapped by hand. Empty recognition supports manual transcription. Only **Keep
 original in household** uploads the photo/text to Nextcloud after disclosing household visibility. The
 original image is immutable and separate from the editable recipe illustration. Uploaded assets follow
 the existing image retention model, including an abandoned upload; discarding a device draft does not

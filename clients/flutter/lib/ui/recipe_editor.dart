@@ -427,7 +427,14 @@ class _RecipeEditorState extends State<RecipeEditor> {
                             );
                             if (item == null || !mounted) return;
                             await load();
-                            final read = widget.text?.source[i];
+                            final read =
+                                widget.text?.source[i] ??
+                                (importing!.captured
+                                    ? parseIngredientLine(
+                                        sourceLines[i],
+                                        importing!.language,
+                                      )
+                                    : null);
                             final q = read != null
                                 ? {'amount': read.amount, 'unit': read.unit}
                                 : metricSuggestion(

@@ -180,38 +180,75 @@ final _servings = RegExp(
 );
 final _bullet = RegExp(r'^(?:[-•*·]\s+|\d{1,2}[.)]\s+)');
 
-TextRecipe parseRecipeText(String text, String language) {
-  var title = '';
-  int? servings;
-  final ingredients = <TextIngredient>[], steps = <String>[];
-  var mode = 'open';
+/// One non-blank line of recipe text with its list marker removed and the part it belongs to:
+/// `heading`, `servings`, `title`, `ingredients` or `steps`.
+typedef TextLine = ({String line, String role});
+
+/// The line-by-line reading that [parseRecipeText] is built on; a photo's recognised text is
+/// pre-assigned with it before the cook corrects the assignment.
+List<TextLine> readLines(String text) {
+  final result = <TextLine>[];
+  var mode = 'open', servings = false, title = false, content = false;
   for (final original in text.split(RegExp(r'\r?\n'))) {
     final trimmed = original.trim();
     final bullet = trimmed.replaceFirst(_bullet, '');
     final numbered = bullet != trimmed && RegExp(r'^\d').hasMatch(trimmed);
     final line = bullet.trim();
     if (line.isEmpty) continue;
+    final String role;
     if (_ingredientHeading.hasMatch(line)) {
+      role = 'heading';
       mode = 'ingredients';
     } else if (_stepHeading.hasMatch(line)) {
+      role = 'heading';
       mode = 'steps';
-    } else if (servings == null && _servings.hasMatch(line)) {
-      servings = int.parse(_servings.firstMatch(line)![1]!);
+    } else if (!servings && _servings.hasMatch(line)) {
+      role = 'servings';
+      servings = true;
     } else if (mode == 'steps' || numbered) {
-      steps.add(line);
+      role = 'steps';
     } else if (mode == 'ingredients') {
-      ingredients.add(parseIngredientLine(line, language));
+      role = 'ingredients';
     } else if (RegExp(r'^[\d½¼¾⅛]').hasMatch(line) &&
         line.length <= 80 &&
         !RegExp(r'[.!?]$').hasMatch(line)) {
-      ingredients.add(parseIngredientLine(line, language));
-    } else if (title.isEmpty && ingredients.isEmpty && steps.isEmpty) {
-      title = line.length > 200 ? line.substring(0, 200) : line;
+      role = 'ingredients';
+    } else if (!title && !content) {
+      role = 'title';
+      title = true;
     } else {
-      steps.add(line);
+      role = 'steps';
+    }
+    content = content || role == 'ingredients' || role == 'steps';
+    result.add((line: line, role: role));
+  }
+  return result;
+}
+
+/// The count on a servings line such as "Für 4 Personen", or null.
+int? readServings(String? line) {
+  final count = int.tryParse(
+    _servings.firstMatch(line?.trim() ?? '')?[1] ?? '',
+  );
+  return count == null || count < 1 ? null : count;
+}
+
+TextRecipe parseRecipeText(String text, String language) {
+  var title = '';
+  int? servings;
+  final ingredients = <TextIngredient>[], steps = <String>[];
+  for (final (:line, :role) in readLines(text)) {
+    switch (role) {
+      case 'servings':
+        servings = readServings(line);
+      case 'title':
+        title = line.length > 200 ? line.substring(0, 200) : line;
+      case 'ingredients':
+        ingredients.add(parseIngredientLine(line, language));
+      case 'steps':
+        steps.add(line);
     }
   }
-  if (servings != null && servings < 1) servings = null;
   return (
     title: title,
     servings: servings,
