@@ -292,7 +292,7 @@ fn actual_date(input: &Input, now: i64) -> Result<(), &'static str> {
     if date
         > jiff::Timestamp::from_second(now)
             .map_err(|_| "history_clock_invalid")?
-            .to_zoned(zone)
+            .to_zoned_datetime(zone)
             .date()
     {
         return Err("history_future_date");

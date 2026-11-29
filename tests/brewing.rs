@@ -264,7 +264,7 @@ async fn exact_equipment_capacity_and_recipe_sources_reject_invalid_dimensions_a
 }
 
 fn utc(seconds: i64) -> Value {
-    json!({"local":jiff::Timestamp::from_second(seconds).unwrap().to_zoned(jiff::tz::TimeZone::UTC).datetime().to_string(),"timezone":"UTC","fold":"reject"})
+    json!({"local":jiff::Timestamp::from_second(seconds).unwrap().to_zoned_datetime(jiff::tz::TimeZone::UTC).datetime().to_string(),"timezone":"UTC","fold":"reject"})
 }
 async fn save(app: &axum::Router, recipe: Value) -> String {
     apply(app,json!({"operation":"save_recipe","id":null,"expected_recipe_revision":null,"recipe":recipe})).await["brewing"]["recipes"][0]["record"]["id"].as_str().unwrap().to_owned()
