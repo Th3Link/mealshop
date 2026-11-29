@@ -3,8 +3,9 @@
 Interdata is a separate service that receives recipes and ingredients for a shared data set
 ([F43](../../specs/0043-interdata-intake/specification.md)). **Intake, the rule checks, moderation and the published data set exist today:**
 uploads are validated for shape and size and buffered unchanged, a rule report can be read for
-each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is not
-calculated, tags are not derived and no model is involved.
+each, a moderator decides each one, and accepted ones are readable by anyone. Nutrition is
+calculated for fully resolved recipes and nutrition tags are derived from it; no model is
+involved.
 Accepted recipes will be published under CC0 1.0.
 
 ## Run locally
@@ -145,10 +146,69 @@ Finding kinds: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredie
 `unknown_unit`, `zero_amount`, `amount_implausible` (more than 2000 g of one ingredient per
 serving), `nutrition_incomplete` (which lines lack an ingredient, a mass or a nutrition
 profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`
-(composition and nutrition tags cannot be derived yet) and `condition_tag_unverified`. For an
+(a composition tag, or a nutrition tag whose rule could not be evaluated), `tag_confirmed` and
+`tag_contradicted` (a declared nutrition tag against the calculation) and
+`condition_tag_unverified`. For an
 ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
 
-Nutrition is not calculated and no tag is derived yet.
+### Nutrition
+For a recipe the report has a `nutrition` block. It is `complete` only when every line has a
+matched ingredient, a mass and a catalogue profile; otherwise it is `incomplete`, names the
+lines and what each lacks, and holds no values. Nothing is estimated.
+
+A complete block lists per nutrient its `unit`, the `total` of the recipe and the value
+`per_serving` (`null` without servings). A nutrient for which one of the ingredients has no
+reading is listed under `unknown` with those ingredients; it is never a partial sum or zero.
+Values are line mass times the catalogue reading per 100 g edible portion, summed exactly and
+rounded once to two decimal places, half up. They describe the ingredients as entered:
+reference compositions, not measurements of the products used, without cooking losses or
+yield. `carbohydrate` (includes fibre) and `available_carbohydrate` (excludes fibre) are
+different nutrients and are never merged.
+
+### Nutrition tags
+The four nutrition tags are **Mealshop's own classification of recipes as main meals**. They
+are not legal definitions and not nutrition claims. Each tag needs two conditions at once: a
+relative one and an absolute amount per serving.
+
+| Tag | Relative condition | And per serving | Legal definition for comparison (Regulation (EC) No 1924/2006) |
+|---|---|---|---|
+| `high-protein` | at least 20 % of the energy from protein | at least 20 g protein | at least 20 % of the energy from protein |
+| `high-fibre` | at least 3 g fibre per 100 kcal | at least 6 g fibre | at least 6 g per 100 g or at least 3 g per 100 kcal |
+| `low-carb` | at most 20 % of the energy from available carbohydrate | at most 30 g | none; "low carb" is not an authorised claim |
+| `low-fat` | at most 20 % of the energy from fat | at most 15 g fat | at most 3 g per 100 g (solids) or 1.5 g per 100 ml (liquids) |
+
+Why this basis: the energy share compares macronutrients independently of water content and
+portion size, grams per 100 kcal does the same for fibre, and the amount per serving adds what
+a meal really delivers. The amounts per serving are proposed rules for main meals.
+
+`derived_tags` in the rule report holds the outcome per tag and per condition: `met`,
+`not_met` or `unknown`, with the calculated `value`, the `threshold` and the `unit`. A tag is
+`not_met` as soon as one condition fails and `met` when both hold. It is `unknown` when the
+nutrition is incomplete, an ingredient lacks the reading a condition needs, or the recipe
+states no servings; unknown never means "not met".
+
+Energy shares use 4 kcal per gram of protein and of carbohydrate and 9 kcal per gram of fat
+(Regulation (EU) No 1169/2011, Annex XIV). "Carbohydrate" is available carbohydrate, without
+fibre. A value exactly on a threshold counts.
+
+What these tags are not:
+- Not legal definitions. For commercial nutrition claims Regulation (EC) No 1924/2006
+  governs. `low-fat` in particular differs from the legal "low fat": a recipe can carry the
+  tag without meeting the legal definition.
+- Not measurements. They are calculated from reference compositions of the ingredients as
+  entered, not from the products used or the prepared dish; cooking losses, absorbed fat and
+  yield are ignored.
+- Not independent of the contributor: the amount per serving follows the stated servings.
+- Not dietary or medical advice.
+
+`GET /v1/tags` carries all of this per tag (`rule.statement`, `rule.limits`,
+`rule.legal_definition`, `rule.conditions`, with German translations) and in general
+(`derivation`). **A client that shows a derived tag must show that text with it.**
+
+A nutrition tag is never taken from a contributor. A declared one only produces a finding:
+`tag_confirmed`, `tag_contradicted` or `declared_tag_unconfirmed`.
+
+Composition tags (vegan, gluten-free …) are not derived yet.
 
 ## Moderation
 Set `INTERDATA_MODERATOR_SECRET` and send it as the bearer token. It must differ from the upload
@@ -201,11 +261,14 @@ One item holds:
 - `content`: the accepted version in the upload shape (the moderator's corrected version if
   there was one), including `source_url` and `author` if stated.
 - `checks`: the rule report stored at acceptance: matched ingredient ids, normalized amounts,
-  masses with their evidence, findings that were still open, and the rule-set and catalogue
+  masses with their evidence, the `nutrition` block (items accepted before this existed have
+  none), findings that were still open, and the rule-set and catalogue
   versions.
-- `tags`: the declared tags that are in the vocabulary, each with its `class` and
-  `basis: "declared"`. They are not derived or verified. A condition tag is an unverified
-  suitability hint, not a medical statement; a "free from" tag is never an allergy clearance.
+- `tags`: each with its `class` and `basis`. Nutrition tags appear only with
+  `basis: "derived"` and the `rule` that produced them (see Nutrition tags). Composition and
+  condition tags are the declared ones that are in the vocabulary, with `basis: "declared"`:
+  not derived and not verified. A condition tag is an unverified suitability hint, not a
+  medical statement; a "free from" tag is never an allergy clearance.
 - `license: "CC0-1.0"` for recipes. An ingredient keeps the licence named in its `source`.
 
 The reviewer, the moderator's reason and a replaced original are never part of it. The public

@@ -51,15 +51,30 @@ fn accepted<'a>(record: &'a Record, decision: &'a Decision) -> &'a str {
     decision.content.as_deref().unwrap_or(&record.original)
 }
 
-/// Declared tags that are in the vocabulary. Nothing is derived or verified yet.
-fn tags<'a>(rules: &'a checks::Rules, content: &'a Value) -> Vec<(&'a str, &'a str)> {
-    let mut known: Vec<(&str, &str)> = content["tags"]
+/// A published tag: id, class, basis and, for a derived tag, the rule that produced it.
+type Tag<'a> = (&'a str, &'a str, &'static str, Option<&'a str>);
+
+/// The tags of a published item. Nutrition tags are published only when the stored rule
+/// report derived them; a contributor's statement never publishes one. Composition and
+/// condition tags are the declared ones that are in the vocabulary, marked as declared.
+fn tags<'a>(rules: &'a checks::Rules, content: &'a Value, report: &'a Value) -> Vec<Tag<'a>> {
+    let declared = content["tags"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .filter_map(|tag| Some((tag, rules.tag_class(tag)?)))
-        .collect();
+        .filter_map(|tag| Some((tag, rules.tag_class(tag)?, "declared", None)))
+        .filter(|(_, class, ..)| *class != "nutrition");
+    let derived = report["derived_tags"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|tag| tag["status"] == "met")
+        .filter_map(|tag| {
+            let id = tag["id"].as_str()?;
+            Some((id, rules.tag_class(id)?, "derived", tag["rule"].as_str()))
+        });
+    let mut known: Vec<Tag> = declared.chain(derived).collect();
     known.sort_unstable();
     known.dedup();
     known
@@ -104,9 +119,9 @@ impl Index {
             published_at: decision.decided_at,
             title: title.as_str().unwrap_or_default().to_owned(),
             language: content["language"].as_str().map(str::to_owned),
-            tags: tags(rules, &content)
+            tags: tags(rules, &content, &decision.report)
                 .into_iter()
-                .map(|(tag, _)| tag.to_owned())
+                .map(|(tag, ..)| tag.to_owned())
                 .collect(),
         };
         self.order.insert((listing.published_at, record.id.clone()));
@@ -257,9 +272,15 @@ pub(crate) async fn read(
     let Ok(content) = serde_json::from_str::<Value>(accepted(&entry.record, decision)) else {
         return storage(&store::Error::Storage);
     };
-    let tags: Vec<Value> = tags(&shared.rules, &content)
+    let tags: Vec<Value> = tags(&shared.rules, &content, &decision.report)
         .into_iter()
-        .map(|(tag, class)| json!({"id": tag, "class": class, "basis": "declared"}))
+        .map(|(tag, class, basis, rule)| {
+            let mut tag = json!({"id": tag, "class": class, "basis": basis});
+            if let Some(rule) = rule {
+                tag["rule"] = json!(rule);
+            }
+            tag
+        })
         .collect();
     let mut checks = decision.report.clone();
     if let Some(report) = checks.as_object_mut() {

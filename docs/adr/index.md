@@ -84,3 +84,4 @@ A proposal is not customer acceptance of an unresolved choice.
 - [0045: Interdata publishes accepted decisions directly, read without a secret](0045-interdata-published-data-set.md) — Published items are the accepted decisions; in-memory list index; declared tags only; final withdrawal.
 
 - [0046: On-device dictation with whisper.cpp and a consented model download](0046-on-device-dictation.md) — Engine built from a pinned commit; one of two checksummed models fetched after consent; audio in memory only; reviewed text.
+- [0047: Interdata derives nutrition tags from stated rules and publishes the rule with the tag](0047-interdata-derived-nutrition-tags.md) — The customer's rules (relative condition and amount per serving) in the vocabulary with the legal comparison; unknown stays unknown; clients must show the rule.

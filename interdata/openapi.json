@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable without a secret under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it. Nutrition is not calculated and no tag is derived yet; published tags are the declared ones.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable without a secret under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it by the rules in `GET /v1/tags`, composition and condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -1415,6 +1415,16 @@
             "items": {
               "$ref": "#/components/schemas/Finding"
             }
+          },
+          "nutrition": {
+            "$ref": "#/components/schemas/Nutrition"
+          },
+          "derived_tags": {
+            "type": "array",
+            "description": "Recipes only: the outcome of every nutrition tag rule.",
+            "items": {
+              "$ref": "#/components/schemas/DerivedTag"
+            }
           }
         }
       },
@@ -1539,7 +1549,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "Stable identifier. Recipes: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`, `unknown_unit`, `zero_amount`, `amount_implausible`, `nutrition_incomplete`, `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`, `condition_tag_unverified`. Ingredients: `already_in_catalogue`, `identity_only`, `unknown_nutrient`. Expect more kinds over time."
+            "description": "Stable identifier. Recipes: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`, `unknown_unit`, `zero_amount`, `amount_implausible`, `nutrition_incomplete`, `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`, `tag_confirmed`, `tag_contradicted`, `condition_tag_unverified`. Ingredients: `already_in_catalogue`, `identity_only`, `unknown_nutrient`. Expect more kinds over time."
           },
           "severity": {
             "enum": [
@@ -1622,6 +1632,36 @@
                   "additionalProperties": {
                     "type": "string"
                   }
+                },
+                "rule": {
+                  "$ref": "#/components/schemas/TagRule",
+                  "description": "Nutrition tags only."
+                }
+              }
+            }
+          },
+          "derivation": {
+            "type": "object",
+            "description": "What all derived tags are based on and what they are not; show it with them.",
+            "properties": {
+              "statement": {
+                "type": "string"
+              },
+              "translations": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "statement": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object"
                 }
               }
             }
@@ -2118,9 +2158,14 @@
           },
           "basis": {
             "enum": [
-              "declared"
+              "declared",
+              "derived"
             ],
-            "description": "`declared`: stated by the contributor or moderator, not derived from ingredients or nutrition and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+            "description": "`derived`: calculated by the rule named in `rule`; its statement, limits and source are in `GET /v1/tags` and must be shown with the tag. Nutrition tags are only ever derived. `declared`: stated by the contributor or moderator, not derived and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+          },
+          "rule": {
+            "type": "string",
+            "description": "Derived tags only."
           }
         }
       },
@@ -2232,6 +2277,318 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "Nutrition": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "description": "Recipes only. `complete` when every line has a matched ingredient, a mass and a catalogue profile; otherwise `incomplete` with the lines that lack something and no values at all. Nothing is estimated.",
+        "properties": {
+          "status": {
+            "enum": [
+              "complete",
+              "incomplete"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "description": "Only when incomplete.",
+            "items": {
+              "type": "object",
+              "required": [
+                "line",
+                "missing"
+              ],
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "missing": {
+                  "enum": [
+                    "ingredient",
+                    "mass",
+                    "nutrition_profile"
+                  ]
+                }
+              }
+            }
+          },
+          "servings": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "description": "What the values are and are not."
+          },
+          "rounding": {
+            "type": "string"
+          },
+          "nutrients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "unit",
+                "total",
+                "per_serving"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Catalogue nutrient id, for example `energy_kcal`."
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string",
+                  "description": "Exact decimal string, rounded once to two places."
+                },
+                "per_serving": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "`null` without servings."
+                }
+              }
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "description": "Nutrients for which at least one ingredient has no reading; they are unknown, not zero.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "unit",
+                "ingredients"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "ingredients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "TagRule": {
+        "type": "object",
+        "description": "How a nutrition tag is calculated: every condition must hold. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
+        "required": [
+          "authority",
+          "conditions",
+          "statement",
+          "limits",
+          "legal_definition",
+          "translations"
+        ],
+        "properties": {
+          "authority": {
+            "enum": [
+              "mealshop"
+            ],
+            "description": "The project's own rule. Treat other values as \"ask the vocabulary text\"."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "nutrient",
+                "compare",
+                "threshold",
+                "unit"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "energy_share",
+                    "per_100_kcal",
+                    "per_serving"
+                  ],
+                  "description": "Share of the recipe's energy in percent; grams per 100 kcal; grams in one serving."
+                },
+                "nutrient": {
+                  "type": "string"
+                },
+                "kcal_per_gram": {
+                  "type": "string",
+                  "description": "Only for `energy_share`."
+                },
+                "compare": {
+                  "enum": [
+                    "at_least",
+                    "at_most"
+                  ]
+                },
+                "threshold": {
+                  "type": "string",
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "statement": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "string"
+          },
+          "legal_definition": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The definition of Regulation (EC) No 1924/2006 for comparison; `null` when it has none.",
+            "properties": {
+              "claim": {
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "translations": {
+                "type": "object"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "retrieved_on": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "statement": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DerivedTag": {
+        "type": "object",
+        "required": [
+          "id",
+          "class",
+          "rule",
+          "status",
+          "conditions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "Vocabulary version and tag id, for example `interdata-tags-2/high-protein`."
+          },
+          "status": {
+            "enum": [
+              "met",
+              "not_met",
+              "unknown"
+            ],
+            "description": "`met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Unknown never means \"not met\"."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "nutrient",
+                "compare",
+                "threshold",
+                "unit",
+                "status"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "energy_share",
+                    "per_100_kcal",
+                    "per_serving"
+                  ],
+                  "description": "Share of the recipe's energy in percent; grams per 100 kcal; grams in one serving."
+                },
+                "nutrient": {
+                  "type": "string"
+                },
+                "compare": {
+                  "enum": [
+                    "at_least",
+                    "at_most"
+                  ]
+                },
+                "threshold": {
+                  "type": "string",
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "met",
+                    "not_met",
+                    "unknown"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The calculated figure in `unit`, rounded to two places; absent when unknown."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why it is unknown."
+                }
+              }
+            }
           }
         }
       }
