@@ -14,6 +14,8 @@ Features are grouped by status, then sorted by milestone and requirement ID.
 |---|---|---|---|
 | F18 | [Storage adapters, Nextcloud `ExApp` and Flutter](0018-storage-deployment/specification.md) | Must | M1 |
 | F35 | [Flutter mobile client and smartphone delivery](0035-flutter-mobile-client/specification.md) | Must | M1 |
+| F39 | [Guided recipe capture, ratings and readable nutrition](0039-guided-recipe-capture/specification.md) | Must | M2 |
+| F40 | [Guided meal plan with typed and spoken commands](0040-guided-meal-plan/specification.md) | Must | M2 |
 | F41 | [Flutter guided start, people wizard and taste calibration](0041-flutter-guided-onboarding/specification.md) | Must | M2 |
 | F43 | [Interdata: buffered recipe and ingredient intake service](0043-interdata-intake/specification.md) | Must | M4 |
 
