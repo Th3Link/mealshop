@@ -27,7 +27,9 @@ void main() {
       );
       await c.initialize();
       await c.useOnDevice();
-      await c.createHome('Synthetic offline household');
+      // On-device mode prepares its single internal household by itself (F41 AC1).
+      expect(c.homes, hasLength(1));
+      expect(c.showsHomes, false);
       final home = c.selected!;
       final root = '/api/households/$home/domain/api';
       Future<Json> call(String path, {String method = 'GET', Json? body}) =>
@@ -231,6 +233,17 @@ void main() {
       await c.setDestination('more');
       await tester.pumpWidget(MealshopApp(c));
       await tester.pumpAndSettle();
+      // A device without people opens the start assistant once and shows no household (F41).
+      expect(find.text('Welcome to Mealshop'), findsOneWidget);
+      // ignore: avoid_print
+      print('MEALSHOP_VERIFY_ASSISTANT');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 2)),
+      );
+      await tester.tap(find.text('Skip for now'));
+      await tester.pumpAndSettle();
+      expect(c.assistantDone, true);
+      expect(find.text('Households'), findsNothing);
       await tester.tap(find.text('Backup and restore'));
       await tester.pumpAndSettle();
       expect(find.text('Last completed backup'), findsOneWidget);

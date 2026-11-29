@@ -39,7 +39,14 @@ def collect():
     for target in ['x86_64-linux-android', 'aarch64-linux-android', 'armv7-linux-androideabi']:
         metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--offline',
             '--features', 'device', '--format-version', '1', '--filter-platform', target], cwd=ROOT))
-        nodes = {n['id'] for n in metadata['resolve']['nodes']}
+        # Only the root package's graph ships in the APK; other workspace members do not.
+        edges = {n['id']: n['dependencies'] for n in metadata['resolve']['nodes']}
+        root = metadata['resolve']['root']
+        if root is None: raise SystemExit('Native licence generation requires the root package')
+        nodes, pending = set(), [root]
+        while pending:
+            node = pending.pop()
+            if node not in nodes: nodes.add(node); pending += edges[node]
         for package in metadata['packages']:
             if package['id'] in nodes: packages[package['id']] = package
     commit = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()

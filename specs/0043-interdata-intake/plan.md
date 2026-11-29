@@ -1,0 +1,73 @@
+# Plan for Interdata
+
+Slices 1 and 2 are implemented. The customer runs slice 1 at `mealshoprecipes.luehr.dev`.
+Everything from slice 3 on is a proposal until the customer accepts it.
+
+## Where this is going
+One path from an upload to a recipe the apps can read. Each slice adds one step and is usable
+on its own.
+
+```text
+upload ─▶ buffer ─▶ checks ───────────────────────────────▶ moderation ─▶ published ─▶ apps
+          slice 1   stage 1 rules          slice 2           slice 3       slice 4
+                    stage 2 micro model    slice 6           (accept /
+                    stage 3 frontier model slice 7            reject /
+                      (per item, moderator-approved)          return)
+                    nutrition and derived tags: slice 5
+```
+
+A submission is `received` until a moderator decides. Checks never change it; they only add
+findings. Nothing is published without a moderator (F43-AI proposal "a person accepts").
+
+## Slices
+| # | Goal | Delivers | Criteria | Needs first | Status |
+|---|---|---|---|---|---|
+| 1 | Take uploads safely | `POST`/`GET` submissions, upload secret, idempotency, bounds, image-link rule, container image, `OpenAPI` description | 1–4, 13 | — | Done |
+| 2 | Tell what the rules can settle | `GET /v1/submissions/{id}/checks`: exact ingredient match, unit normalization, mass with evidence, basic plausibility, nutrition completeness; closed tag vocabulary at `GET /v1/tags` | 5 (stage a), 6, 7, 10 (vocabulary) | — | Done |
+| 3 | Let a moderator decide | Queue of submissions with their reports; accept with corrections, reject with reason, return; moderator secret; the moderator tool | 9, 11 | F43-MODERATION, persistence ADR | Proposed, next |
+| 4 | Let the apps read | Immutable published revisions; `GET` recipes and ingredients by tag and language | 12 | Slice 3 | Proposed |
+| 5 | Calculate nutrition and derive tags | Exact nutrition per recipe and serving from matched lines; nutrition tags against sourced thresholds; composition tags; contradiction rules for condition tags | 8, 10 | F43-THRESHOLDS; diet and allergen identity in the catalogue | Proposed |
+| 6 | Settle more without a person | Self-hosted micro model for open findings (line reading, match candidates) | 5 (stage b), 6 | F43-MODELS | Proposed |
+| 7 | Escalate the rest, on approval | Queue of items for a frontier model; one moderator approval per item | 5 (stage c) | F43-MODELS, slice 3 | Proposed |
+
+Order rationale: slices 3 and 4 come before more checking because they are the shortest way to a
+first published recipe that the apps can consume. Slices 5–7 then reduce moderator work; they do
+not change the path.
+
+Not a slice of this plan: wiring the Mealshop clients to the read API (own feature once slice 4
+exists), registration (F43-RIGHTS, replaces the upload secret), and the CDN.
+
+## Decisions that block a slice
+| ID | Blocks | Whose | Proposal |
+|---|---|---|---|
+| F43-MODERATION: how a moderator works | 3 | Customer | A command-line tool on the same REST API; no web app. See [adrs.md](adrs.md). |
+| Persistence for decisions and published revisions | 3 | Engineering, ADR | Decide with slice 3; the file buffer suits one instance (ADR 0040). |
+| F43-THRESHOLDS: what "low carb", "high-protein" … mean | 5 | Customer | EU Regulation 1924/2006 annex where it defines the claim; "low carb" has no such definition and needs the customer's rule. |
+| F43-MODELS: micro model, its host, the frontier provider | 6, 7 | Customer | Open; the order is decided (F43-AI). |
+
+## Affected modules
+`interdata/` (`src/checks.rs`, `src/decimal.rs`, `tags.json`, `openapi.json`), `interdata/Dockerfile`
+(copies the reference data the checks embed), `docs/guides/interdata.md`, ADR 0040, ADR 0041.
+
+## Validation
+`interdata/tests/api.rs` and unit tests in `interdata/src/{model,checks,decimal}.rs`:
+
+| AC | Tests |
+|---|---|
+| 1 | `upload_is_buffered_unchanged_and_readable`, `full_recipe_and_ingredient_are_accepted`, `upload_needs_the_secret`, `short_secret_and_bad_cdn_origin_refuse_to_start`, `invalid_recipes_are_rejected_with_a_reason` (including a missing or different licence) |
+| 2 | `replay_returns_the_same_submission_and_changed_body_conflicts`, `replay_survives_restart`, `idempotency_key_is_required_and_safe` |
+| 3 | `upload_is_buffered_unchanged_and_readable` (stored body equals the bytes sent), `decimals_are_exact_strings`, `ingredient_nutrients_need_a_source` |
+| 4 | `invalid_recipes_are_rejected_with_a_reason` (foreign and look-alike hosts), `image_links_wait_for_a_cdn_origin`, `cdn_origin_rejects_paths_and_plain_http` |
+| 5 (stage a) | `rule_report_is_read_per_submission_and_changes_nothing` (stage, rule and versions on the report; submission unchanged), `a_fully_resolved_recipe_is_settled` |
+| 6 | `nearby_or_ambiguous_names_are_never_substituted`, `exact_match_normalizes_and_converts_only_with_evidence`, `ingredient_uploads_are_compared_with_the_catalogue` |
+| 7 | `exact_match_normalizes_and_converts_only_with_evidence` (kg to g; a spoon without retained evidence stays unknown), `written_lines_are_read_without_guessing`, `decimals_round_trip_and_multiply_exactly` |
+| 10 (vocabulary) | `tag_vocabulary_is_listed`, `tags_are_compared_with_the_vocabulary_by_class` |
+| 13 | `oversized_and_non_json_uploads_are_refused`, `rate_limit_and_capacity_refuse_new_uploads_but_not_replays`, `unknown_submission_is_not_found`; no submitted URL is fetched and nothing is logged per request |
+| API description | `api_description_is_public_and_its_examples_are_accepted` |
+
+Commands and results are recorded in the pull request.
+
+Not covered or not built in slice 2: nutrition totals and every derived tag (AC 8, 10 → slice 5);
+contradiction rules for condition tags; reading ranges, fractions, plurals or inflected names
+from text lines (left open for slice 6); time plausibility (times are free text); allergen ids
+of ingredient uploads; concurrent instances on one directory and the crash window of ADR 0040.

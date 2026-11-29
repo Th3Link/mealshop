@@ -18,6 +18,7 @@ import 'cooking.dart';
 import 'brewing.dart';
 import 'history.dart';
 import 'backups.dart';
+import 'start_assistant.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen(this.c, {super.key});
@@ -35,13 +36,14 @@ class MoreScreen extends StatelessWidget {
             ? null
             : Text(c.credential!.server.root.toString()),
       ),
-      ListTile(
-        leading: const Icon(Icons.people_outline),
-        title: Text(context.t('households')),
-        subtitle: Text(c.home?.name ?? context.t('no_home')),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => showHomes(context, c),
-      ),
+      if (c.showsHomes)
+        ListTile(
+          leading: const Icon(Icons.people_outline),
+          title: Text(context.t('households')),
+          subtitle: Text(c.home?.name ?? context.t('no_home')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showHomes(context, c),
+        ),
       if (c.isDevice)
         ListTile(
           leading: const Icon(Icons.backup_outlined),
@@ -59,6 +61,14 @@ class MoreScreen extends StatelessWidget {
             ? null
             : () => openPage<void>(context, SharedScreen(HouseholdApi(c))),
       ),
+      if (c.home?.writable == true)
+        ListTile(
+          leading: const Icon(Icons.waving_hand_outlined),
+          title: Text(context.t('assistant')),
+          subtitle: Text(context.t('assistant_caption')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => openPage<void>(context, StartAssistant(HouseholdApi(c))),
+        ),
       if (c.home != null) ...[
         SectionTitle(context.t('library')),
         for (final item in <(String, IconData, Widget)>[
