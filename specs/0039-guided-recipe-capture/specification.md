@@ -76,7 +76,7 @@ Slice 4 (nutrition gaps, first part; ADR 0039):
     millilitres of the metric 5/15 ml spoon) and never as grams. Meal-plan and inventory mass
     arithmetic leave it out. Cooking shows its quantity for the chosen servings.
 
-Slice 3 (Assistant transcription; ADR 0040; customer's instance offers text, speech-to-text,
+Slice 3 (Assistant transcription; ADR 0042; customer's instance offers text, speech-to-text,
 picture and handwriting tasks):
 15. Where the instance's Nextcloud Assistant offers them, the capture screen can record speech
     and have it transcribed, and can read printed text or handwriting from the chosen picture.

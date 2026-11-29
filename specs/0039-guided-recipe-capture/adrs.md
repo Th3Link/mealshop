@@ -25,7 +25,7 @@ See [ADR 0038](../../docs/adr/0038-guided-capture-and-household-unit-weights.md)
 - **Instagram.** The server does not fetch reels (login walls, robots, terms). The customer's own
   pipeline (modelled on `reelcatch`: saved collection → download → local transcript → summary)
   pipes JSON lines into `scripts/suggest_recipe.py`. Mealshop ships no scraper.
-- **Assistant transcription (2026-11-28, ADR 0040).** The customer's instance offers text,
+- **Assistant transcription (2026-11-28, ADR 0042).** The customer's instance offers text,
   speech-to-text, picture and handwriting tasks. Mealshop requests words only
   (`core:audio2text`, `core:image2text:ocr`, `core:analyze-images` for handwriting) and keeps
   structuring deterministic. File inputs are Nextcloud file IDs, so a temporary copy lives in
