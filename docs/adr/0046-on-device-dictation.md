@@ -25,7 +25,8 @@ measurement before any quality statement.
 - Parakeet through whisper.cpp 1.9: needs a converted model of several hundred MB; not measured.
 - One fixed model: rejected after the measurement. *base* is small and quick but poor in German
   (it turned a spoken allergy answer into non-words); *small* is clearly better and three times
-  slower. Which wait is acceptable can only be judged on a real phone, so both are offered.
+  slower. Which wait is acceptable can only be judged on a real phone, so both are offered
+  (customer decision FL-SPEECH A, 2026-11-29).
 - *tiny* and unquantised files: no better than the 5-bit *base* at their size, see below.
 - Bundling the model in the APK: rejected by FL-MODELS B (every install would carry it).
 
