@@ -27,8 +27,29 @@ impl Micro {
         Self(u128::from(value) * SCALE)
     }
 
+    /// The value in millionths.
+    pub(crate) fn micros(self) -> u128 {
+        self.0
+    }
+
     pub(crate) fn is_zero(self) -> bool {
         self.0 == 0
+    }
+
+    /// The exact product in units of 10⁻¹², or `None` on overflow.
+    pub(crate) fn product(self, other: Self) -> Option<u128> {
+        self.0.checked_mul(other.0)
+    }
+
+    /// `numerator / denominator` rounded half up to two decimal places. This is the only place
+    /// a value is rounded; callers divide exact sums and say so next to the result.
+    pub(crate) fn rounded(numerator: u128, denominator: u128) -> Option<Self> {
+        let doubled = denominator.checked_mul(2)?;
+        let hundredths = numerator
+            .checked_mul(200)?
+            .checked_add(denominator)?
+            .checked_div(doubled)?;
+        hundredths.checked_mul(SCALE / 100).map(Self)
     }
 
     /// The product, or `None` when it does not fit six fractional digits exactly.
@@ -51,7 +72,25 @@ impl fmt::Display for Micro {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::Micro;
+
+    #[test]
+    fn division_rounds_half_up_to_two_places() {
+        let rounded = |n, d| Micro::rounded(n, d).map(|m| m.to_string());
+        assert_eq!(rounded(561_875, 1000).as_deref(), Some("561.88"));
+        assert_eq!(rounded(5, 1000).as_deref(), Some("0.01"));
+        assert_eq!(rounded(4, 1000).as_deref(), Some("0"));
+        assert_eq!(rounded(1, 3).as_deref(), Some("0.33"));
+        assert_eq!(rounded(2, 3).as_deref(), Some("0.67"));
+        assert_eq!(rounded(1, 0), None);
+        assert_eq!(rounded(u128::MAX, 1), None);
+        let grams = Micro::parse("4.2").unwrap();
+        assert_eq!(
+            grams.product(Micro::parse("3.33").unwrap()),
+            Some(13_986_000_000_000)
+        );
+    }
 
     #[test]
     fn decimals_round_trip_and_multiply_exactly() {

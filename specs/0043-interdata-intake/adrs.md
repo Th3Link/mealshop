@@ -7,6 +7,7 @@
 - [ADR 0041](../../docs/adr/0041-interdata-rule-checks.md) — rule checks computed on request, embedded reference data
 - [ADR 0044](../../docs/adr/0044-interdata-moderation-records.md) — decisions as immutable files, moderator secret, no database
 - [ADR 0045](../../docs/adr/0045-interdata-published-data-set.md) — published items are accepted decisions, public reading, withdrawal
+- [ADR 0047](../../docs/adr/0047-interdata-derived-nutrition-tags.md) — nutrition tags derived from rules in the vocabulary, published with their rule
 - [ADR 0023](../../docs/adr/0023-reviewed-recipe-link-import.md)
 - ADR 0039 (unweighed recipe quantities; arrives with F39, PR #88, not on main yet)
 
@@ -56,6 +57,18 @@ Options that were offered:
 - **C — review as pull requests.** The service exports checked submissions as files to a data
   repository; merging publishes. No tool at all, but ties the data set to GitHub and makes
   every submission public before review.
+
+## Nutrition in the rule report (slice 5a, engineering)
+Recorded as an amendment to ADR 0041: exact sums, one rounding, per-nutrient unknown, no
+partial results.
+
+## Customer decision F43-THRESHOLDS (2026-11-29)
+Offered: A, EU Regulation 1924/2006 for three tags and no derived low carb; B, the same plus
+the customer's own low-carb rule; C, own thresholds for all four. The customer first chose B,
+"pragmatic", with great transparency in the documentation, the app's information, the Nextcloud
+app and the standalone client, and then gave the rules for all four tags: a relative condition
+and an amount per serving, both required (table in ADR 0047). The legal definitions were built
+first and replaced by these rules before anything was released. Recorded in ADR 0047.
 
 ## Customer decision F43-READ (2026-11-29)
 Offered: A, read without a secret; B, read with the upload secret; C, a separate read secret.
