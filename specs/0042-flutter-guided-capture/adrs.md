@@ -38,3 +38,10 @@ the same checksums, and `speech.json` keeps the upstream address as `source`.
 F39 implements deterministic reading in TypeScript. Proposal: move the rules into the shared Rust
 core (already inside the app and the server) and call them from both clients, instead of a second
 Dart implementation that drifts. Needs agreement with the F39 workstream before it starts.
+
+Interim, 2026-11-29 (slice A): `clients/flutter/lib/capture/recipe_text.dart` is a Dart twin of
+`clients/nextcloud/src/recipe-text.ts`. Drift is caught by `tests/recipe-text/vectors.json`,
+generated from the TypeScript reader and run by both test suites; a rule change must update the
+vectors and both readers in one change. Known difference: Dart has no Unicode normalisation, so
+accents are folded with a table of Latin letters; any other letter compares as written, which
+can only make an ingredient match stricter. The proposal above stays open.

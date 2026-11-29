@@ -523,6 +523,68 @@ const contentMessages = <String, (String, String)>{
   'sharing_declined': ('You declined', 'Du hast abgelehnt'),
   'sharing_change': ('Change or withdraw', 'Ändern oder widerrufen'),
   'sharing_ask': ('Answer the question', 'Frage beantworten'),
+  'add_recipe': ('Add recipe', 'Rezept hinzufügen'),
+  'add_recipe_intro': (
+    'Take what is nearest. You look over it once before anything is saved.',
+    'Nimm, was gerade am nächsten liegt. Du schaust einmal drüber, bevor etwas gespeichert wird.',
+  ),
+  'add_recipe_text': (
+    'Type, paste or dictate',
+    'Tippen, einfügen oder diktieren',
+  ),
+  'add_recipe_text_body': (
+    'Write or speak the recipe; title, ingredients and steps are read from it.',
+    'Schreib oder sprich das Rezept; Titel, Zutaten und Schritte werden daraus gelesen.',
+  ),
+  'add_recipe_photo': ('Photo or screenshot', 'Foto oder Screenshot'),
+  'add_recipe_photo_body': (
+    'Printed text is read on this device. The picture stays private.',
+    'Gedruckter Text wird auf diesem Gerät gelesen. Das Bild bleibt privat.',
+  ),
+  'add_recipe_link': ('From a website', 'Von einer Webseite'),
+  'add_recipe_link_body': (
+    'Hand over a link; the source stays linked.',
+    'Gib einen Link an; die Quelle bleibt verlinkt.',
+  ),
+  'add_recipe_empty': ('Start empty', 'Leer anfangen'),
+  'add_recipe_empty_body': (
+    'Fill in the form yourself.',
+    'Füll das Formular selbst aus.',
+  ),
+  'add_recipe_text_field': ('Recipe text', 'Rezepttext'),
+  'add_recipe_text_hint': (
+    'One ingredient per line, for example "200 g flour".',
+    'Eine Zutat pro Zeile, zum Beispiel „200 g Mehl“.',
+  ),
+  'add_recipe_text_empty': (
+    'What is read from your text appears here.',
+    'Hier erscheint, was aus deinem Text gelesen wird.',
+  ),
+  'add_recipe_preview': ('Read from your text', 'Aus deinem Text gelesen'),
+  'add_recipe_no_title': ('No title found yet', 'Noch kein Titel gefunden'),
+  'add_recipe_no_servings': (
+    'Servings not found; you enter them in the review.',
+    'Portionen nicht gefunden; du trägst sie in der Durchsicht ein.',
+  ),
+  'add_recipe_amount_open': ('amount not clear', 'Menge nicht eindeutig'),
+  'add_recipe_known': ('ingredient found', 'Zutat gefunden'),
+  'add_recipe_choose': (
+    'you choose the ingredient in the review',
+    'du wählst die Zutat in der Durchsicht',
+  ),
+  'add_recipe_no_catalogue': (
+    'The ingredient list could not be loaded. You choose every ingredient in the review.',
+    'Die Zutatenliste konnte nicht geladen werden. Du wählst jede Zutat in der Durchsicht.',
+  ),
+  'add_recipe_too_long': (
+    'A recipe holds at most 100 ingredients and 100 steps. Shorten the text.',
+    'Ein Rezept fasst höchstens 100 Zutaten und 100 Schritte. Kürze den Text.',
+  ),
+  'add_recipe_lines_help': (
+    'These are your ingredient lines as written. Tap a line to choose its ingredient, or remove a line that is not an ingredient. Nothing similar is filled in for you.',
+    'Das sind deine Zutatenzeilen wie geschrieben. Tippe eine Zeile an, um ihre Zutat zu wählen, oder entferne eine Zeile, die keine Zutat ist. Es wird nichts Ähnliches für dich eingesetzt.',
+  ),
+  'add_recipe_drop_line': ('Remove this line', 'Diese Zeile entfernen'),
   'dictate': ('Dictate', 'Diktieren'),
   'dictation_model_title': (
     'Speech recognition on this phone',

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../connection/nextcloud.dart';
 import '../content/api.dart';
 import '../capture/import.dart';
+import '../capture/recipe_text.dart';
 import 'common.dart';
 import 'content_common.dart';
 import 'ingredient_picker.dart';
@@ -66,10 +67,20 @@ Future<List<String>?> chooseReferences(
 );
 
 class RecipeEditor extends StatefulWidget {
-  const RecipeEditor(this.api, {super.key, this.record, this.importSession});
+  const RecipeEditor(
+    this.api, {
+    super.key,
+    this.record,
+    this.importSession,
+    this.text,
+  });
   final HouseholdApi api;
   final Json? record;
   final ImportSession? importSession;
+
+  /// A recipe read from typed, pasted or dictated text (F42): the household's own recipe, with
+  /// every original ingredient line kept in view until it is identified or dropped.
+  final TextSeed? text;
   @override
   State<RecipeEditor> createState() => _RecipeEditorState();
 }
@@ -103,12 +114,21 @@ class _RecipeEditorState extends State<RecipeEditor> {
     });
   }
 
-  bool get sourceMapped =>
-      importing == null ||
-      List.generate(
-        (importing!.original['ingredients'] as List).length,
-        (i) => 'line-import-$i',
-      ).every((id) => ingredients.any((line) => line['id'] == id));
+  List<String> get sourceLines => importing != null
+      ? List<String>.from(importing!.original['ingredients'] as List)
+      : [
+          for (final line in widget.text?.source ?? const <TextIngredient>[])
+            line.raw,
+        ];
+  String get sourcePrefix => importing != null ? 'line-import-' : 'line-text-';
+
+  /// Original text lines the cook removed on purpose; an import keeps every line.
+  final Set<int> dropped = {};
+  bool mapped(int i) => ingredients.any((l) => l['id'] == '$sourcePrefix$i');
+  bool get sourceMapped => List.generate(
+    sourceLines.length,
+    (i) => i,
+  ).every((i) => dropped.contains(i) || mapped(i));
   final Set<String> expanded = {};
   String get language => widget.api.controller.language;
   List<Json> get parts => objects(recipe['parts'] ?? []);
@@ -117,8 +137,11 @@ class _RecipeEditorState extends State<RecipeEditor> {
   @override
   void initState() {
     super.initState();
+    dirty = widget.text != null;
     recipe = importing != null
         ? clone(importing!.seed())
+        : widget.text != null
+        ? clone(widget.text!.recipe)
         : widget.record == null
         ? {
             'title': '',
@@ -301,7 +324,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
       appBar: AppBar(
         title: Text(
           context.t(
-            importing != null
+            importing != null || widget.text != null
                 ? 'capture_review'
                 : widget.record == null
                 ? 'new_recipe'
@@ -364,31 +387,38 @@ class _RecipeEditorState extends State<RecipeEditor> {
                         importing!.original,
                       ),
                       if (draftError != null) Note(context.t(draftError!)),
-                      for (
-                        var i = 0;
-                        i < (importing!.original['ingredients'] as List).length;
-                        i++
-                      )
+                    ],
+                    if (widget.text != null && sourceLines.isNotEmpty)
+                      Note(context.t('add_recipe_lines_help')),
+                    for (var i = 0; i < sourceLines.length; i++)
+                      if (!dropped.contains(i))
                         ListTile(
+                          key: Key('source_line_$i'),
                           contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            (importing!.original['ingredients'] as List)[i]
-                                as String,
-                          ),
+                          title: Text(sourceLines[i]),
                           leading: Icon(
-                            ingredients.any((l) => l['id'] == 'line-import-$i')
+                            mapped(i)
                                 ? Icons.check_circle_outline
                                 : Icons.link_off,
                           ),
                           subtitle: Text(
                             context.t(
-                              ingredients.any(
-                                    (l) => l['id'] == 'line-import-$i',
-                                  )
-                                  ? 'capture_mapped'
-                                  : 'capture_map',
+                              mapped(i) ? 'capture_mapped' : 'capture_map',
                             ),
                           ),
+                          trailing: widget.text == null
+                              ? null
+                              : IconButton(
+                                  tooltip: context.t('add_recipe_drop_line'),
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () => change(() {
+                                    dropped.add(i);
+                                    (recipe['lines'] as List).removeWhere(
+                                      (l) =>
+                                          object(l)['id'] == '$sourcePrefix$i',
+                                    );
+                                  }),
+                                ),
                           onTap: () async {
                             final item = await pickIngredient(
                               context,
@@ -397,17 +427,26 @@ class _RecipeEditorState extends State<RecipeEditor> {
                             );
                             if (item == null || !mounted) return;
                             await load();
-                            final q = metricSuggestion(
-                              (importing!.original['ingredients'] as List)[i]
-                                  as String,
-                              importing!.original['language'] as String?,
-                            );
+                            final read =
+                                widget.text?.source[i] ??
+                                (importing!.captured
+                                    ? parseIngredientLine(
+                                        sourceLines[i],
+                                        importing!.language,
+                                      )
+                                    : null);
+                            final q = read != null
+                                ? {'amount': read.amount, 'unit': read.unit}
+                                : metricSuggestion(
+                                    sourceLines[i],
+                                    importing!.original['language'] as String?,
+                                  );
                             change(() {
                               (recipe['lines'] as List).removeWhere(
-                                (l) => object(l)['id'] == 'line-import-$i',
+                                (l) => object(l)['id'] == '$sourcePrefix$i',
                               );
                               (recipe['lines'] as List).add({
-                                'id': 'line-import-$i',
+                                'id': '$sourcePrefix$i',
                                 'ingredient_id': item['id'],
                                 'quantity': {
                                   'amount': inputDecimal(
@@ -420,7 +459,6 @@ class _RecipeEditorState extends State<RecipeEditor> {
                             });
                           },
                         ),
-                    ],
                     EditText(
                       'title',
                       recipe['title'] as String,
@@ -598,14 +636,11 @@ class _RecipeEditorState extends State<RecipeEditor> {
       key: ValueKey(id),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (importing != null && id.startsWith('line-import-'))
+        if (sourceLines.isNotEmpty && id.startsWith(sourcePrefix))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              (importing!.original['ingredients'] as List)[int.parse(
-                    id.substring(12),
-                  )]
-                  as String,
+              sourceLines[int.parse(id.substring(sourcePrefix.length))],
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

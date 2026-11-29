@@ -2,8 +2,8 @@ const captureMessages = <String, (String, String)>{
   'capture_zoom': ('Open original image', 'Originalbild öffnen'),
   'capture_assign': ('Assign recognized lines', 'Erkannte Zeilen zuordnen'),
   'capture_assign_help': (
-    'Use + to assign original lines to title, ingredients or instructions. Unassigned text stays in the original source. Quantities and ingredient identities are reviewed next.',
-    'Ordne Originalzeilen mit + dem Titel, den Zutaten oder Schritten zu. Nicht zugeordneter Text bleibt in der Originalquelle. Mengen und Zutatenidentitäten prüfst du anschließend.',
+    'The lines are pre-assigned to title, ingredients and steps by fixed rules. Check them and correct a line with its button. Unassigned text stays in the original source. Quantities and ingredient identities are reviewed next.',
+    'Die Zeilen sind nach festen Regeln dem Titel, den Zutaten und den Schritten zugeordnet. Prüfe sie und korrigiere eine Zeile über ihren Knopf. Nicht zugeordneter Text bleibt in der Originalquelle. Mengen und Zutatenidentitäten prüfst du anschließend.',
   ),
   'capture_unused': ('Original only', 'Nur im Original'),
   "capture_import": ("Import recipe", "Rezept importieren"),

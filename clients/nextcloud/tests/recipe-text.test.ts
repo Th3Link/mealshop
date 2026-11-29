@@ -11,6 +11,8 @@ import { ingredientSchema } from '../src/contracts'
 import { conversionsSchema } from '../src/quantity-api'
 import catalogueData from '../../../data/catalogue.json'
 import conversionData from '../../../data/conversions.json'
+import vectors from '../../../tests/recipe-text/vectors.json'
+import { foldSearch } from '../src/ingredient-search'
 
 const catalogue = { ingredients: z.array(ingredientSchema).parse(catalogueData.ingredients) }
 const conversions = conversionsSchema.parse(conversionData)
@@ -116,5 +118,23 @@ describe('recipe text is read exactly or left for review', () => {
     if (sole) expect(lines[0]?.evidence).toEqual(entry.evidence)
     expect(lines[1]).toMatchObject({ ingredient_id: '', evidence: null, unit: 'ml' })
     expect(Object.values(sourceLines)).toEqual(['source line', '200 ml synthetic'])
+  })
+})
+
+describe('shared vectors with the Flutter reader (F42 AC2)', () => {
+  const language = (value: string) => (value === 'de' ? 'de' : 'en')
+  it('reads amounts, lines and recipes exactly as recorded', () => {
+    for (const v of vectors.amounts)
+      expect(exactAmount(v.text, language(v.language)), v.text).toBe(v.amount)
+    for (const { language: l, ...line } of vectors.lines)
+      expect(parseIngredientLine(line.raw, language(l))).toEqual(line)
+    for (const v of vectors.recipes)
+      expect(parseRecipeText(v.text, language(v.language))).toEqual(v.recipe)
+  })
+  it('identifies ingredients exactly as recorded', () => {
+    for (const v of vectors.folds) expect(foldSearch(v.text)).toBe(v.folded)
+    // The reader uses only the name, alias, translation and archive fields listed in the vectors.
+    const items = vectors.ingredients as unknown as Parameters<typeof matchIngredient>[1]
+    for (const v of vectors.matches) expect(matchIngredient(v.name, items), v.name).toBe(v.id)
   })
 })

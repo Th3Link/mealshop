@@ -9,7 +9,7 @@ import 'messages.dart';
 import 'recipe_editor.dart';
 import 'sharing.dart';
 import 'cooking.dart';
-import 'recipe_import.dart';
+import 'add_recipe.dart';
 import '../capture/device.dart';
 import 'cooking_scope.dart';
 import 'cooking_setup.dart';
@@ -29,10 +29,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     floatingActionButton: widget.api.writable
         ? FloatingActionButton.extended(
             onPressed: () async {
-              final id = await openPage<String>(
-                context,
-                RecipeEditor(widget.api),
-              );
+              final id = await openPage<String>(context, AddRecipe(widget.api));
               if (!context.mounted) return;
               setState(() => version++);
               if (id != null) {
@@ -40,33 +37,11 @@ class _RecipesScreenState extends State<RecipesScreen> {
               }
             },
             icon: const Icon(Icons.add),
-            label: Text(context.t('new_recipe')),
+            label: Text(context.t('add_recipe')),
           )
         : null,
     body: Column(
       children: [
-        if (widget.api.writable)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextButton.icon(
-                icon: const Icon(Icons.download_outlined),
-                label: Text(context.t('capture_import')),
-                onPressed: () async {
-                  final id = await openPage<String>(
-                    context,
-                    RecipeImport(widget.api),
-                  );
-                  if (!context.mounted) return;
-                  setState(() => version++);
-                  if (id != null) {
-                    await openPage<void>(context, RecipeDetail(widget.api, id));
-                  }
-                },
-              ),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(

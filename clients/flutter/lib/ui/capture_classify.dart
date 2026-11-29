@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../capture/import.dart';
+import '../capture/recipe_text.dart';
 import '../connection/nextcloud.dart';
 import 'messages.dart';
 
-/// Users classify the exact OCR lines. No ingredient, amount or semantic inference.
+/// The recognised lines are pre-assigned by the deterministic recipe-text reader (F42 AC2) and
+/// corrected by the cook. Headings stay with the original only; nothing is reworded.
 class CaptureClassify extends StatefulWidget {
   const CaptureClassify(this.text, {super.key});
   final String text;
@@ -15,14 +17,24 @@ class CaptureClassify extends StatefulWidget {
 class _CaptureClassifyState extends State<CaptureClassify> {
   late final List<String> lines;
   final Map<int, String> roles = {};
+  int? servings;
   @override
   void initState() {
     super.initState();
-    lines = widget.text.split('\n').where((s) => s.trim().isNotEmpty).toList();
+    final read = readLines(widget.text);
+    lines = [for (final item in read) item.line];
+    for (final (i, item) in read.indexed) {
+      if (const ['title', 'ingredients', 'steps'].contains(item.role)) {
+        roles[i] = item.role;
+      } else if (item.role == 'servings') {
+        servings = i;
+      }
+    }
   }
 
   Json get candidate => {
     ...blankCandidate(),
+    'yield_text': servings == null ? null : lines[servings!],
     'title': roles.entries
         .where((e) => e.value == 'title')
         .map((e) => lines[e.key])
@@ -50,7 +62,11 @@ class _CaptureClassifyState extends State<CaptureClassify> {
             itemCount: lines.length,
             itemBuilder: (context, i) => ListTile(
               title: Text(lines[i]),
-              subtitle: Text(context.t(roles[i] ?? 'capture_unused')),
+              subtitle: Text(
+                context.t(
+                  roles[i] ?? (i == servings ? 'servings' : 'capture_unused'),
+                ),
+              ),
               trailing: PopupMenuButton<String>(
                 tooltip: context.t('capture_assign'),
                 icon: Icon(
@@ -66,6 +82,7 @@ class _CaptureClassifyState extends State<CaptureClassify> {
                     PopupMenuItem(value: role, child: Text(context.t(role))),
                 ],
                 onSelected: (role) => setState(() {
+                  if (i == servings) servings = null;
                   if (role == 'title') {
                     roles.removeWhere((_, v) => v == 'title');
                   }
