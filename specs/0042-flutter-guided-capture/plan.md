@@ -33,8 +33,8 @@ download a model.
 
 ## Customer decisions
 
-Open: FL-SPEECH (keep both models, or only one) and FL-MIRROR (host the models on the
-customer's server instead of the upstream) — defaults: both, upstream.
-
+Open: FL-MIRROR (host the models on the customer's server instead of the upstream) — default:
+upstream.
 
 Answered 2026-11-28: FL-MODELS — B, fetched once after explicit consent (adrs D3).
+Answered 2026-11-29: FL-SPEECH — A, both speech models stay on offer (ADR 0046).
