@@ -29,8 +29,9 @@ One on-device inference runtime should serve both speech and handwriting if poss
 Bundling keeps first use offline but grows every APK; fetching needs a pinned, checksummed
 source, explicit consent, resumable download and a place to host or mirror the files.
 Decision: fetch after consent. The speech model is pinned to an immutable upstream revision and
-can be removed under More → Privacy (ADR 0046). Still open: a mirror on the customer's server
-(FL-MIRROR).
+can be removed under More → Privacy (ADR 0046). The customer decided to serve the files from
+their own server (FL-MIRROR B, 2026-11-29); the app switches once its address is known and
+keeps the same checksums.
 
 ## D4 — One recipe-text reader for two clients (proposed)
 
