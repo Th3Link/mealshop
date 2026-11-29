@@ -55,6 +55,76 @@ impl Entry {
             && !self.notes.chars().any(|c| c.is_control() && c != '\n')
     }
 }
+/// A person's own coarse eating intention with optional exact weights (ADR 0043).
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Goal {
+    pub intention: Intention,
+    #[serde(default)]
+    pub weight: Option<Weight>,
+    #[serde(default)]
+    pub weight_measured_on: Option<String>,
+    #[serde(default)]
+    pub target: Option<Weight>,
+    pub consent: Consent,
+}
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Intention {
+    Balanced,
+    Lose,
+    Gain,
+    Keep,
+}
+/// The amount exactly as entered: one to three digits and at most two decimals, never a float.
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Weight {
+    pub amount: String,
+    pub unit: MassUnit,
+}
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MassUnit {
+    Kg,
+    Lb,
+}
+/// Which confirmation wording the person accepted, in which language and on which day.
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Consent {
+    pub wording: u32,
+    pub language: String,
+    pub given_on: String,
+}
+fn date(value: &str) -> bool {
+    value.len() == 10 && value.parse::<jiff::civil::Date>().is_ok()
+}
+impl Weight {
+    pub fn valid(&self) -> bool {
+        let (whole, fraction) = self
+            .amount
+            .split_once('.')
+            .map_or((self.amount.as_str(), None), |(w, f)| (w, Some(f)));
+        let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        digits(whole)
+            && whole.len() <= 3
+            && (whole.len() == 1 || !whole.starts_with('0'))
+            && fraction.is_none_or(|f| digits(f) && f.len() <= 2)
+            && self.amount.bytes().any(|b| (b'1'..=b'9').contains(&b))
+    }
+}
+impl Goal {
+    pub fn valid(&self) -> bool {
+        self.weight.as_ref().is_none_or(Weight::valid)
+            && self.target.as_ref().is_none_or(Weight::valid)
+            && self.weight.is_some() == self.weight_measured_on.is_some()
+            && self.weight_measured_on.as_deref().is_none_or(date)
+            && self.consent.wording > 0
+            && matches!(self.consent.language.as_str(), "en" | "de")
+            && date(&self.consent.given_on)
+    }
+}
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Person {
@@ -63,6 +133,8 @@ pub(crate) struct Person {
     pub revision: u64,
     pub grants: BTreeMap<String, Grant>,
     pub entries: BTreeMap<String, Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Goal>,
 }
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -96,6 +168,7 @@ impl Private {
                     revision: 0,
                     grants: BTreeMap::new(),
                     entries: BTreeMap::new(),
+                    goal: None,
                 },
             );
         }
@@ -117,6 +190,7 @@ impl Private {
                     && p.grants.keys().all(|u| crate::membership::valid_user(u))
                     && p.entries.len() <= 1000
                     && p.entries.iter().all(|(id, e)| entry_id(id) && e.valid())
+                    && p.goal.as_ref().is_none_or(Goal::valid)
             })
     }
 }

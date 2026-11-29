@@ -173,8 +173,10 @@ F41 records the customer's request of 2026-11-28 for an on-device app without vi
 a skippable start assistant for people, goals and dislikes, a ranked dish calibration as the
 starting point for suggestions, and recorded consent for public recipe sharing. F42 records the
 guided Add-recipe assistant with on-device text recognition, handwriting and dictation using
-embeddable open models. Numbers F39/F40 are used by parallel Nextcloud work. Only F41 slice 1 is
-implemented; everything else is specified, not delivered. N01/N03/N04/N05/N06/N09 apply; see
+embeddable open models. Numbers F39/F40 are used by parallel Nextcloud work. F41 delivers the
+invisible household, the start assistant, an optional protected goal with exact weights (ADR 0043),
+the sharing question and a privacy summary; dish calibration, dictation and all of F42 are
+specified, not delivered. N01/N03/N04/N05/N06/N09 apply; see
 [F41](../specs/0041-flutter-guided-onboarding/specification.md) and
 [F42](../specs/0042-flutter-guided-capture/specification.md).
 

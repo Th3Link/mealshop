@@ -1,4 +1,4 @@
-use super::state::{Entry, Grant, Permission, Person, entry_id};
+use super::state::{Entry, Goal, Grant, Permission, Person, entry_id};
 use crate::household::{self, Authority, Shared, Store};
 use axum::{
     Extension, Json, Router,
@@ -35,6 +35,10 @@ pub(crate) fn routes() -> Router<Shared> {
         .route(
             "/api/household/people/{person}/activity",
             get(list).delete(clear),
+        )
+        .route(
+            "/api/household/people/{person}/activity/goal",
+            get(read_goal).put(save_goal).delete(remove_goal),
         )
         .route(
             "/api/household/people/{person}/activity/{entry}",
@@ -243,6 +247,7 @@ async fn export(
         let person = permitted(store, &id, &actor, false)?;
         let mut value = view(person, &id, &actor);
         value["entries"] = json!(person.entries);
+        value["goal"] = json!(person.goal);
         Ok(value)
     })
     .await
@@ -382,4 +387,88 @@ async fn clear(
     b: Result<Json<Guard>, JsonRejection>,
 ) -> Response {
     delete(state, headers, authority, id, None, b).await
+}
+async fn read_goal(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    authority: Option<Extension<Authority>>,
+    Path(id): Path<String>,
+) -> Response {
+    access(state, headers, authority, move |store, actor| {
+        let person = permitted(store, &id, &actor, false)?;
+        let mut value = view(person, &id, &actor);
+        value["goal"] = json!(person.goal);
+        Ok(value)
+    })
+    .await
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GoalInput {
+    expected_generation: u64,
+    expected_access_revision: u64,
+    expected_revision: u64,
+    goal: Goal,
+}
+/// Replaces (`Some`) or erases (`None`) the goal; activity entries are never touched.
+fn write_goal(
+    store: &mut Store,
+    actor: &Authority,
+    id: &str,
+    expected: &Guard,
+    goal: Option<Goal>,
+) -> Result<Value, &'static str> {
+    guard(permitted(store, id, actor, true)?, expected)?;
+    if goal.as_ref().is_some_and(|goal| !goal.valid()) {
+        return Err("invalid_person_goal");
+    }
+    let mut private = store.private.clone();
+    let person = private
+        .people
+        .get_mut(id)
+        .ok_or("person_activity_access_required")?;
+    person.goal = goal;
+    person.revision = person
+        .revision
+        .checked_add(1)
+        .ok_or("person_activity_capacity")?;
+    let mut value = view(person, id, actor);
+    value["goal"] = json!(person.goal);
+    store.publish(store.data.clone(), private)?;
+    Ok(value)
+}
+async fn save_goal(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    authority: Option<Extension<Authority>>,
+    Path(id): Path<String>,
+    body: Result<Json<GoalInput>, JsonRejection>,
+) -> Response {
+    let Ok(Json(input)) = body else {
+        return error("invalid_person_goal");
+    };
+    access(state, headers, authority, move |store, actor| {
+        let expected = Guard {
+            generation: input.expected_generation,
+            access_revision: input.expected_access_revision,
+            revision: input.expected_revision,
+        };
+        write_goal(store, &actor, &id, &expected, Some(input.goal))
+    })
+    .await
+}
+async fn remove_goal(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    authority: Option<Extension<Authority>>,
+    Path(id): Path<String>,
+    body: Result<Json<Guard>, JsonRejection>,
+) -> Response {
+    let Ok(Json(input)) = body else {
+        return error("invalid_person_goal");
+    };
+    access(state, headers, authority, move |store, actor| {
+        write_goal(store, &actor, &id, &input, None)
+    })
+    .await
 }

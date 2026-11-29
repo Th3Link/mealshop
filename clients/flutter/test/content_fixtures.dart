@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mealshop/connection/nextcloud.dart';
+import 'package:mealshop/content/api.dart' show objects;
 import 'package:mealshop/shopping/controller.dart';
 
 import 'fixtures.dart';
@@ -142,6 +143,11 @@ class ContentFixture {
     'total': 0,
     'entries': <Json>[],
   };
+
+  /// People whose protected goal this account may edit, and the saved goals.
+  final Set<String> goalAccess = {};
+  final Map<String, Json> goals = {};
+  int goalRevision = 0;
   Future<void> start({String language = 'en', String role = 'owner'}) async {
     controller = ShoppingController(
       Nextcloud(
@@ -172,6 +178,63 @@ class ContentFixture {
             value = foods;
           } else if (path.endsWith('/conversions')) {
             value = {'entries': <Json>[]};
+          } else if (path.endsWith('/people/access')) {
+            value = {
+              'version': 1,
+              'people': [
+                for (final m in objects(people['members']))
+                  {
+                    'person_id': m['id'],
+                    'generation': 1,
+                    'access_revision': goalAccess.contains(m['id']) ? 1 : 0,
+                    'can_read': goalAccess.contains(m['id']),
+                    'can_edit': goalAccess.contains(m['id']),
+                    'can_manage': role == 'owner',
+                  },
+              ],
+            };
+          } else if (path.endsWith('/activity/access')) {
+            final id = path.split('/')[path.split('/').length - 3];
+            if (request.method == 'PUT') {
+              final body = object(jsonDecode(request.body));
+              if (body['confirm_self_access'] != true) {
+                return http.Response(
+                  jsonEncode({
+                    'code': 'person_self_grant_confirmation_required',
+                  }),
+                  422,
+                );
+              }
+              goalAccess.add(id);
+            }
+            value = {
+              'generation': 1,
+              'access_revision': goalAccess.contains(id) ? 1 : 0,
+              'grants': <Json>[],
+              'accounts': {'alice': 'owner'},
+            };
+          } else if (path.endsWith('/activity/goal')) {
+            final id = path.split('/')[path.split('/').length - 3];
+            if (!goalAccess.contains(id)) {
+              return http.Response(
+                jsonEncode({'code': 'person_activity_access_required'}),
+                403,
+              );
+            }
+            if (request.method == 'PUT') {
+              goals[id] = object(object(jsonDecode(request.body))['goal']);
+              goalRevision++;
+            } else if (request.method == 'DELETE') {
+              goals.remove(id);
+              goalRevision++;
+            }
+            value = {
+              'generation': 1,
+              'access_revision': 1,
+              'revision': goalRevision,
+              'can_edit': true,
+              'goal': goals[id],
+            };
           } else if (path.contains('/people/') && path.endsWith('/activity')) {
             if (activityDenied) {
               return http.Response(

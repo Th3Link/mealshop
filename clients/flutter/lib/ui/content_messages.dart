@@ -399,4 +399,128 @@ const contentMessages = <String, (String, String)>{
   "allergen_crustacean": ("Crustaceans", "Krebstiere"),
   "allergen_mollusc": ("Molluscs", "Weichtiere"),
   "allergen_sulphites": ("Sulphites", "Sulfite"),
+  'goal': ('Goal', 'Ziel'),
+  'goal_body': (
+    'Optional: what would you like your eating to do for you? A rough direction is enough.',
+    'Optional: Was soll dein Essen für dich tun? Eine grobe Richtung genügt.',
+  ),
+  'goal_private': (
+    'Goal and weight are protected like activities: only accounts with explicit access can read them. They are never shared.',
+    'Ziel und Gewicht sind wie Aktivitäten geschützt: Nur Konten mit ausdrücklichem Zugriff können sie lesen. Sie werden nie geteilt.',
+  ),
+  'goal_allow_body': (
+    'Nobody can read or enter a goal for this person yet. You can give yourself access now; you can change it later under Activities → Access.',
+    'Für diese Person kann noch niemand ein Ziel lesen oder eintragen. Du kannst dir jetzt Zugriff geben und ihn später unter Aktivitäten → Zugriff ändern.',
+  ),
+  'goal_allow': ('Give me access', 'Mir Zugriff geben'),
+  'goal_owner_needed': (
+    'You have no access to this person\'s goal. A household owner can grant it under Activities → Access.',
+    'Du hast keinen Zugriff auf das Ziel dieser Person. Eine Haushaltsleitung kann ihn unter Aktivitäten → Zugriff geben.',
+  ),
+  'goal_none': ('No goal', 'Kein Ziel'),
+  'goal_balanced': ('Eat more balanced', 'Ausgewogener essen'),
+  'goal_lose': ('Lose weight', 'Abnehmen'),
+  'goal_gain': ('Gain weight', 'Zunehmen'),
+  'goal_keep': ('Keep my weight', 'Gewicht halten'),
+  'goal_weight_optional': (
+    'Weight is optional. Leave the fields empty if you prefer.',
+    'Gewicht ist freiwillig. Lass die Felder leer, wenn du magst.',
+  ),
+  'goal_weight': ('Current weight', 'Aktuelles Gewicht'),
+  'goal_target': ('Target weight', 'Zielgewicht'),
+  'goal_unit': ('Unit', 'Einheit'),
+  'goal_weight_invalid': (
+    'Enter a weight such as 72.5 (at most two decimals).',
+    'Gib ein Gewicht wie 72,5 ein (höchstens zwei Nachkommastellen).',
+  ),
+  'goal_no_claim': (
+    'Mealshop saves exactly what you enter. It derives no calorie target, diet plan or health advice from it, and suggestions do not use it yet.',
+    'Mealshop speichert genau das, was du eingibst. Daraus wird kein Kalorienziel, kein Diätplan und kein Gesundheitsrat abgeleitet, und Vorschläge nutzen es noch nicht.',
+  ),
+  'goal_delete': ('Delete goal and weight', 'Ziel und Gewicht löschen'),
+  'health_confirm': (
+    'I agree that this health-related information is saved for this person.',
+    'Ich bin einverstanden, dass diese gesundheitsbezogenen Angaben für diese Person gespeichert werden.',
+  ),
+  'health_confirm_required': (
+    'Please confirm on the last step that the allergy and intolerance entries may be saved.',
+    'Bitte bestätige im letzten Schritt, dass die Angaben zu Allergien und Unverträglichkeiten gespeichert werden dürfen.',
+  ),
+  'health_confirmed': ('Agreement given on', 'Einverständnis gegeben am'),
+  'invalid_person_goal': (
+    'This goal could not be saved. Check the weights.',
+    'Dieses Ziel konnte nicht gespeichert werden. Prüfe die Gewichte.',
+  ),
+  'privacy_page': ('Privacy', 'Datenschutz'),
+  'privacy_caption': (
+    'Where your data is, backups, sharing, erasing.',
+    'Wo deine Daten liegen, Sicherungen, Teilen, Löschen.',
+  ),
+  'privacy_device_title': ('On this device', 'Auf diesem Gerät'),
+  'privacy_device': (
+    'People, rules, recipes, plans, shopping and stock are saved only on this device. On-device mode has no account and sends none of it to a server.',
+    'Personen, Regeln, Rezepte, Pläne, Einkauf und Vorrat werden nur auf diesem Gerät gespeichert. Der lokale Modus hat kein Konto und sendet nichts davon an einen Server.',
+  ),
+  'privacy_connected_title': ('On your Nextcloud', 'In deiner Nextcloud'),
+  'privacy_connected': (
+    'Your data is saved in the Nextcloud you connected. This device keeps a protected copy of what it needs offline.',
+    'Deine Daten liegen in der verbundenen Nextcloud. Dieses Gerät hält eine geschützte Kopie dessen, was es offline braucht.',
+  ),
+  'privacy_health_title': (
+    'Health-related entries',
+    'Gesundheitsbezogene Angaben',
+  ),
+  'privacy_health': (
+    'Allergies, intolerances, goals and weight are health data. They are saved only after you confirm them. Goals, weight and activities can be read only by accounts with explicit access for that person.',
+    'Allergien, Unverträglichkeiten, Ziele und Gewicht sind Gesundheitsdaten. Sie werden erst nach deiner Bestätigung gespeichert. Ziele, Gewicht und Aktivitäten können nur Konten mit ausdrücklichem Zugriff auf diese Person lesen.',
+  ),
+  'privacy_backup_title': ('Backups', 'Sicherungen'),
+  'privacy_backup': (
+    'A backup is one encrypted file with all local data, including people and health-related entries. Anyone with the file and its passphrase can read it. Mealshop never uploads it.',
+    'Eine Sicherung ist eine verschlüsselte Datei mit allen lokalen Daten, auch Personen und gesundheitsbezogenen Angaben. Wer Datei und Passphrase hat, kann sie lesen. Mealshop lädt sie nie hoch.',
+  ),
+  'privacy_erase_title': ('Export and erase', 'Exportieren und löschen'),
+  'privacy_erase': (
+    'Export: create a backup under More. Erase one person under People, a goal on its page, activities on theirs. Erase everything: clear this app\'s storage in the Android settings or uninstall it. Backup files you saved elsewhere stay there until you delete them.',
+    'Exportieren: Lege unter Mehr eine Sicherung an. Eine Person löschst du unter Personen, ein Ziel auf dessen Seite, Aktivitäten auf ihrer. Alles löschen: Lösche den Speicher dieser App in den Android-Einstellungen oder deinstalliere sie. Sicherungsdateien, die du woanders abgelegt hast, bleiben dort, bis du sie löschst.',
+  ),
+  'privacy_erase_connected_title': (
+    'Export and erase',
+    'Exportieren und löschen',
+  ),
+  'privacy_erase_connected': (
+    'Erase one person under People, a goal on its page, activities on theirs. The household data itself is managed in your Nextcloud; disconnecting removes the copy on this device.',
+    'Eine Person löschst du unter Personen, ein Ziel auf dessen Seite, Aktivitäten auf ihrer. Die Haushaltsdaten selbst werden in deiner Nextcloud verwaltet; beim Trennen wird die Kopie auf diesem Gerät entfernt.',
+  ),
+  'sharing_consent': ('Sharing recipes publicly', 'Rezepte öffentlich teilen'),
+  'sharing_consent_question': (
+    'May your own recipes be shared publicly?',
+    'Dürfen deine eigenen Rezepte öffentlich geteilt werden?',
+  ),
+  'sharing_consent_what': (
+    'If you agree, recipes you wrote yourself can later be offered to the public Mealshop recipe collection: title, ingredients, steps and tags, without your name. Before a recipe is published you are asked again for that recipe.',
+    'Wenn du zustimmst, können selbst geschriebene Rezepte später der öffentlichen Mealshop-Rezeptsammlung angeboten werden: Titel, Zutaten, Schritte und Schlagworte, ohne deinen Namen. Vor jeder Veröffentlichung wirst du für dieses Rezept noch einmal gefragt.',
+  ),
+  'sharing_consent_never': (
+    'Never shared: people, allergies, goals, weight, plans, shopping, stock, and recipes you imported or photographed.',
+    'Nie geteilt werden: Personen, Allergien, Ziele, Gewicht, Pläne, Einkauf, Vorrat sowie importierte oder fotografierte Rezepte.',
+  ),
+  'sharing_consent_not_yet': (
+    'Sharing is not available yet. Nothing is sent.',
+    'Teilen ist noch nicht verfügbar. Es wird nichts gesendet.',
+  ),
+  'sharing_consent_revoke': (
+    'You can change your answer at any time under More → Privacy.',
+    'Du kannst deine Antwort jederzeit unter Mehr → Datenschutz ändern.',
+  ),
+  'sharing_no': ('Do not share', 'Nicht teilen'),
+  'sharing_yes': ('I agree', 'Ich stimme zu'),
+  'sharing_undecided': (
+    'Not answered – nothing is shared',
+    'Nicht beantwortet – es wird nichts geteilt',
+  ),
+  'sharing_agreed': ('You agreed', 'Du hast zugestimmt'),
+  'sharing_declined': ('You declined', 'Du hast abgelehnt'),
+  'sharing_change': ('Change or withdraw', 'Ändern oder widerrufen'),
+  'sharing_ask': ('Answer the question', 'Frage beantworten'),
 };

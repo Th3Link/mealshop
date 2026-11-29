@@ -28,23 +28,31 @@ items). Ranking uses it as a prior next to, never instead of, observed history; 
 filter first. Recalibration replaces the set. No new learning framework. Needs a compatible
 versioned profile extension in the Rust core and its own ADR in `docs/adr/` when accepted.
 
-## D3 — Consent records (proposed)
+## D3 — Consent records (accepted with slice 4, 2026-11-29)
 
-Proposal: a device-local consent record per purpose (`public_recipe_sharing`, `health_data`)
-with decision, timestamp, wording version and language; revocation is a new record, not an edit.
-Included in backups. Transmitted nowhere. The exchange session defines what a later upload needs
-(identity, licence, access control); this record alone never authorizes an upload of imported or
-photographed content.
+Context: the customer wants a general, GDPR-conformant agreement to public recipe sharing in the
+assistant, while the exchange with the recipe server cannot be used by the app yet.
 
-## D4 — Goal and weight data (decided: FL-GOALS C, 2026-11-28)
+Alternatives: a consent record in the core and its backups (a restored backup would then carry an
+agreement onto another device without anyone being asked there); a device-local record.
 
-F35 kept weight and medical fields out pending an access and retention decision. Health data is a
-special category under GDPR Art. 9 and needs explicit consent, minimization, export and erasure.
-Decision: coarse goal plus optional weight and target weight in on-device and connected mode.
-Consequence: the server stores health data, so the slice needs a cross-cutting ADR before code:
-a private per-person record beside activities with the same explicit grants (no automatic owner
-access), consent record, export, separate erasure, backup inclusion, exact decimal weight with
-unit and date, and no derived calorie or health claim. Never part of sharing or federation.
+Decision: the public-sharing decision is a device-local, append-only list in the app's protected
+state: agreed or not, UTC time, wording version, language. Withdrawing adds a record; nothing is
+edited. No record means no agreement. It is not part of a backup and is cleared with the local
+session or a restore, after which the question simply counts as unanswered. It is transmitted
+nowhere and authorizes no upload by itself: an upload additionally needs the per-recipe
+confirmation the recipe server requires and never includes imported or photographed recipes.
+The health-data confirmation is different: it is stored with the goal it covers (ADR 0043).
+
+## D4 — Goal and weight data (decided: FL-GOALS C, 2026-11-28; implemented 2026-11-29)
+
+Coarse goal plus optional weight and target weight in on-device and connected mode. The
+cross-cutting decision is [ADR 0043](../../docs/adr/0043-person-goal-and-weight.md): one optional
+goal per person in the private person section, under the activity grants, exact decimal weights
+with unit, stored consent, separate erasure, part of the activity export and of backups, nothing
+derived and never shared. The goal step follows the main user's own profile in the assistant
+instead of sitting inside the person tour, because a goal can only be saved for an existing person
+with an explicit grant; it is also reachable from the people overview and from Activities.
 
 ## D5 — Starter recipes come from the recipe server (decided: FL-STARTER, 2026-11-28)
 

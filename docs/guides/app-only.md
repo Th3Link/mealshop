@@ -15,14 +15,27 @@ Each person is asked one thing per screen — name, diet, allergies and intolera
 strict exclusions, meal availability — and a name alone is enough. Everything can be skipped; an
 unfinished profile is kept as a protected draft and the assistant returns to the people overview.
 "This is me" is remembered on the device only. **More → Start assistant** opens it again, also
-when connected to Nextcloud. Goals, dish ranking, sharing consent and in-app dictation are
-specified in F41/F42 and not available yet.
+when connected to Nextcloud. After your own profile the assistant offers an optional **goal**: a
+rough direction (eat more balanced, lose, gain or keep weight) and, if you want, your current and
+target weight. Mealshop saves exactly the digits you enter, derives no calorie target, plan or
+advice from them and does not use them for suggestions yet. Goal and weight are protected like
+activities: you give this device access first and confirm that health-related information may be
+saved; **Delete goal and weight** removes them again. The flag button in the people overview and
+under **More → Activities** opens the goal of any person. Allergies and intolerances also need
+that confirmation before they are saved.
+
+Finishing the assistant asks once whether your own recipes may be shared publicly. Nothing is
+preselected, skipping counts as no, and nothing is sent: the app cannot upload yet.
+**More → Privacy** shows where your data is, what a backup contains, how to export and erase, and
+lets you change or withdraw the sharing answer. Dish ranking and in-app dictation are specified in
+F41/F42 and not available yet.
 
 ## Save and restore a backup
 
 Open **More → Backup and restore**. A backup includes all saved local records and images. Unsaved drafts, pending client intents, server credentials, device reminder settings
-and temporary capture buffers are excluded. Saved activities require explicit read grants for this
-device; a whole backup is refused when any stored activity is unreadable. Grant access visibly
+and temporary capture buffers are excluded. The sharing answer and the "This is me" marker stay on the
+device and are not part of a backup. Saved activities and goals require explicit read grants for this
+device; a whole backup is refused when any stored activity or goal is unreadable. Grant access visibly
 through **More → Activities → Access** before retrying. No protected records are silently omitted
 and ownership does not automatically grant read access. Device records use Android's private app storage; portable
 backups are separately encrypted with the passphrase you choose.

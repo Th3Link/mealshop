@@ -71,6 +71,36 @@ class ShoppingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Wording version of the public-sharing question (F41 adrs D3).
+  static const sharingWording = 1;
+
+  /// Append-only, device-local decisions about sharing own recipes publicly. Never transmitted.
+  List<Json> get sharingRecords =>
+      (_assist['sharing'] as List? ?? const []).map(object).toList();
+
+  /// `null` until the question was answered; a later record replaces an earlier one.
+  bool? get sharingAgreed =>
+      sharingRecords.isEmpty ? null : sharingRecords.last['agreed'] == true;
+  Future<void> recordSharing(bool agreed) async {
+    if (credential == null || selected == null || storageBlocked) {
+      throw const ApiFailure('storage_failed');
+    }
+    _assistant[selected!] = {
+      ..._assist,
+      'sharing': [
+        ...sharingRecords,
+        {
+          'agreed': agreed,
+          'at': DateTime.now().toUtc().toIso8601String(),
+          'wording': sharingWording,
+          'language': language,
+        },
+      ],
+    };
+    await _save();
+    notifyListeners();
+  }
+
   Timer? _timer;
   Future<void>? _refreshing;
   Future<void>? _clearing;

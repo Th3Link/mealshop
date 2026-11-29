@@ -149,8 +149,20 @@ class _PersonTourState extends State<PersonTour> {
     super.dispose();
   }
 
+  /// Allergies and intolerances are health data: saved only with a separate confirmation.
+  bool get health => [
+    'allergen_ids',
+    'allergies',
+    'intolerances',
+  ].any((key) => (person[key] as List? ?? []).isNotEmpty);
+  bool healthConfirmed = false;
   Future<void> save() async {
     if (conflict || !form.currentState!.validate()) return;
+    if (health && !healthConfirmed) {
+      setState(() => step = PersonTour.last);
+      await showFailure(context, const ApiFailure('health_confirm_required'));
+      return;
+    }
     if ((person['name'] as String).trim().isEmpty) {
       setState(() => step = 0);
       return;
@@ -601,6 +613,19 @@ class _PersonTourState extends State<PersonTour> {
                             '${(w['weekdays'] as List).map((d) => context.t(weekdays[d as int])).join(', ')} · ${context.t(w['meal'] as String)}',
                           ),
                         Note(context.t('activity_access_note')),
+                        if (health)
+                          CheckboxListTile(
+                            key: const ValueKey('health_confirm'),
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            value: healthConfirmed,
+                            onChanged: busy
+                                ? null
+                                : (v) => setState(
+                                    () => healthConfirmed = v == true,
+                                  ),
+                            title: Text(context.t('health_confirm')),
+                          ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(context.t('this_is_me')),
@@ -681,7 +706,13 @@ class _PersonTourState extends State<PersonTour> {
                         ),
 
                         FilledButton(
-                          onPressed: busy || conflict || !widget.api.writable
+                          onPressed:
+                              busy ||
+                                  conflict ||
+                                  !widget.api.writable ||
+                                  (step == PersonTour.last &&
+                                      health &&
+                                      !healthConfirmed)
                               ? null
                               : () async {
                                   if (step == PersonTour.last) {
