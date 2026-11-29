@@ -8,14 +8,20 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
 - [x] Remove household row, switcher and creation from on-device Home/More; keep the switcher
       only for legacy datasets with several households. Reword on-device texts.
 - [x] Widget/controller tests for automatic creation, hidden UI and the legacy case.
-- [ ] Emulator check of a fresh install and of an upgrade with an existing named household.
+- [x] Emulator check of a fresh install.
+- [ ] Emulator check of an upgrade with an existing named household.
 
 ## Slice 2 — start assistant and people (AC4–7)
 
-- [ ] Assistant shell with resumable protected draft, skip, reopen from More.
-- [ ] Rework the person tour into one-topic screens with selectable options; mark the main user
-      (compatible profile field, Rust core + Vue contract in the same PR).
-- [ ] Tests: interruption/relaunch, skip paths, name-only person, DE/EN, large text.
+- [x] Assistant shell: welcome, main user, further people, finish; opens once for fresh on-device
+      data, resumes when interrupted, skippable, reopenable from More (both modes).
+- [x] Person tour as six one-topic steps with selectable diet cards, a separate dislikes and
+      exclusions step, name-only save and a device-local "This is me" marker (adrs D6).
+- [x] Tests: automatic opening exactly once, existing people not interrupted, interruption and
+      restart, skip, name-only people, summary marker, DE/EN at 320 dp and 200 % text.
+- [x] Emulator check: fresh install, forced stop inside the assistant.
+- [ ] `TalkBack` order on the emulator or a handset.
+- [ ] Sharing-consent step inside the assistant (slice 4) and dictation button (F42 slice B).
 
 ## Slice 3 — goals and calibration (AC8–10)
 
@@ -42,3 +48,24 @@ existing household, legacy switcher, hidden row/name in More, retry instead of h
 Repository gate (catalogue import/verify, i18n, fmt, Clippy, 212 nextest tests, licences, audit,
 generated docs check) passed. The emulator integration test `app_only_test.dart` was adapted but
 not run; fresh-install and upgrade evidence on the emulator is open and is not inferred.
+
+Slice 2, 2026-11-28, same toolchain: `flutter analyze` without findings, `flutter test` 96 passed
+(6 in `test/start_assistant_test.dart`, 2 more in `test/device_home_test.dart`). The large-text
+check found and fixed an overflow of the tour's bottom actions, which now stack. Repository gate
+passed. Emulator and handset evidence is open; allergen and dislike selection still uses the
+existing checkbox list and ingredient search, and answers cannot be dictated in the app yet.
+
+Emulator, 2026-11-28, dedicated synthetic AVD `Mealshop_AppOnly_API36`, verification package only:
+`python3 scripts/mobile.py integration --local --host-gpu` passed (`app_only_test.dart`: one
+internal household prepared by on-device mode, start assistant shown once on the real screen and
+skipped, no household row, then backup, failed restore, core crash, APK update and restart). The
+first run failed because the assistant covered the More page; the test and the driver now walk
+through it. After the update with emptied app records the assistant is offered once more and stays
+closed after the next restart; the driver fails if it returns. A scripted screen walk on cleared
+verification data additionally showed: "Use on this device" opens the assistant without any
+household step; "Start with me" and a name-only save lead to the overview with "You ·"; a forced
+stop and relaunch resume at the overview; "Add another person" offers the same name-only step;
+after "Finish" a relaunch opens Shopping, and More lists "Start assistant" but no households.
+Not covered: an upgrade from a dataset with a named or several households, `TalkBack`, a handset.
+The on-device empty shopping text still says "Everyone in your household sees the same list".
+

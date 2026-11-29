@@ -233,6 +233,17 @@ void main() {
       await c.setDestination('more');
       await tester.pumpWidget(MealshopApp(c));
       await tester.pumpAndSettle();
+      // A device without people opens the start assistant once and shows no household (F41).
+      expect(find.text('Welcome to Mealshop'), findsOneWidget);
+      // ignore: avoid_print
+      print('MEALSHOP_VERIFY_ASSISTANT');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 2)),
+      );
+      await tester.tap(find.text('Skip for now'));
+      await tester.pumpAndSettle();
+      expect(c.assistantDone, true);
+      expect(find.text('Households'), findsNothing);
       await tester.tap(find.text('Backup and restore'));
       await tester.pumpAndSettle();
       expect(find.text('Last completed backup'), findsOneWidget);
