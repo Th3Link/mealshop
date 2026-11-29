@@ -112,47 +112,47 @@ struct ImageLink {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Line {
+pub(crate) struct Line {
     /// The line as the contributor wrote it.
-    text: Option<String>,
-    ingredient_id: Option<String>,
-    amount: Option<String>,
-    unit: Option<String>,
+    pub(crate) text: Option<String>,
+    pub(crate) ingredient_id: Option<String>,
+    pub(crate) amount: Option<String>,
+    pub(crate) unit: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Step {
+pub(crate) struct Step {
     text: String,
     section: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Recipe {
+pub(crate) struct Recipe {
     /// The uploader's explicit dedication of this recipe (F43-LICENCE).
     license: Option<String>,
     title: String,
     language: Option<String>,
     author: Option<String>,
     source_url: Option<String>,
-    servings: Option<u32>,
+    pub(crate) servings: Option<u32>,
     yield_text: Option<String>,
     prep_time: Option<String>,
     cook_time: Option<String>,
     total_time: Option<String>,
-    ingredients: Vec<Line>,
+    pub(crate) ingredients: Vec<Line>,
     #[serde(default)]
-    steps: Vec<Step>,
+    pub(crate) steps: Vec<Step>,
     #[serde(default)]
-    tags: Vec<String>,
+    pub(crate) tags: Vec<String>,
     #[serde(default)]
     image_links: Vec<ImageLink>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Source {
+pub(crate) struct Source {
     name: String,
     url: String,
     record_id: String,
@@ -163,24 +163,24 @@ struct Source {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Reading {
+pub(crate) struct Reading {
     amount: String,
     unit: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Ingredient {
-    name: String,
+pub(crate) struct Ingredient {
+    pub(crate) name: String,
     language: Option<String>,
     #[serde(default)]
-    aliases: Vec<String>,
+    pub(crate) aliases: Vec<String>,
     form: Option<String>,
     category: Option<String>,
-    source: Option<Source>,
+    pub(crate) source: Option<Source>,
     /// Readings per 100 g edible portion, keyed by nutrient id.
     #[serde(default)]
-    nutrients_per_100g: BTreeMap<String, Reading>,
+    pub(crate) nutrients_per_100g: BTreeMap<String, Reading>,
     #[serde(default)]
     declared_allergens: Vec<String>,
     #[serde(default)]
@@ -199,6 +199,16 @@ fn parse<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T, Invalid> {
 
 fn unit(value: &str) -> bool {
     text(value, 32) && !value.contains(['\n', '\t'])
+}
+
+/// A buffered recipe as the checks read it; `None` if the stored text no longer parses.
+pub(crate) fn stored_recipe(original: &str) -> Option<Recipe> {
+    serde_json::from_str(original).ok()
+}
+
+/// A buffered ingredient as the checks read it.
+pub(crate) fn stored_ingredient(original: &str) -> Option<Ingredient> {
+    serde_json::from_str(original).ok()
 }
 
 /// Checks an uploaded recipe; `cdn` is the configured image origin, if any.

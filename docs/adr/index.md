@@ -68,3 +68,5 @@ A proposal is not customer acceptance of an unresolved choice.
 - [0037: Keep Node toolchains within Nextcloud compatibility](0037-nextcloud-node-toolchain.md) — Shared CI version source and guarded Node/Docker updates retain supported strict builds.
 
 - [0040: Interdata as a second workspace crate with a file buffer](0040-interdata-intake-service.md) — Separate intake service for F43; upload secret, no uploader identity.
+
+- [0041: Interdata rule checks are computed on request from embedded reference data](0041-interdata-rule-checks.md) — First check stage for F43: exact matching, exact units, closed tag vocabulary, nothing stored.

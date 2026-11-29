@@ -350,6 +350,85 @@ async fn unknown_submission_is_not_found() {
     }
 }
 
+async fn get(app: &Router, path: &str, secret: bool) -> (StatusCode, Value) {
+    let mut request = Request::get(path);
+    if secret {
+        request = request.header("authorization", format!("Bearer {SECRET}"));
+    }
+    send(app, request.body(Body::empty()).unwrap()).await
+}
+
+#[tokio::test]
+async fn rule_report_is_read_per_submission_and_changes_nothing() {
+    let app = app("checks");
+    let (_, created) = post(&app, RECIPES, KEY, &recipe()).await;
+    let id = created["id"].as_str().unwrap();
+    let (status, report) = get(&app, &format!("/v1/submissions/{id}/checks"), true).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["id"], id);
+    assert_eq!(report["stage"], "rules");
+    assert_eq!(report["settled"], false);
+    // The catalogue has no `red-lentils`; the declared id is reported, not replaced.
+    assert_eq!(report["lines"][0]["ingredient"]["status"], "unknown_id");
+    assert_eq!(report["lines"][0]["grams"], "250");
+    assert_eq!(report["lines"][1]["ingredient"]["status"], "unmatched");
+    let kinds: Vec<&str> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "unknown_ingredient_id",
+            "ingredient_unmatched",
+            "nutrition_incomplete",
+            "declared_tag_unconfirmed",
+            "condition_tag_unverified"
+        ]
+    );
+    let (_, stored) = get(&app, &format!("/v1/submissions/{id}"), true).await;
+    assert_eq!(stored["status"], "received");
+    assert_eq!(stored["content"], recipe());
+
+    let (_, ingredient) = post(
+        &app,
+        INGREDIENTS,
+        "0123456789abcdef-2",
+        &json!({"name": "Olivenöl"}),
+    )
+    .await;
+    let path = format!(
+        "/v1/submissions/{}/checks",
+        ingredient["id"].as_str().unwrap()
+    );
+    let (_, report) = get(&app, &path, true).await;
+    assert_eq!(report["findings"][0]["kind"], "already_in_catalogue");
+    assert_eq!(report.get("lines"), None);
+
+    assert_eq!(get(&app, &path, false).await.0, StatusCode::UNAUTHORIZED);
+    let missing = "/v1/submissions/sub-00000000000000000000000000000000/checks";
+    assert_eq!(get(&app, missing, true).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn tag_vocabulary_is_listed() {
+    let app = app("tags");
+    assert_eq!(
+        get(&app, "/v1/tags", false).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = get(&app, "/v1/tags", true).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["version"], "interdata-tags-1");
+    let tags = body["tags"].as_array().unwrap();
+    assert_eq!(tags.len(), 15);
+    let hashimoto = tags.iter().find(|t| t["id"] == "hashimoto").unwrap();
+    assert_eq!(hashimoto["class"], "condition");
+    assert_eq!(hashimoto["translations"]["de"], "Hashimoto");
+}
+
 #[tokio::test]
 async fn api_description_is_public_and_its_examples_are_accepted() {
     let app = app("openapi");
@@ -373,7 +452,9 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
             "/openapi.json",
             INGREDIENTS,
             RECIPES,
-            "/v1/submissions/{id}"
+            "/v1/submissions/{id}",
+            "/v1/submissions/{id}/checks",
+            "/v1/tags"
         ]
     );
     let mut key = 0;

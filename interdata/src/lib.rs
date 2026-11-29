@@ -1,7 +1,9 @@
-//! Interdata: buffered intake of shared Mealshop recipes and ingredients (F43, slice 1).
+//! Interdata: buffered intake and rule checks of shared Mealshop recipes and ingredients (F43).
 //!
-//! Uploads are validated for shape and size and stored unchanged. Nothing uploaded here is
-//! published; checking and review are later stages.
+//! Uploads are validated for shape and size and stored unchanged. A rule report can be read
+//! per submission. Nothing uploaded here is published; review is a later stage.
+mod checks;
+mod decimal;
 mod model;
 mod store;
 
@@ -44,6 +46,7 @@ pub struct Config {
 struct Shared {
     secret: Vec<u8>,
     cdn: Option<model::CdnOrigin>,
+    rules: checks::Rules,
     store: Mutex<Store>,
 }
 
@@ -51,7 +54,8 @@ struct Shared {
 ///
 /// # Errors
 /// Returns an operator-facing message when the secret is too short, the CDN origin is not a
-/// plain HTTPS origin or the data directory cannot be prepared.
+/// plain HTTPS origin, the data directory cannot be prepared or the embedded reference data
+/// cannot be read.
 pub fn router(config: Config) -> Result<Router, String> {
     if config.upload_secret.len() < MIN_SECRET_BYTES {
         return Err(format!(
@@ -75,6 +79,7 @@ pub fn router(config: Config) -> Result<Router, String> {
     let shared = Arc::new(Shared {
         secret: config.upload_secret.into_bytes(),
         cdn,
+        rules: checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?,
         store: Mutex::new(store),
     });
     Ok(Router::new()
@@ -97,6 +102,8 @@ pub fn router(config: Config) -> Result<Router, String> {
             post(|s, h, b| submit(s, h, b, Kind::Ingredient)),
         )
         .route("/v1/submissions/{id}", get(read))
+        .route("/v1/submissions/{id}/checks", get(report))
+        .route("/v1/tags", get(tags))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(shared))
 }
@@ -274,4 +281,28 @@ async fn read(
         }
         Err(error) => storage(&error),
     }
+}
+
+async fn report(
+    State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
+    Segment(id): Segment<String>,
+) -> Response {
+    if !admitted(&shared, &headers) {
+        return unauthorized();
+    }
+    match with_store(shared.clone(), move |store| store.get(&id)).await {
+        Ok(record) => match shared.rules.report(&record) {
+            Some(report) => Json(report).into_response(),
+            None => storage(&store::Error::Storage),
+        },
+        Err(error) => storage(&error),
+    }
+}
+
+async fn tags(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
+    if !admitted(&shared, &headers) {
+        return unauthorized();
+    }
+    Json(shared.rules.vocabulary()).into_response()
 }

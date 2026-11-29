@@ -22,9 +22,15 @@ high-fibre, low carb, low fat".
 
 ## Delivered
 Slice 1 (2026-11-28): acceptance criteria 1–4 and 13 as an undeployed service with a container
-image definition and compose file; see the
-[guide](../../docs/guides/interdata.md), [plan.md](plan.md) and ADR 0040. Criteria 5–12 are not
-implemented: nothing is checked, reviewed or published yet.
+image definition and compose file; the customer deployed it at `mealshoprecipes.luehr.dev`.
+
+Slice 2 (2026-11-29): the first check stage of criterion 5 (deterministic rules), criteria 6 and
+7, and the vocabulary part of criterion 10, as a rule report per submission (ADR 0041). An
+`OpenAPI` description is served by the service.
+
+Not implemented: nutrition calculation and derived tags (8, 10), the model stages of 5, review
+(9, 11) and publication (12). Nothing is reviewed or published yet. See the
+[guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
 The suggestion inbox and unweighed quantities (F39, ADR 0039) are in PR #88 and not on `main`.
@@ -52,8 +58,8 @@ list of external links; there is **no shared, cross-household data set** and no 
 a household boundary; AI checking is not implemented anywhere (F39 only records the intent).
 
 ## Behaviour
-Criteria 1–4 and 13 are accepted and delivered with slice 1. Criteria 5–12 remain proposals
-until their slice is Ready.
+Criteria 1–4 and 13 are delivered with slice 1; 5 (rules stage), 6, 7 and the vocabulary of 10
+with slice 2. The rest remain proposals until their slice is Ready.
 
 ### Acceptance criteria
 1. Given an upload presenting the configured upload secret (F43-ADMISSION) and, for a recipe,
@@ -140,11 +146,17 @@ servers to consume the data set is a later slice.
   the customer can deploy the service.
 
 ## Open customer decisions
-None block slice 2. Registration (F43-RIGHTS) and the model hosts (F43-AI) are still undecided.
+- **F43-MODERATION** (blocks slice 3): how a moderator works. The customer ruled out another
+  web app (2026-11-29). Proposal: a command-line tool on the same REST API; see
+  [adrs.md](adrs.md).
+- **F43-THRESHOLDS** (blocks slice 5): the rule behind each nutrition tag; "low carb" has no
+  regulatory definition.
+- **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
+- Registration (F43-RIGHTS) blocks nothing yet.
 
 ## UX notes
-The reviewer workflow (queue, finding display, corrections) needs `ux-notes.md` before Ready if
-it gets a UI; the first slice can be API-only.
+The moderator workflow (queue, finding display, corrections) needs `ux-notes.md` before slice 3
+is Ready, also for a command-line tool. It will not be a web app (customer, 2026-11-29).
 
 ## Links
 Requirement: [F43](../../docs/requirements.md). Delivery tasks: [plan.md](plan.md). Decisions:
