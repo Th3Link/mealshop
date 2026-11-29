@@ -1,25 +1,240 @@
 {
-  "version": "interdata-tags-1",
+  "version": "interdata-tags-2",
   "classes": {
     "composition": "What the recipe contains. Will be derived from matched ingredients; a declared tag is unconfirmed until then. A \"free from\" tag is information, never an allergy clearance.",
-    "nutrition": "A nutrition property. Will be derived from calculated nutrition against a sourced threshold; a declared tag is unconfirmed until then.",
+    "nutrition": "A nutrition property that Interdata calculates; it is never taken from a contributor's statement. Each tag names its rule, the rule's source and its limits. It is shown only when every ingredient line of the recipe could be resolved; otherwise it is unknown, which does not mean the recipe lacks the property.",
     "condition": "An unverified suitability hint set by a contributor or a check. Not a medical or evidence-backed statement."
   },
   "tags": [
-    {"id": "vegan", "class": "composition", "name": "Vegan", "translations": {"de": "Vegan"}},
-    {"id": "vegetarian", "class": "composition", "name": "Vegetarian", "translations": {"de": "Vegetarisch"}},
-    {"id": "fish", "class": "composition", "name": "Fish", "translations": {"de": "Fisch"}},
-    {"id": "beef", "class": "composition", "name": "Beef", "translations": {"de": "Rindfleisch"}},
-    {"id": "lactose-free", "class": "composition", "name": "Lactose-free", "translations": {"de": "Laktosefrei"}},
-    {"id": "gluten-free", "class": "composition", "name": "Gluten-free", "translations": {"de": "Glutenfrei"}},
-    {"id": "high-protein", "class": "nutrition", "name": "High-protein", "translations": {"de": "Proteinreich"}},
-    {"id": "high-fibre", "class": "nutrition", "name": "High-fibre", "translations": {"de": "Ballaststoffreich"}},
-    {"id": "low-carb", "class": "nutrition", "name": "Low carb", "translations": {"de": "Low Carb"}},
-    {"id": "low-fat", "class": "nutrition", "name": "Low fat", "translations": {"de": "Low Fat"}},
-    {"id": "fatty-liver", "class": "condition", "name": "Fatty liver", "translations": {"de": "Fettleber"}},
-    {"id": "hashimoto", "class": "condition", "name": "Hashimoto's thyroiditis", "translations": {"de": "Hashimoto"}},
-    {"id": "high-blood-pressure", "class": "condition", "name": "High blood pressure", "translations": {"de": "Bluthochdruck"}},
-    {"id": "diabetes", "class": "condition", "name": "Diabetes", "translations": {"de": "Diabetes"}},
-    {"id": "insulin-resistance", "class": "condition", "name": "Insulin resistance", "translations": {"de": "Insulinresistenz"}}
-  ]
+    {
+      "id": "vegan",
+      "class": "composition",
+      "name": "Vegan",
+      "translations": {
+        "de": "Vegan"
+      }
+    },
+    {
+      "id": "vegetarian",
+      "class": "composition",
+      "name": "Vegetarian",
+      "translations": {
+        "de": "Vegetarisch"
+      }
+    },
+    {
+      "id": "fish",
+      "class": "composition",
+      "name": "Fish",
+      "translations": {
+        "de": "Fisch"
+      }
+    },
+    {
+      "id": "beef",
+      "class": "composition",
+      "name": "Beef",
+      "translations": {
+        "de": "Rindfleisch"
+      }
+    },
+    {
+      "id": "lactose-free",
+      "class": "composition",
+      "name": "Lactose-free",
+      "translations": {
+        "de": "Laktosefrei"
+      }
+    },
+    {
+      "id": "gluten-free",
+      "class": "composition",
+      "name": "Gluten-free",
+      "translations": {
+        "de": "Glutenfrei"
+      }
+    },
+    {
+      "id": "high-protein",
+      "class": "nutrition",
+      "name": "High-protein",
+      "translations": {
+        "de": "Proteinreich"
+      },
+      "rule": {
+        "kind": "energy_share",
+        "nutrient": "protein",
+        "kcal_per_gram": "4",
+        "compare": "at_least",
+        "threshold": "20",
+        "unit": "% of energy",
+        "authority": "regulation",
+        "source": {
+          "name": "Regulation (EC) No 1924/2006, Annex",
+          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+          "version": "consolidated text of 13.12.2014",
+          "retrieved_on": "2026-11-29",
+          "claim": "HIGH PROTEIN"
+        },
+        "statement": "At least 20 % of the recipe's energy comes from protein.",
+        "limits": "Says nothing about the amount of protein per serving.",
+        "translations": {
+          "de": {
+            "statement": "Mindestens 20 % der Energie des Rezepts stammen aus Eiweiß.",
+            "limits": "Sagt nichts über die Eiweißmenge pro Portion aus."
+          }
+        }
+      }
+    },
+    {
+      "id": "high-fibre",
+      "class": "nutrition",
+      "name": "High-fibre",
+      "translations": {
+        "de": "Ballaststoffreich"
+      },
+      "rule": {
+        "kind": "per_100_kcal",
+        "nutrient": "fibre",
+        "compare": "at_least",
+        "threshold": "3",
+        "unit": "g per 100 kcal",
+        "authority": "regulation",
+        "source": {
+          "name": "Regulation (EC) No 1924/2006, Annex",
+          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+          "version": "consolidated text of 13.12.2014",
+          "retrieved_on": "2026-11-29",
+          "claim": "HIGH FIBRE"
+        },
+        "statement": "The recipe has at least 3 g of fibre per 100 kcal.",
+        "limits": "The regulation also allows at least 6 g per 100 g; that alternative is not evaluated because the mass of the prepared dish is unknown. A recipe that meets only that alternative does not get the tag.",
+        "translations": {
+          "de": {
+            "statement": "Das Rezept enthält mindestens 3 g Ballaststoffe je 100 kcal.",
+            "limits": "Die Verordnung erlaubt alternativ mindestens 6 g je 100 g; diese Alternative wird nicht geprüft, weil die Masse des fertigen Gerichts unbekannt ist. Ein Rezept, das nur diese Alternative erfüllt, erhält das Tag nicht."
+          }
+        }
+      }
+    },
+    {
+      "id": "low-carb",
+      "class": "nutrition",
+      "name": "Low carb",
+      "translations": {
+        "de": "Low Carb"
+      },
+      "rule": {
+        "kind": "energy_share",
+        "nutrient": "available_carbohydrate",
+        "kcal_per_gram": "4",
+        "compare": "at_most",
+        "threshold": "25",
+        "unit": "% of energy",
+        "authority": "mealshop",
+        "source": null,
+        "statement": "At most 25 % of the recipe's energy comes from available carbohydrate (without fibre).",
+        "limits": "Mealshop's own rule. No regulation defines \"low carb\"; Regulation (EC) No 1924/2006 has no such claim. The threshold is a project convention and not a scientific or medical standard. Unknown when an ingredient only has a carbohydrate value that includes fibre.",
+        "translations": {
+          "de": {
+            "statement": "Höchstens 25 % der Energie des Rezepts stammen aus verwertbaren Kohlenhydraten (ohne Ballaststoffe).",
+            "limits": "Eigene Regel von Mealshop. Keine Verordnung definiert „Low Carb“; die Verordnung (EG) Nr. 1924/2006 kennt keine solche Angabe. Die Schwelle ist eine Projektkonvention und kein wissenschaftlicher oder medizinischer Standard. Unbekannt, wenn eine Zutat nur einen Kohlenhydratwert einschließlich Ballaststoffen hat."
+          }
+        }
+      }
+    },
+    {
+      "id": "low-fat",
+      "class": "nutrition",
+      "name": "Low fat",
+      "translations": {
+        "de": "Low Fat"
+      },
+      "rule": {
+        "kind": "per_100_g_entered",
+        "nutrient": "fat",
+        "compare": "at_most",
+        "threshold": "3",
+        "unit": "g per 100 g of entered ingredients",
+        "authority": "regulation",
+        "source": {
+          "name": "Regulation (EC) No 1924/2006, Annex",
+          "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+          "version": "consolidated text of 13.12.2014",
+          "retrieved_on": "2026-11-29",
+          "claim": "LOW FAT"
+        },
+        "statement": "The entered ingredients contain at most 3 g of fat per 100 g.",
+        "limits": "Uses the regulation's threshold for solids and the total mass of the ingredients as entered, not of the prepared dish: water that cooks off raises the real value, water that is added but not listed lowers it. The threshold for liquids (1.5 g per 100 ml) is not applied.",
+        "translations": {
+          "de": {
+            "statement": "Die eingegebenen Zutaten enthalten höchstens 3 g Fett je 100 g.",
+            "limits": "Verwendet die Schwelle der Verordnung für feste Lebensmittel und die Gesamtmasse der Zutaten wie eingegeben, nicht die des fertigen Gerichts: verkochtes Wasser erhöht den tatsächlichen Wert, zugegebenes, aber nicht aufgeführtes Wasser senkt ihn. Die Schwelle für Flüssigkeiten (1,5 g je 100 ml) wird nicht angewendet."
+          }
+        }
+      }
+    },
+    {
+      "id": "fatty-liver",
+      "class": "condition",
+      "name": "Fatty liver",
+      "translations": {
+        "de": "Fettleber"
+      }
+    },
+    {
+      "id": "hashimoto",
+      "class": "condition",
+      "name": "Hashimoto's thyroiditis",
+      "translations": {
+        "de": "Hashimoto"
+      }
+    },
+    {
+      "id": "high-blood-pressure",
+      "class": "condition",
+      "name": "High blood pressure",
+      "translations": {
+        "de": "Bluthochdruck"
+      }
+    },
+    {
+      "id": "diabetes",
+      "class": "condition",
+      "name": "Diabetes",
+      "translations": {
+        "de": "Diabetes"
+      }
+    },
+    {
+      "id": "insulin-resistance",
+      "class": "condition",
+      "name": "Insulin resistance",
+      "translations": {
+        "de": "Insulinresistenz"
+      }
+    }
+  ],
+  "derivation": {
+    "statement": "Nutrition tags are calculated from the recipe's ingredient lines: the mass of each line times the reference composition of the matched catalogue ingredient per 100 g edible portion. These are reference values for ingredients as entered, not measurements of the products used or of the prepared dish; cooking losses, absorbed fat and yield are not considered. Energy shares use the conversion factors of Regulation (EU) No 1169/2011, Annex XIV (protein 4 kcal/g, carbohydrate 4 kcal/g). The tags are information about a recipe. They are not nutrition claims for a product, not dietary or medical advice, and the thresholds of Regulation (EC) No 1924/2006 are applied here to recipes although the regulation was written for foods placed on the market.",
+    "translations": {
+      "de": {
+        "statement": "Nährwert-Tags werden aus den Zutatenzeilen des Rezepts berechnet: Masse jeder Zeile mal Referenzzusammensetzung der zugeordneten Katalogzutat je 100 g essbarem Anteil. Das sind Referenzwerte für die Zutaten wie eingegeben, keine Messwerte der verwendeten Produkte oder des fertigen Gerichts; Garverluste, aufgenommenes Fett und Ausbeute bleiben unberücksichtigt. Energieanteile verwenden die Umrechnungsfaktoren der Verordnung (EU) Nr. 1169/2011, Anhang XIV (Eiweiß 4 kcal/g, Kohlenhydrate 4 kcal/g). Die Tags sind eine Information über ein Rezept. Sie sind keine nährwertbezogenen Angaben für ein Produkt, keine Ernährungs- oder medizinische Beratung, und die Schwellen der Verordnung (EG) Nr. 1924/2006 werden hier auf Rezepte angewendet, obwohl die Verordnung für in Verkehr gebrachte Lebensmittel geschrieben wurde."
+      }
+    },
+    "sources": [
+      {
+        "name": "Regulation (EC) No 1924/2006, Annex",
+        "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006R1924-20141213",
+        "version": "consolidated text of 13.12.2014",
+        "retrieved_on": "2026-11-29"
+      },
+      {
+        "name": "Regulation (EU) No 1169/2011, Annex XIV",
+        "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02011R1169-20180101",
+        "version": "consolidated text of 01.01.2018",
+        "retrieved_on": "2026-11-29"
+      }
+    ]
+  }
 }

@@ -34,7 +34,8 @@ a rights complaint.
 - `GET /v1/recipes`, `/v1/recipes/{id}`, `/v1/ingredients`, `/v1/ingredients/{id}` need no
   secret (customer decision F43-READ, 2026-11-29). They never return the reviewer, the moderator's reason or the
   upload as sent when it was corrected.
-- Published tags are the declared tags that are in the vocabulary, each marked
+- (Changed by ADR 0046: nutrition tags are published only when derived.)
+  Published tags are the declared tags that are in the vocabulary, each marked
   `basis: "declared"`. Tags outside the vocabulary are not published. Nothing is derived or
   verified until slice 5; the vocabulary's class texts say what a declared tag means.
 - Lists are ordered by publication time, filtered by `tag` (all given tags must be declared)

@@ -27,6 +27,11 @@ impl Micro {
         Self(u128::from(value) * SCALE)
     }
 
+    /// The value in millionths.
+    pub(crate) fn micros(self) -> u128 {
+        self.0
+    }
+
     pub(crate) fn is_zero(self) -> bool {
         self.0 == 0
     }

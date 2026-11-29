@@ -42,8 +42,12 @@ Slice 5a (2026-11-29): criterion 8. The rule report of a recipe carries exact nu
 and values per serving when every line is resolved, and an explicit incomplete result
 otherwise.
 
-Not implemented: derived tags and contradiction rules (10) and the model stages of 5.
-Published tags are the declared ones, marked as such. See the
+Slice 5b (2026-11-29): the nutrition class of criterion 10 (ADR 0046). The four nutrition tags
+are derived by rules stated in the tag vocabulary and published only when derived.
+
+Not implemented: composition tags and contradiction rules for condition tags (10), which need
+diet and allergen identity in the catalogue, and the model stages of 5. Composition and
+condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
@@ -165,10 +169,17 @@ servers to consume the data set is a later slice.
   will be one is not decided.
 - **F43-READ** (2026-11-29). Anyone may read the published data set; the read endpoints need
   no secret.
+- **F43-THRESHOLDS** (2026-11-29). EU Regulation 1924/2006 for `high-protein`, `high-fibre` and
+  `low-fat`; a pragmatic own rule for `low-carb`; and "we must be very transparent about it" in
+  the documentation, the app's information, the Nextcloud app and the standalone client.
+  Recorded consequences: the rules, their sources and their limits are part of the tag
+  vocabulary the API serves (ADR 0046), and the transparency requirement below binds every
+  client feature that shows these tags.
 
 ## Open customer decisions
-- **F43-THRESHOLDS** (blocks slice 5): the rule behind each nutrition tag; "low carb" has no
-  regulatory definition.
+- **F43-LOWCARB** (blocks nothing): the customer asked for a pragmatic rule without naming a
+  number. Built as a proposal: at most 25 % of the energy from available carbohydrate,
+  labelled as Mealshop's own rule. The number is the customer's to confirm or change.
 - **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
 - Registration (F43-RIGHTS) blocks nothing yet.
 
@@ -178,6 +189,19 @@ servers to consume the data set is a later slice.
 - "Returned" has no follow-up link: the uploader sends a corrected recipe as a new submission.
 - "The applied findings" of criterion 9 are recorded as the whole rule report of the accepted
   version, not as a per-finding choice.
+
+## Transparency requirement for clients (F43-THRESHOLDS)
+No Mealshop client reads Interdata yet; wiring them is its own feature. When the Flutter app,
+the Nextcloud client or the standalone client shows a derived tag, that feature must:
+1. show, reachable from the tag, its rule statement, its limits and its source, or that it is
+   Mealshop's own rule, from `GET /v1/tags` in the user's language;
+2. show the general derivation text (reference values of entered ingredients, not the
+   prepared dish; not a product claim; not advice) where tags are explained, including the
+   client's information or about page;
+3. tell derived tags from declared ones visibly, and never present an unknown outcome as
+   "not met";
+4. take these texts from the vocabulary and not rephrase them in the client.
+These are acceptance criteria of that client feature and need its `ux-notes.md`.
 
 ## Limits of slice 4
 - Every published item is revision 1. A changed recipe is a new submission and a new item.

@@ -424,7 +424,7 @@ async fn tag_vocabulary_is_listed() {
     );
     let (status, body) = get(&app, "/v1/tags", true).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["version"], "interdata-tags-1");
+    assert_eq!(body["version"], "interdata-tags-2");
     let tags = body["tags"].as_array().unwrap();
     assert_eq!(tags.len(), 15);
     let hashimoto = tags.iter().find(|t| t["id"] == "hashimoto").unwrap();
@@ -871,11 +871,13 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
     assert_eq!(item["published_at"], answer["decision"]["decided_at"]);
     // The accepted version is published, with its source URL; the upload as sent is not.
     assert_eq!(item["content"], corrected);
-    // Only vocabulary tags are published, each marked as declared, not derived.
+    // Only vocabulary tags are published. Declared ones are marked as declared; the corrected
+    // recipe is olive oil only, so the rules derive low-carb from its calculated nutrition.
     assert_eq!(
         item["tags"],
         json!([
             {"id": "fatty-liver", "class": "condition", "basis": "declared"},
+            {"id": "low-carb", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-carb"},
             {"id": "vegan", "class": "composition", "basis": "declared"}
         ])
     );
@@ -897,7 +899,7 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
             "published_at": item["published_at"],
             "title": "Linsensuppe",
             "language": "de",
-            "tags": ["fatty-liver", "vegan"]
+            "tags": ["fatty-liver", "low-carb", "vegan"]
         }]})
     );
 
@@ -929,7 +931,7 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
     let accept = json!({"decision": "accept", "reviewer": "x"});
     let variants = [
         ("Suppe", "de", json!(["vegan"])),
-        ("Salad", "en", json!(["vegan", "low-fat"])),
+        ("Salad", "en", json!(["vegan", "gluten-free"])),
         ("Brot", "de", json!([])),
     ];
     let mut by_title = std::collections::BTreeMap::new();
@@ -961,7 +963,9 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
     };
     assert_eq!(listed("").await, of(&["Suppe", "Salad", "Brot"]));
     assert_eq!(listed("?tag=vegan").await, of(&["Suppe", "Salad"]));
-    assert_eq!(listed("?tag=vegan&tag=low-fat").await, of(&["Salad"]));
+    assert_eq!(listed("?tag=vegan&tag=gluten-free").await, of(&["Salad"]));
+    // A nutrition tag is never published from a declaration.
+    assert_eq!(listed("?tag=low-fat").await, of(&[]));
     assert_eq!(listed("?language=de").await, of(&["Suppe", "Brot"]));
     assert_eq!(listed("?language=de&tag=vegan").await, of(&["Suppe"]));
     assert_eq!(listed("?tag=diabetes").await, of(&[]));
@@ -1067,4 +1071,100 @@ async fn a_withdrawal_takes_a_published_item_out_for_good() {
     let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
     assert_eq!(review["published"], Value::Null);
     assert_eq!(review["withdrawal"]["reviewer"], "Test moderator");
+}
+
+#[tokio::test]
+async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
+    let app = app("derived-tags");
+    // 200 g dry lentils: per 100 g 323 kcal, 23.357 g protein, 1.7 g fat, 17.6 g fibre and
+    // 44.8 g available carbohydrate. The contributor claims low-carb, which the numbers refute.
+    let body = json!({
+        "license": "CC0-1.0",
+        "title": "Linsen",
+        "language": "de",
+        "servings": 2,
+        "ingredients": [{"ingredient_id": "lentils-dry", "amount": "200", "unit": "g"}],
+        "steps": [{"text": "Kochen."}],
+        "tags": ["low-carb", "high-protein", "diabetes"]
+    });
+    let id = submitted(&app, RECIPES, KEY, &body).await;
+    let (_, report) = get(&app, &format!("/v1/submissions/{id}/checks"), true).await;
+    let derived = |tag: &str| {
+        report["derived_tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["id"] == tag)
+            .unwrap()
+            .clone()
+    };
+    // 23.357×4/323 = 28.93 %; 17.6×100/323 = 5.45 g; 1.7 g; 44.8×4/323 = 55.48 %.
+    assert_eq!(
+        derived("high-protein"),
+        json!({"id": "high-protein", "class": "nutrition", "status": "met", "value": "28.93",
+            "compare": "at_least", "threshold": "20", "unit": "% of energy",
+            "rule": "interdata-tags-2/high-protein"})
+    );
+    assert_eq!(derived("high-fibre")["status"], "met");
+    assert_eq!(derived("high-fibre")["value"], "5.45");
+    assert_eq!(derived("low-fat")["status"], "met");
+    assert_eq!(derived("low-fat")["value"], "1.7");
+    assert_eq!(derived("low-carb")["status"], "not_met");
+    assert_eq!(derived("low-carb")["value"], "55.48");
+    let found = kinds(&report);
+    assert!(found.contains(&"tag_contradicted"));
+    assert!(found.contains(&"tag_confirmed"));
+    assert_eq!(report["settled"], false);
+
+    let accept = json!({"decision": "accept", "reviewer": "x"});
+    assert_eq!(decide(&app, &id, &accept).await.0, StatusCode::CREATED);
+    let path = format!("/v1/recipes/{}", published_id("rec", &id));
+    let (_, item) = public(&app, &path).await;
+    assert_eq!(
+        item["tags"],
+        json!([
+            {"id": "diabetes", "class": "condition", "basis": "declared"},
+            {"id": "high-fibre", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-fibre"},
+            {"id": "high-protein", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-protein"},
+            {"id": "low-fat", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-fat"}
+        ])
+    );
+    assert_eq!(
+        ids_of(&public(&app, "/v1/recipes?tag=high-fibre").await.1).len(),
+        1
+    );
+    assert_eq!(
+        ids_of(&public(&app, "/v1/recipes?tag=low-carb").await.1).len(),
+        0
+    );
+
+    // The vocabulary carries what a client must show next to a derived tag.
+    let (_, vocabulary) = get(&app, "/v1/tags", true).await;
+    assert_eq!(vocabulary["version"], "interdata-tags-2");
+    assert!(vocabulary["derivation"]["statement"].is_string());
+    assert!(vocabulary["derivation"]["translations"]["de"]["statement"].is_string());
+    for tag in vocabulary["tags"].as_array().unwrap() {
+        let rule = &tag["rule"];
+        if tag["class"] != "nutrition" {
+            assert_eq!(rule, &Value::Null, "{tag}");
+            continue;
+        }
+        for field in ["statement", "limits"] {
+            assert!(rule[field].is_string(), "{tag}");
+            assert!(rule["translations"]["de"][field].is_string(), "{tag}");
+        }
+        match rule["authority"].as_str().unwrap() {
+            "regulation" => assert!(
+                rule["source"]["url"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("https://eur-lex.europa.eu/")
+            ),
+            "mealshop" => {
+                assert_eq!(tag["id"], "low-carb");
+                assert_eq!(rule["source"], Value::Null);
+            }
+            other => panic!("{other}"),
+        }
+    }
 }
