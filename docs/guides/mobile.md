@@ -214,6 +214,26 @@ only and not part of CI: on the dedicated app-only AVD it downloads the larger p
 German clip offline and removes the model again. `scripts/measure_dictation.py` compares speech
 models on the synthetic spoken set (ADR 0046); it needs tools outside the repository.
 
+### Mirror the speech models
+
+The app is meant to fetch its speech models from the operator's own server (FL-MIRROR B); until
+that address is configured it uses the pinned upstream revision. To prepare the mirror, fetch
+both files named in `clients/flutter/speech.json` from their `url`, compare them with the pinned
+`sha256` and `bytes`, and serve them unchanged under one HTTPS directory:
+
+```sh
+sha256sum ggml-small-q5_1.bin ggml-base-q5_1.bin
+# ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb  ggml-small-q5_1.bin
+# 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898  ggml-base-q5_1.bin
+curl -sI -H 'Range: bytes=100-199' https://<host>/<path>/ggml-base-q5_1.bin   # expect 206
+```
+
+The server must offer HTTPS without a redirect to plain HTTP, answer range requests with `206`
+(needed to resume), need no login, and keep the file names. Place
+`clients/flutter/assets/speech-notices.txt` next to the files: the models are MIT-licensed and
+the notice has to accompany copies. A request reveals the phone's IP address to that server and
+nothing else; do not log more than a normal access log.
+
 ## P3 development upgrade
 
 Version `0.3.0+4` upgrades the same development package/key (`x86_64` version code 4004). It retains

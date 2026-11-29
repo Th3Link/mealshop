@@ -46,8 +46,10 @@ user picks it on a sheet that names size, source, purpose and the German quality
 download resumes with HTTP range requests, is limited to the pinned size, verified before first
 use and deleted on a mismatch. Models live in the app's no-backup storage, are not part of an
 encrypted backup and can be removed under **More → Privacy**. If both are present the more
-accurate one is used. Hosting stays at the upstream until the customer provides a mirror (open
-question FL-MIRROR); changing it is one URL per model.
+accurate one is used. The customer decided to serve the two files from their own server
+(FL-MIRROR B, 2026-11-29). Until its address is known the app still downloads from the upstream
+revision; the switch is one URL per model, with unchanged size and checksum, so a mirror cannot
+substitute a different file.
 
 Recording uses Android `AudioRecord` at 16 kHz mono for at most two minutes, in memory only. The
 microphone permission is requested at first use after the purpose is shown; refusing it or the
@@ -100,4 +102,4 @@ time and memory are not measured yet.
   dictated text gets no special trust in the reader or the allergy rules.
 - The engine and model are updated only by changing the pins, rebuilding and re-measuring.
 - Open: handset timing and memory, `TalkBack` on a device, real voices and kitchen noise, the
-  mirror decision, and dictation into the future Add-recipe assistant (F42 slice A).
+  mirror address, and dictation into the future Add-recipe assistant (F42 slice A).
