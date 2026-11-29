@@ -1,0 +1,140 @@
+# Interdata service
+
+Interdata is a separate service that receives recipes and ingredients for a shared data set
+([F43](../../specs/0043-interdata-intake/specification.md)). **Intake and the rule checks exist today:**
+uploads are validated for shape and size and buffered unchanged, and a rule report can be read
+for each. Nothing is reviewed or published yet; no model is involved.
+Accepted recipes will be published under CC0 1.0.
+
+## Run locally
+```sh
+INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
+  cargo run --package mealshop-interdata
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INTERDATA_UPLOAD_SECRET` | required | Shared upload secret, at least 32 bytes. |
+| `INTERDATA_LISTEN_ADDR` | `127.0.0.1:3100` | Listen address. Terminate TLS in front of it. |
+| `INTERDATA_DATA_DIR` | `var/interdata` | Submission buffer directory. |
+| `INTERDATA_CDN_ORIGIN` | unset | HTTPS origin image links must use. Unset: image links are rejected. |
+| `INTERDATA_CAPACITY` | `10000` | Buffered submissions after which uploads are refused. |
+| `INTERDATA_UPLOADS_PER_MINUTE` | `60` | New submissions per minute across all uploaders. |
+
+## Run in a container
+```sh
+docker compose -f deploy/interdata/compose.yaml --env-file /path/to/private.env up -d --build
+```
+The private environment file sets `INTERDATA_UPLOAD_SECRET` and optionally
+`INTERDATA_CDN_ORIGIN`, `INTERDATA_CAPACITY`, `INTERDATA_UPLOADS_PER_MINUTE`,
+`INTERDATA_BIND_ADDR` (default `127.0.0.1`) and `INTERDATA_PORT` (default `3100`). The
+container speaks plain HTTP on that port: put a TLS-terminating reverse proxy for the public
+host in front of it and do not publish the port directly. Submissions live in the
+`submissions` volume; back it up. The image runs as an unprivileged user on a read-only root
+file system. Without compose: `docker build -f interdata/Dockerfile .` from the repository root.
+
+The secret admits uploads and identifies nobody; who uploaded what is not recorded. One process
+owns the data directory.
+
+## API
+All `/v1` requests need `Authorization: Bearer <secret>`. Uploads also need
+`Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
+underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
+
+The machine-readable description is [`interdata/openapi.json`](../../interdata/openapi.json)
+(`OpenAPI` 3.1). A running service serves the same file at `GET /openapi.json` without a secret;
+load it into an API client or a code generator. A test uploads every example in it.
+
+| Request | Result |
+|---|---|
+| `GET /health` | `200`, no secret needed. |
+| `GET /openapi.json` | The API description, no secret needed. |
+| `POST /v1/submissions/recipes` | `201` with `id`, `kind`, `status: "received"`, `received_at`. |
+| `POST /v1/submissions/ingredients` | Same for an ingredient. |
+| `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`. |
+| `GET /v1/submissions/{id}/checks` | The rule report, see below. |
+| `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations. |
+
+Repeating an upload with the same key and body returns `200` and the first submission; the same
+key with a different body returns `409`. Errors are `{"error": {"code", "message"}}` with a
+stable `code`: `401 upload_secret_required`, `400 idempotency_key_required`, `415 json_required`,
+`422` for content (`license_required`, `invalid_json`, `invalid_recipe`, `invalid_ingredients`, `invalid_amount`,
+`invalid_steps`, `invalid_tags`, `invalid_source_url`, `invalid_image_links`,
+`image_links_unavailable`, `invalid_ingredient`, `invalid_source`, `nutrients_need_source`,
+`invalid_nutrients`), `429 too_many_uploads`, `507 buffer_full`.
+
+### Recipe
+```json
+{
+  "license": "CC0-1.0",
+  "title": "Linsensuppe",
+  "language": "de",
+  "author": "optional",
+  "source_url": "https://example.org/original-recipe",
+  "servings": 4,
+  "ingredients": [
+    {"text": "250 g rote Linsen", "ingredient_id": "red-lentils", "amount": "250", "unit": "g"},
+    {"text": "1 Prise Salz"}
+  ],
+  "steps": [{"text": "Alles 20 Minuten kochen.", "section": "optional"}],
+  "tags": ["vegan", "fatty-liver"],
+  "image_links": [{"url": "https://cdn.example/r/1.jpg", "alt": "Suppe im Teller"}]
+}
+```
+`license`, `title` and 1–100 `ingredients` are required. `"license": "CC0-1.0"` is your
+confirmation that you may dedicate the recipe to the public domain; for someone else's recipe,
+write it in your own words and give its `source_url`. Each line needs its original `text` or an
+`ingredient_id`. `amount` is an exact decimal **string** with at most six fractional digits;
+JSON numbers, ranges and fractions are rejected, so keep those in `text`. `unit` is kept as
+written; nothing is converted. Optional texts: `yield_text`, `prep_time`, `cook_time`,
+`total_time`. Tags are lowercase ids; intake accepts any, the rule report flags ids outside
+`GET /v1/tags`. A health-related tag is an unverified hint, not a medical statement.
+
+### Ingredient
+```json
+{
+  "name": "Red lentils",
+  "language": "en",
+  "aliases": ["Rote Linsen"],
+  "form": "dried",
+  "category": "legumes",
+  "source": {
+    "name": "…", "url": "https://…", "record_id": "…",
+    "version": "…", "retrieved_on": "2026-11-28", "license": "…"
+  },
+  "nutrients_per_100g": {"protein": {"amount": "23.9", "unit": "g"}},
+  "declared_allergens": [],
+  "tags": ["vegan"],
+  "note": "optional"
+}
+```
+Only `name` is required. Nutrient readings need the `source` record they come from; without a
+source the ingredient is accepted as an identity with unknown nutrition. An ingredient keeps
+the licence of its source record; it is not relabelled as CC0.
+
+## Rule report
+`GET /v1/submissions/{id}/checks` is the first check stage: deterministic rules, computed on
+request, never changing the submission. `settled` is `true` when no finding is `open`. Open
+findings wait for a later stage or a moderator; neither exists yet.
+
+For a recipe, `lines` holds one entry per ingredient line:
+- `ingredient.status` is `matched` for a known `ingredient_id` or when exactly one catalogue
+  ingredient has that name or alias (any language, case ignored; the whole name or the part
+  before a comma or parenthesis). Several hits are `ambiguous` with `candidates`. Everything
+  else is `unmatched`; a similar food is never substituted.
+- A line without `amount` and `unit` is read from `text` if it looks like
+  `<decimal> [unit] <name>`: `250 g Olivenöl`, `1,5 kg Mehl`, `2 EL Olivenöl`. Fractions and
+  ranges are not read.
+- Known units are `g kg ml l tsp tbsp piece` and common English and German spellings (`EL`,
+  `TL`, `Stück`). `normalized` turns kg into g and l into ml exactly.
+- `grams` is the stated mass, or a spoon or piece converted with the conversion record in
+  `grams_evidence`. Otherwise it is `null`: volume is never turned into mass without evidence.
+
+Finding kinds: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`,
+`unknown_unit`, `zero_amount`, `amount_implausible` (more than 2000 g of one ingredient per
+serving), `nutrition_incomplete` (which lines lack an ingredient, a mass or a nutrition
+profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`
+(composition and nutrition tags cannot be derived yet) and `condition_tag_unverified`. For an
+ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
+
+Nutrition is not calculated and no tag is derived yet.

@@ -1,0 +1,25 @@
+{
+  "version": "interdata-tags-1",
+  "classes": {
+    "composition": "What the recipe contains. Will be derived from matched ingredients; a declared tag is unconfirmed until then. A \"free from\" tag is information, never an allergy clearance.",
+    "nutrition": "A nutrition property. Will be derived from calculated nutrition against a sourced threshold; a declared tag is unconfirmed until then.",
+    "condition": "An unverified suitability hint set by a contributor or a check. Not a medical or evidence-backed statement."
+  },
+  "tags": [
+    {"id": "vegan", "class": "composition", "name": "Vegan", "translations": {"de": "Vegan"}},
+    {"id": "vegetarian", "class": "composition", "name": "Vegetarian", "translations": {"de": "Vegetarisch"}},
+    {"id": "fish", "class": "composition", "name": "Fish", "translations": {"de": "Fisch"}},
+    {"id": "beef", "class": "composition", "name": "Beef", "translations": {"de": "Rindfleisch"}},
+    {"id": "lactose-free", "class": "composition", "name": "Lactose-free", "translations": {"de": "Laktosefrei"}},
+    {"id": "gluten-free", "class": "composition", "name": "Gluten-free", "translations": {"de": "Glutenfrei"}},
+    {"id": "high-protein", "class": "nutrition", "name": "High-protein", "translations": {"de": "Proteinreich"}},
+    {"id": "high-fibre", "class": "nutrition", "name": "High-fibre", "translations": {"de": "Ballaststoffreich"}},
+    {"id": "low-carb", "class": "nutrition", "name": "Low carb", "translations": {"de": "Low Carb"}},
+    {"id": "low-fat", "class": "nutrition", "name": "Low fat", "translations": {"de": "Low Fat"}},
+    {"id": "fatty-liver", "class": "condition", "name": "Fatty liver", "translations": {"de": "Fettleber"}},
+    {"id": "hashimoto", "class": "condition", "name": "Hashimoto's thyroiditis", "translations": {"de": "Hashimoto"}},
+    {"id": "high-blood-pressure", "class": "condition", "name": "High blood pressure", "translations": {"de": "Bluthochdruck"}},
+    {"id": "diabetes", "class": "condition", "name": "Diabetes", "translations": {"de": "Diabetes"}},
+    {"id": "insulin-resistance", "class": "condition", "name": "Insulin resistance", "translations": {"de": "Insulinresistenz"}}
+  ]
+}
