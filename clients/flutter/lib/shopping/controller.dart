@@ -14,6 +14,12 @@ class ShoppingController extends ChangeNotifier {
   final Vault vault;
   Credential? credential;
   bool get isDevice => credential?.isDevice == true;
+
+  /// Internal, never displayed and not localized: on-device use has one implicit household.
+  static const deviceHomeName = 'Home';
+
+  /// On-device data has no household concept unless an older dataset already holds several.
+  bool get showsHomes => !isDevice || homes.length > 1;
   List<Home> homes = [], invitations = [];
   String? selected, error;
   String language = 'en';
@@ -37,6 +43,64 @@ class ShoppingController extends ChangeNotifier {
   bool _selectionRequired = false;
   Json _records = {};
   Json _drafts = {};
+
+  /// Device-local start-assistant state per household: `done`, `started`, `main_person`.
+  Json _assistant = {};
+  Json get _assist => object(_assistant[selected] ?? const <String, dynamic>{});
+  bool get assistantDone => _assist['done'] == true;
+  bool get assistantStarted => _assist['started'] == true;
+
+  /// The person using this device. Deliberately not a household record: each device has its own.
+  String? get mainPerson => _assist['main_person'] as String?;
+  Future<void> setAssistant({
+    bool? done,
+    bool? started,
+    String? mainPerson,
+    bool clearMainPerson = false,
+  }) async {
+    if (credential == null || selected == null || storageBlocked) {
+      throw const ApiFailure('storage_failed');
+    }
+    final next = {..._assist};
+    if (done != null) next['done'] = done;
+    if (started != null) next['started'] = started;
+    if (mainPerson != null) next['main_person'] = mainPerson;
+    if (clearMainPerson) next.remove('main_person');
+    _assistant[selected!] = next;
+    await _save();
+    notifyListeners();
+  }
+
+  /// Wording version of the public-sharing question (F41 adrs D3).
+  static const sharingWording = 1;
+
+  /// Append-only, device-local decisions about sharing own recipes publicly. Never transmitted.
+  List<Json> get sharingRecords =>
+      (_assist['sharing'] as List? ?? const []).map(object).toList();
+
+  /// `null` until the question was answered; a later record replaces an earlier one.
+  bool? get sharingAgreed =>
+      sharingRecords.isEmpty ? null : sharingRecords.last['agreed'] == true;
+  Future<void> recordSharing(bool agreed) async {
+    if (credential == null || selected == null || storageBlocked) {
+      throw const ApiFailure('storage_failed');
+    }
+    _assistant[selected!] = {
+      ..._assist,
+      'sharing': [
+        ...sharingRecords,
+        {
+          'agreed': agreed,
+          'at': DateTime.now().toUtc().toIso8601String(),
+          'wording': sharingWording,
+          'language': language,
+        },
+      ],
+    };
+    await _save();
+    notifyListeners();
+  }
+
   Timer? _timer;
   Future<void>? _refreshing;
   Future<void>? _clearing;
@@ -85,6 +149,7 @@ class ShoppingController extends ChangeNotifier {
         _selectionRequired = value['selection_required'] as bool? ?? false;
         _records = object(value['records']);
         _drafts = object(value['drafts'] ?? <String, dynamic>{});
+        _assistant = object(value['assistant'] ?? <String, dynamic>{});
         _offset = value['clock_offset'] as int;
         if (isDevice) {
           final local = await api.device.status();
@@ -96,6 +161,7 @@ class ShoppingController extends ChangeNotifier {
             selected = null;
             _records = {};
             _drafts = {};
+            _assistant = {};
             _selectionRequired = false;
             credential = Credential.device(generation: generation);
             await _save();
@@ -125,6 +191,7 @@ class ShoppingController extends ChangeNotifier {
     'selection_required': _selectionRequired,
     'records': _records,
     'drafts': _drafts,
+    'assistant': _assistant,
     'clock_offset': _offset,
   };
   Future<void> _save() async {
@@ -171,6 +238,7 @@ class ShoppingController extends ChangeNotifier {
     _selectionRequired = false;
     _records = {};
     _drafts = {};
+    _assistant = {};
     error = null;
     busy = false;
     online = false;
@@ -284,8 +352,21 @@ class ShoppingController extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      final membership = await api.api(who, '/api/households');
+      var membership = await api.api(who, '/api/households');
       if (epoch != _epoch) return;
+      if (who.isDevice &&
+          membership['user'] == who.user &&
+          (membership['households'] as List).isEmpty) {
+        await api.api(
+          who,
+          '/api/households',
+          method: 'POST',
+          body: {'name': deviceHomeName},
+        );
+        if (epoch != _epoch) return;
+        membership = await api.api(who, '/api/households');
+        if (epoch != _epoch) return;
+      }
       if (membership['user'] != who.user) {
         throw const ApiFailure('invalid_response');
       }
@@ -299,6 +380,7 @@ class ShoppingController extends ChangeNotifier {
       final removed = selected != null && !allowed.contains(selected);
       _records.removeWhere((key, _) => !allowed.contains(key));
       _drafts.removeWhere((key, _) => !allowed.contains(key.split(':').first));
+      _assistant.removeWhere((key, _) => !allowed.contains(key));
       if (!allowed.contains(selected)) {
         if (selected != null) {
           _selectionRequired = true;

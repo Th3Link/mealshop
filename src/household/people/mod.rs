@@ -27,11 +27,9 @@ pub(crate) fn check_backup_read(
         .and_then(|file| file.take(4_194_305).read_to_end(&mut bytes))
         .map_err(|_| "device_storage_failed")?;
     let (_, private) = state::Document::decode(&bytes).map_err(|_| "device_recovery_required")?;
-    if private
-        .people
-        .iter()
-        .any(|(id, person)| !person.entries.is_empty() && !readable.contains(id))
-    {
+    if private.people.iter().any(|(id, person)| {
+        (!person.entries.is_empty() || person.goal.is_some()) && !readable.contains(id)
+    }) {
         return Err("device_backup_access_required");
     }
     Ok(())

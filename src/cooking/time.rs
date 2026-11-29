@@ -56,7 +56,7 @@ impl LocalTime {
             return Err("cooking_time_invalid");
         }
         let datetime: DateTime = self.local.parse().map_err(|_| "cooking_time_invalid")?;
-        let ambiguous = zone(&self.timezone)?.to_ambiguous_zoned(datetime);
+        let ambiguous = zone(&self.timezone)?.to_ambiguous_zoned_datetime(datetime);
         let zoned = match ambiguous.offset() {
             AmbiguousOffset::Gap { .. } => return Err("cooking_time_gap"),
             AmbiguousOffset::Fold { .. } => match self.fold {
@@ -78,7 +78,7 @@ impl LocalTime {
 pub(crate) fn display(time: i64, timezone: &str) -> Result<String, &'static str> {
     Ok(Timestamp::from_second(time)
         .map_err(|_| "cooking_time_invalid")?
-        .to_zoned(zone(timezone)?)
+        .to_zoned_datetime(zone(timezone)?)
         .to_string())
 }
 #[cfg(test)]

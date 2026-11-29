@@ -588,6 +588,52 @@ fn the_standard_format_restores_an_archive_from_the_native_age012_build() {
 }
 
 #[test]
+fn whole_device_backup_never_bypasses_the_read_grant_of_a_saved_goal() {
+    let fixture = Fixture::new();
+    let mut engine = Engine::open(&fixture.0).unwrap();
+    let id = home(&mut engine);
+    let root = format!("/api/households/{id}/domain/api/household");
+    let (status, _) = call(
+        &mut engine,
+        &format!("{root}/profiles"),
+        "PUT",
+        json!({"expected_revision":0,"members":[{"id":"person","name":"Synthetic person","allergies":[],"excluded_ingredients":[],"disliked_ingredients":[]}]}),
+    );
+    assert_eq!(status, 200);
+    let access = format!("{root}/people/person/activity/access");
+    let goal = format!("{root}/people/person/activity/goal");
+    let (status, granted) = call(
+        &mut engine,
+        &access,
+        "PUT",
+        json!({"expected_profile_revision":1,"expected_generation":null,"expected_access_revision":0,"grants":{"device":"edit"},"confirm_self_access":true}),
+    );
+    assert_eq!(status, 200, "{granted}");
+    let generation = granted["generation"].as_u64().unwrap();
+    let (status, body) = call(
+        &mut engine,
+        &goal,
+        "PUT",
+        json!({"expected_generation":generation,"expected_access_revision":1,"expected_revision":0,"goal":{"intention":"keep","weight":{"amount":"70.25","unit":"kg"},"weight_measured_on":"2026-11-29","consent":{"wording":1,"language":"en","given_on":"2026-11-29"}}}),
+    );
+    assert_eq!(status, 200, "{body}");
+    let (status, body) = call(
+        &mut engine,
+        &access,
+        "PUT",
+        json!({"expected_profile_revision":1,"expected_generation":generation,"expected_access_revision":1,"grants":{}}),
+    );
+    assert_eq!(status, 200, "{body}");
+    assert!(matches!(
+        engine.execute(Command::Backup {
+            passphrase: "synthetic portable passphrase".to_owned()
+        }),
+        Err("device_backup_access_required")
+    ));
+    assert_eq!(call(&mut engine, &goal, "GET", Value::Null).0, 403);
+}
+
+#[test]
 fn whole_device_backup_never_bypasses_explicit_person_activity_read_grants() {
     let fixture = Fixture::new();
     let mut engine = Engine::open(&fixture.0).unwrap();

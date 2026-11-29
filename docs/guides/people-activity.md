@@ -52,6 +52,14 @@ Credentials are the current account's revocable app password, never the service 
   the Storage Access Framework, without broad storage permission.
 - `DELETE .../activity/{entry}` deletes one; `DELETE .../activity` deletes all. Both require edit
   access and the same three revision guards. An edit grant includes read, export and delete.
+- `GET .../activity/goal` reads the person's optional goal (`null` when none) under the same read
+  grant. `PUT .../activity/goal` replaces it with `{"goal": {...}}` and the three revision guards;
+  `DELETE .../activity/goal` erases it alone. A goal has an `intention` (`balanced`, `lose`, `gain`,
+  `keep`), an optional `weight` and `target` (`{"amount": "72.5", "unit": "kg"}`; the amount is a
+  decimal string with at most three digits and two decimals, the unit `kg` or `lb`),
+  `weight_measured_on` when a weight is given, and the `consent` it was saved under (`wording`,
+  `language`, `given_on`). Amounts are stored as entered; nothing is converted or derived. The
+  export contains the goal; deleting all activity entries does not remove it (ADR 0043).
 
 Owners have no implicit activity read/edit access. A household reader can receive explicit activity
 edit access without gaining rights over recipes or dietary profiles. Leaving/rejoining a household

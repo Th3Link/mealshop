@@ -63,6 +63,7 @@ pub(crate) fn routes() -> Router<Shared> {
             get(detail).put(update).delete(remove),
         )
         .route("/api/household/learning", get(learning).put(configure))
+        .route("/api/household/recipe-ratings", get(recipe_ratings))
 }
 fn actor(value: Option<Extension<Actor>>) -> Actor {
     value.map_or_else(
@@ -192,6 +193,22 @@ async fn list(
         Ok(json!({"revision":store.data.revision,"page":page,"per_page":20,"total":total,"entries":entries}))
     }).await)
 }
+async fn recipe_ratings(State(state): State<Shared>, headers: HeaderMap) -> Response {
+    if !household::authorized(&state, &headers) {
+        return household::denied();
+    }
+    response(
+        StatusCode::OK,
+        tokio::task::spawn_blocking(move || {
+            let store = state
+                .feedback
+                .lock()
+                .map_err(|_| "history_storage_failed")?;
+            Ok(json!({"revision":store.data.revision,"recipes":store.recipe_ratings()}))
+        })
+        .await,
+    )
+}
 async fn detail(
     State(state): State<Shared>,
     Path(id): Path<String>,
@@ -275,7 +292,7 @@ fn actual_date(input: &Input, now: i64) -> Result<(), &'static str> {
     if date
         > jiff::Timestamp::from_second(now)
             .map_err(|_| "history_clock_invalid")?
-            .to_zoned(zone)
+            .to_zoned_datetime(zone)
             .date()
     {
         return Err("history_future_date");

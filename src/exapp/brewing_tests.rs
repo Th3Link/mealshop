@@ -124,7 +124,7 @@ async fn brewing_uses_one_durable_worker_with_private_personal_notices_and_nativ
     let recipe_id = &saved["brewing"]["recipes"][0]["record"]["id"];
     let local = jiff::Timestamp::from_second(jiff::Timestamp::now().as_second() + 2)
         .unwrap()
-        .to_zoned(jiff::tz::TimeZone::UTC)
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
         .datetime()
         .to_string();
     let saved=change(&app,&root,json!({"operation":"create_batch","draft":{"name":"Synthetic worker batch","recipe_id":recipe_id,"recipe_revision":1,"brew_day":{"local":local,"timezone":"UTC","fold":"reject"},"yeast_preparation":{"choice":"skip"},"equipment":{}}}),"synthetic-worker-batch-0001").await;

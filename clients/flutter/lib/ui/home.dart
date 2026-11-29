@@ -10,6 +10,7 @@ import 'recipes.dart';
 import 'plan.dart';
 import 'content_common.dart';
 import 'capture_incoming.dart';
+import 'start_assistant.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(this.controller, {super.key});
@@ -22,6 +23,48 @@ class _HomeScreenState extends State<HomeScreen> {
   static const destinations = ['today', 'plan', 'shopping', 'recipes', 'more'];
   late int tab = destinations.indexOf(widget.controller.destination);
   int refresh = 0;
+  bool assistantChecked = false;
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(maybeAssist);
+    WidgetsBinding.instance.addPostFrameCallback((_) => maybeAssist());
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(maybeAssist);
+    super.dispose();
+  }
+
+  /// Opens the start assistant once for fresh on-device data, or resumes an interrupted one.
+  Future<void> maybeAssist() async {
+    final c = widget.controller;
+    if (assistantChecked ||
+        !c.isDevice ||
+        c.home?.writable != true ||
+        c.assistantDone) {
+      return;
+    }
+    assistantChecked = true;
+    final api = HouseholdApi(c);
+    try {
+      if (!c.assistantStarted) {
+        final profiles = await api.household('/profiles');
+        if ((profiles['members'] as List).isNotEmpty) {
+          // Existing data from an earlier build or a restore: never interrupt it.
+          await c.setAssistant(done: true);
+          return;
+        }
+      }
+      if (mounted && api.current) {
+        await openPage<void>(context, StartAssistant(api));
+      }
+    } catch (_) {
+      // The assistant is optional; More keeps it reachable.
+    }
+  }
+
   Future<void> select(int value) async {
     setState(() => tab = value);
     await runAction(
@@ -84,27 +127,28 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: OutlinedButton.icon(
-                onPressed: () => showHomes(context, c),
-                icon: const Icon(Icons.people_outline),
-                label: Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          c.home?.name ?? context.t('households'),
-                          maxLines: 3,
+            if (c.showsHomes)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: OutlinedButton.icon(
+                  onPressed: () => showHomes(context, c),
+                  icon: const Icon(Icons.people_outline),
+                  label: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Text(
+                            c.home?.name ?? context.t('households'),
+                            maxLines: 3,
+                          ),
                         ),
                       ),
-                    ),
-                    const Icon(Icons.expand_more),
-                  ],
+                      const Icon(Icons.expand_more),
+                    ],
+                  ),
                 ),
               ),
-            ),
             if (c.error != null && c.error != 'connection_failed')
               Material(
                 color: Theme.of(context).colorScheme.errorContainer,
@@ -265,22 +309,29 @@ class NoHousehold extends StatelessWidget {
             onTap: () => c.select(home.id),
           ),
       const SizedBox(height: 24),
-      OutlinedButton.icon(
-        onPressed: c.busy
-            ? null
-            : () async {
-                final name = await askName(context, 'new_home');
-                if (name != null) {
-                  try {
-                    await c.createHome(name);
-                  } catch (e) {
-                    if (context.mounted) await showFailure(context, e);
+      if (c.isDevice && c.homes.isEmpty)
+        FilledButton.icon(
+          onPressed: c.busy ? null : c.refresh,
+          icon: const Icon(Icons.refresh),
+          label: Text(context.t('retry')),
+        )
+      else
+        OutlinedButton.icon(
+          onPressed: c.busy
+              ? null
+              : () async {
+                  final name = await askName(context, 'new_home');
+                  if (name != null) {
+                    try {
+                      await c.createHome(name);
+                    } catch (e) {
+                      if (context.mounted) await showFailure(context, e);
+                    }
                   }
-                }
-              },
-        icon: const Icon(Icons.add),
-        label: Text(context.t('new_home')),
-      ),
+                },
+          icon: const Icon(Icons.add),
+          label: Text(context.t('new_home')),
+        ),
       for (final invitation in c.invitations)
         ListTile(
           title: Text(invitation.name),
