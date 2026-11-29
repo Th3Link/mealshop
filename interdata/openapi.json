@@ -1,0 +1,295 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Mealshop Interdata intake API",
+    "version": "0.1.0",
+    "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
+    "description": "Only intake exists. Uploads are validated for shape and size and buffered unchanged with status `received`. Nothing is checked for plausibility, matched, reviewed or published yet, and there is no endpoint that lists or publishes recipes.\n\nEvery `/v1` request needs the operator's upload secret as a bearer token. The secret admits uploads and identifies nobody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "license": {"name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only"}
+  },
+  "servers": [
+    {"url": "https://mealshoprecipes.luehr.dev", "description": "Customer deployment"},
+    {"url": "http://127.0.0.1:3100", "description": "Local development"}
+  ],
+  "security": [{"uploadSecret": []}],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Liveness",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The service is running.",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["status"],
+              "properties": {"status": {"const": "ok"}}
+            }}}
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "summary": "This description",
+        "security": [],
+        "responses": {"200": {"description": "OpenAPI 3.1 document.", "content": {"application/json": {}}}}
+      }
+    },
+    "/v1/submissions/recipes": {
+      "post": {
+        "operationId": "submitRecipe",
+        "summary": "Upload a recipe into the buffer",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {
+            "schema": {"$ref": "#/components/schemas/Recipe"},
+            "examples": {
+              "raw": {"summary": "Raw lines only", "value": {
+                "license": "CC0-1.0",
+                "title": "Linsensuppe",
+                "language": "de",
+                "servings": 4,
+                "ingredients": [{"text": "250 g rote Linsen"}, {"text": "1 Prise Salz"}],
+                "steps": [{"text": "Alles 20 Minuten kochen."}],
+                "tags": ["vegan", "fatty-liver"]
+              }},
+              "structured": {"summary": "Structured line", "value": {
+                "license": "CC0-1.0",
+                "title": "Lentil soup",
+                "language": "en",
+                "ingredients": [
+                  {"text": "250 g red lentils", "ingredient_id": "red-lentils", "amount": "250", "unit": "g"}
+                ]
+              }}
+            }
+          }}
+        },
+        "responses": {
+          "201": {"$ref": "#/components/responses/Created"},
+          "200": {"$ref": "#/components/responses/Replayed"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "413": {"$ref": "#/components/responses/TooLarge"},
+          "415": {"$ref": "#/components/responses/JsonRequired"},
+          "422": {"$ref": "#/components/responses/Invalid"},
+          "429": {"$ref": "#/components/responses/TooManyUploads"},
+          "500": {"$ref": "#/components/responses/StorageFailed"},
+          "507": {"$ref": "#/components/responses/BufferFull"}
+        }
+      }
+    },
+    "/v1/submissions/ingredients": {
+      "post": {
+        "operationId": "submitIngredient",
+        "summary": "Upload an ingredient into the buffer",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {
+            "schema": {"$ref": "#/components/schemas/Ingredient"},
+            "examples": {
+              "identity": {"summary": "Identity with unknown nutrition", "value": {
+                "name": "Rote Linsen", "language": "de", "aliases": ["Linsen, rot"]
+              }}
+            }
+          }}
+        },
+        "responses": {
+          "201": {"$ref": "#/components/responses/Created"},
+          "200": {"$ref": "#/components/responses/Replayed"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "413": {"$ref": "#/components/responses/TooLarge"},
+          "415": {"$ref": "#/components/responses/JsonRequired"},
+          "422": {"$ref": "#/components/responses/Invalid"},
+          "429": {"$ref": "#/components/responses/TooManyUploads"},
+          "500": {"$ref": "#/components/responses/StorageFailed"},
+          "507": {"$ref": "#/components/responses/BufferFull"}
+        }
+      }
+    },
+    "/v1/submissions/{id}": {
+      "get": {
+        "operationId": "readSubmission",
+        "summary": "Read one buffered submission",
+        "parameters": [{
+          "name": "id", "in": "path", "required": true,
+          "schema": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"}
+        }],
+        "responses": {
+          "200": {
+            "description": "The submission with the uploaded content.",
+            "content": {"application/json": {"schema": {
+              "allOf": [{"$ref": "#/components/schemas/Submission"}],
+              "required": ["content"],
+              "properties": {"content": {
+                "description": "The uploaded JSON. The service keeps the request body byte for byte; this is its parsed form.",
+                "type": "object"
+              }}
+            }}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {"description": "`submission_not_found`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"$ref": "#/components/responses/StorageFailed"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "uploadSecret": {
+        "type": "http", "scheme": "bearer",
+        "description": "The operator-configured upload secret (`INTERDATA_UPLOAD_SECRET`)."
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key", "in": "header", "required": true,
+        "description": "Client-chosen key, for example a UUID. The same key with the same body returns the first submission; the same key with a different body conflicts.",
+        "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,128}$"}
+      }
+    },
+    "responses": {
+      "Created": {"description": "Buffered as a new submission.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Submission"}}}},
+      "Replayed": {"description": "Replay of an earlier upload with the same key and body; the first submission is returned.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Submission"}}}},
+      "BadRequest": {"description": "`idempotency_key_required`, or `invalid_json` for a body that is not UTF-8.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unauthorized": {"description": "`upload_secret_required`.", "headers": {"WWW-Authenticate": {"schema": {"const": "Bearer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Conflict": {"description": "`idempotency_conflict`: the key was used for a different upload.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "TooLarge": {"description": "The body exceeds 262144 bytes. This response has no JSON error body."},
+      "JsonRequired": {"description": "`json_required`: send `Content-Type: application/json`.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Invalid": {
+        "description": "The content was rejected; nothing was stored. Codes: `invalid_json`, `license_required`, `invalid_recipe`, `invalid_source_url`, `invalid_ingredients`, `invalid_amount`, `invalid_steps`, `invalid_tags`, `invalid_image_links`, `image_links_unavailable`, `invalid_ingredient`, `invalid_source`, `nutrients_need_source`, `invalid_nutrients`.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "TooManyUploads": {"description": "`too_many_uploads`: the per-minute ceiling for new submissions across all uploaders is reached.", "headers": {"Retry-After": {"schema": {"type": "string"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "StorageFailed": {"description": "`storage_failed`: nothing was accepted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "BufferFull": {"description": "`buffer_full`: the buffer is at capacity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    },
+    "schemas": {
+      "Error": {
+        "type": "object", "required": ["error"],
+        "properties": {"error": {
+          "type": "object", "required": ["code", "message"],
+          "properties": {
+            "code": {"type": "string", "description": "Stable identifier; translate from this, not from the message."},
+            "message": {"type": "string", "description": "English explanation."}
+          }
+        }}
+      },
+      "Submission": {
+        "type": "object", "required": ["id", "kind", "status", "received_at"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^sub-[0-9a-f]{32}$"},
+          "kind": {"enum": ["recipe", "ingredient"]},
+          "status": {"enum": ["received"], "description": "More states arrive with the check and review stages; treat unknown values as not published."},
+          "received_at": {"type": "integer", "description": "Unix time in seconds."}
+        }
+      },
+      "Decimal": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+        "description": "Exact non-negative decimal as a string with at most six fractional digits. JSON numbers are rejected."
+      },
+      "Text200": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Nonblank; the limit counts UTF-8 bytes."},
+      "Language": {"type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$", "minLength": 2, "maxLength": 16, "examples": ["de", "en", "pt-br"]},
+      "Tags": {
+        "type": "array", "maxItems": 50, "uniqueItems": true,
+        "items": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "description": "Lowercase ids such as `vegan`, `lactose-free`, `high-protein`, `fatty-liver`. Not yet compared with a vocabulary. A health-related tag is an unverified hint, not a medical statement."
+      },
+      "Recipe": {
+        "type": "object", "additionalProperties": false,
+        "required": ["license", "title", "ingredients"],
+        "properties": {
+          "license": {"const": "CC0-1.0", "description": "Your confirmation that you may dedicate this recipe to the public domain. For someone else's recipe, write it in your own words and give its `source_url`."},
+          "title": {"$ref": "#/components/schemas/Text200"},
+          "language": {"$ref": "#/components/schemas/Language"},
+          "author": {"$ref": "#/components/schemas/Text200", "description": "Free text shown with the recipe; not an account."},
+          "source_url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS URL of the original recipe, without credentials. Never fetched."},
+          "servings": {"type": "integer", "minimum": 1, "maximum": 10000},
+          "yield_text": {"$ref": "#/components/schemas/Text200"},
+          "prep_time": {"$ref": "#/components/schemas/Text200"},
+          "cook_time": {"$ref": "#/components/schemas/Text200"},
+          "total_time": {"$ref": "#/components/schemas/Text200"},
+          "ingredients": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/components/schemas/Line"}},
+          "steps": {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/Step"}},
+          "tags": {"$ref": "#/components/schemas/Tags"},
+          "image_links": {
+            "type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/ImageLink"},
+            "description": "Rejected with `image_links_unavailable` while the operator has not configured a CDN origin."
+          }
+        }
+      },
+      "Line": {
+        "type": "object", "additionalProperties": false,
+        "description": "One ingredient line. Give the original `text`, an `ingredient_id`, or both. Nothing is converted or matched at intake.",
+        "anyOf": [{"required": ["text"]}, {"required": ["ingredient_id"]}],
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 4000, "description": "The line as written, for example `250 g rote Linsen`. Keep ranges and fractions here."},
+          "ingredient_id": {"type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Mealshop catalogue id, if known."},
+          "amount": {"$ref": "#/components/schemas/Decimal"},
+          "unit": {"type": "string", "minLength": 1, "maxLength": 32, "description": "Kept as written."}
+        }
+      },
+      "Step": {
+        "type": "object", "additionalProperties": false, "required": ["text"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "section": {"$ref": "#/components/schemas/Text200"}
+        }
+      },
+      "ImageLink": {
+        "type": "object", "additionalProperties": false, "required": ["url"],
+        "properties": {
+          "url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS URL on the configured CDN origin. Never fetched."},
+          "alt": {"type": "string", "minLength": 1, "maxLength": 500}
+        }
+      },
+      "Ingredient": {
+        "type": "object", "additionalProperties": false, "required": ["name"],
+        "description": "Without `source` the ingredient is an identity with unknown nutrition. It keeps the licence of its source record.",
+        "properties": {
+          "name": {"$ref": "#/components/schemas/Text200"},
+          "language": {"$ref": "#/components/schemas/Language"},
+          "aliases": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/Text200"}},
+          "form": {"$ref": "#/components/schemas/Text200"},
+          "category": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "source": {"$ref": "#/components/schemas/Source"},
+          "nutrients_per_100g": {
+            "type": "object", "maxProperties": 200,
+            "description": "Readings per 100 g edible portion, keyed by nutrient id such as `protein` or `energy_kcal`. Needs `source`.",
+            "propertyNames": {"pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$", "maxLength": 64},
+            "additionalProperties": {"$ref": "#/components/schemas/Reading"}
+          },
+          "declared_allergens": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}},
+          "tags": {"$ref": "#/components/schemas/Tags"},
+          "note": {"type": "string", "minLength": 1, "maxLength": 4000}
+        }
+      },
+      "Source": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "url", "record_id", "version", "retrieved_on", "license"],
+        "properties": {
+          "name": {"$ref": "#/components/schemas/Text200"},
+          "url": {"type": "string", "format": "uri", "maxLength": 2048, "description": "HTTPS."},
+          "record_id": {"$ref": "#/components/schemas/Text200"},
+          "version": {"$ref": "#/components/schemas/Text200"},
+          "retrieved_on": {"$ref": "#/components/schemas/Text200", "examples": ["2026-11-28"]},
+          "license": {"$ref": "#/components/schemas/Text200"}
+        }
+      },
+      "Reading": {
+        "type": "object", "additionalProperties": false, "required": ["amount", "unit"],
+        "properties": {
+          "amount": {"$ref": "#/components/schemas/Decimal"},
+          "unit": {"type": "string", "minLength": 1, "maxLength": 32}
+        }
+      }
+    }
+  }
+}

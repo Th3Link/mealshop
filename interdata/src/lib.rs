@@ -80,6 +80,15 @@ pub fn router(config: Config) -> Result<Router, String> {
     Ok(Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route(
+            "/openapi.json",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "application/json")],
+                    include_str!("../openapi.json"),
+                )
+            }),
+        )
+        .route(
             "/v1/submissions/recipes",
             post(|s, h, b| submit(s, h, b, Kind::Recipe)),
         )

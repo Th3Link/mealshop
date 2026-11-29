@@ -41,9 +41,14 @@ All `/v1` requests need `Authorization: Bearer <secret>`. Uploads also need
 `Content-Type: application/json` and an `Idempotency-Key` of 16–128 letters, digits, hyphens or
 underscores (a UUID fits). Bodies are limited to 256 KiB. Unknown fields are rejected.
 
+The machine-readable description is [`interdata/openapi.json`](../../interdata/openapi.json)
+(`OpenAPI` 3.1). A running service serves the same file at `GET /openapi.json` without a secret;
+load it into an API client or a code generator. A test uploads every example in it.
+
 | Request | Result |
 |---|---|
 | `GET /health` | `200`, no secret needed. |
+| `GET /openapi.json` | The API description, no secret needed. |
 | `POST /v1/submissions/recipes` | `201` with `id`, `kind`, `status: "received"`, `received_at`. |
 | `POST /v1/submissions/ingredients` | Same for an ingredient. |
 | `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`. |
