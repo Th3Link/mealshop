@@ -565,6 +565,25 @@ impl Rules {
     }
 
     /// The class of a tag of the vocabulary.
+    /// What the ingredient lines of an uploaded recipe can be searched by, lower case: the
+    /// written text and, for a line that names a catalogue ingredient, that ingredient's name
+    /// and id.
+    pub(crate) fn ingredient_search(&self, content: &Value) -> String {
+        let mut found = Vec::new();
+        for line in content["ingredients"].as_array().into_iter().flatten() {
+            if let Some(text) = line["text"].as_str() {
+                found.push(normalize(text));
+            }
+            if let Some(id) = line["ingredient_id"].as_str() {
+                found.push(normalize(&id.replace('-', " ")));
+                if let Some(name) = self.labels.get(id) {
+                    found.push(normalize(name));
+                }
+            }
+        }
+        found.join(" | ")
+    }
+
     pub(crate) fn tag_class(&self, tag: &str) -> Option<&str> {
         self.tags.get(tag).map(String::as_str)
     }

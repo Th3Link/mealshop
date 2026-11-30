@@ -23,12 +23,14 @@ one of them.
   `/ui/app.js`; `/` redirects to `/ui`. They carry no data, so no secret is needed for them.
 - The page calls the public read API of the same origin only. It lists, searches (`q`), filters
   by tag and language and shows one recipe with its derived tags and, for each, the rule and
-  its limits from the vocabulary. It never uploads or moderates.
+  its limits from the vocabulary. It never uploads or moderates. A second view shows the moderation queue, its counts and
+  each waiting upload with its findings, read-only, with the moderator token or the access
+  token.
 - Responses carry `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src
   'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   `nosniff` and no referrer. API data only becomes text nodes, never markup.
-- When reading needs a token, the page asks for it and keeps it in `sessionStorage` of that
-  tab. The theme choice (automatic, light, dark) is the only thing kept in `localStorage`.
+- When reading or moderation needs a token, the page asks for it and keeps it in
+  `sessionStorage` of that tab. The theme choice (automatic, light, dark) is the only thing kept in `localStorage`.
 - Labels exist in English and German, picked from the browser language.
 
 ## Consequences

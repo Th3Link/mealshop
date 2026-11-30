@@ -2109,6 +2109,53 @@ fn read_side(name: &str, reads_per_minute: u32, cors: Option<&str>) -> Result<Ro
 }
 
 #[tokio::test]
+async fn published_recipes_can_be_searched_by_their_ingredients() {
+    let app = app("ingredient-search");
+    let written = json!({
+        "license": "CC0-1.0", "title": "Tomatensalat",
+        "ingredients": [{"text": "300 g Tomaten"}, {"text": "1 EL Olivenöl"}]
+    });
+    let structured = json!({
+        "license": "CC0-1.0", "title": "Linsen pur",
+        "ingredients": [{"ingredient_id": "red-lentils-dry", "amount": "250", "unit": "g"}]
+    });
+    for (key, body) in [
+        ("ingredient-key-000001", &written),
+        ("ingredient-key-000002", &structured),
+    ] {
+        let id = submitted(&app, RECIPES, key, body).await;
+        accept(&app, &id, None).await;
+    }
+    let found = |query: &'static str| {
+        let app = app.clone();
+        async move {
+            let (status, list) = public(&app, &format!("/v1/recipes?{query}")).await;
+            assert_eq!(status, StatusCode::OK, "{query}");
+            list["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| item["title"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(found("ingredient=tomaten").await, ["Tomatensalat"]);
+    assert_eq!(found("ingredient=OLIVEN%20tomat").await, ["Tomatensalat"]);
+    // A line that names a catalogue ingredient is found by that ingredient's name and id.
+    assert_eq!(found("ingredient=lentils").await, ["Linsen pur"]);
+    assert_eq!(found("ingredient=pizza").await, Vec::<String>::new());
+    assert_eq!(
+        found("ingredient=tomaten&q=linsen").await,
+        Vec::<String>::new()
+    );
+    for query in ["ingredient=", "ingredient=a&ingredient=b"] {
+        let (status, body) = public(&app, &format!("/v1/recipes?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(code(&body), "invalid_query");
+    }
+}
+
+#[tokio::test]
 async fn published_titles_can_be_searched() {
     let app = app("search");
     let mut ids = std::collections::BTreeMap::new();
