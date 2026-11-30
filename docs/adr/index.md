@@ -85,3 +85,4 @@ A proposal is not customer acceptance of an unresolved choice.
 
 - [0046: On-device dictation with whisper.cpp and a consented model download](0046-on-device-dictation.md) — Engine built from a pinned commit; one of two checksummed models fetched after consent; audio in memory only; reviewed text.
 - [0047: Interdata derives nutrition tags from stated rules and publishes the rule with the tag](0047-interdata-derived-nutrition-tags.md) — The customer's rules (relative condition and amount per serving) in the vocabulary with the legal comparison; unknown stays unknown; clients must show the rule.
+- [0048: Declared starting preferences as a household record beside the profiles](0048-declared-taste.md) — One replaceable statement per person about rated starter dishes; never cooking history; dishes fetched without personal data and filtered by the hard rules on the household's side.

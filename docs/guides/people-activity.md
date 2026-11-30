@@ -60,6 +60,13 @@ Credentials are the current account's revocable app password, never the service 
   `weight_measured_on` when a weight is given, and the `consent` it was saved under (`wording`,
   `language`, `given_on`). Amounts are stored as entered; nothing is converted or derived. The
   export contains the goal; deleting all activity entries does not remove it (ADR 0043).
+- `GET /api/household/taste` returns the declared starting preferences of all current people
+  (`people.<id>`: `declared_at`, `source`, `dishes` with `id`, `title`, `language`, `tags` and
+  `rating` `like`/`neutral`/`dislike`), the file `revision` and `basis: "declared_at_setup"`.
+  `PUT /api/household/people/{person}/taste` with `expected_revision`, `source` (an HTTPS
+  origin) and 1–24 `dishes` replaces that person's statement; `DELETE` with `expected_revision`
+  erases it. Both need a writing role. It is a statement, never cooking history, and no ranking
+  reads it yet (ADR 0048).
 
 Owners have no implicit activity read/edit access. A household reader can receive explicit activity
 edit access without gaining rights over recipes or dietary profiles. Leaving/rejoining a household

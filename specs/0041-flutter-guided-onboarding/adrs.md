@@ -17,7 +17,7 @@ switcher so that no saved data becomes unreachable.
 Consequences: no migration, no new crate, no core change. Connected mode is untouched. A later
 local-to-server migration can still map the internal household to a real one.
 
-## D2 — Taste calibration is declared preference, not learned history (proposed)
+## D2 — Taste calibration is declared preference, not learned history (record accepted: ADR 0048)
 
 Context: F11 learns integer preference sums from completed cooking only, owner opt-in, in epochs
 (ADR 0021). A new install has no history; the customer wants a ranked start.
@@ -25,8 +25,12 @@ Context: F11 learns integer preference sums from completed cooking only, owner o
 Proposal: store the calibration result per person as an explicit, versioned "declared at setup"
 preference set (liked/disliked dish attributes with small bounded integer weights and the ranked
 items). Ranking uses it as a prior next to, never instead of, observed history; hard constraints
-filter first. Recalibration replaces the set. No new learning framework. Needs a compatible
-versioned profile extension in the Rust core and its own ADR in `docs/adr/` when accepted.
+filter first. Recalibration replaces the set. No new learning framework.
+
+Outcome 2026-11-29: the record is its own household file, not a profile extension, because the
+profile is replaced as a whole by its clients ([ADR 0048](../../docs/adr/0048-declared-taste.md)).
+It stores the rated dishes with their declared tags, no weights. How ranking uses it stays a
+proposal until FL-TASTE-USE is answered.
 
 ## D3 — Consent records (accepted with slice 4, 2026-11-29)
 

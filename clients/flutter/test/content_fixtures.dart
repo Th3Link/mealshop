@@ -144,6 +144,14 @@ class ContentFixture {
     'entries': <Json>[],
   };
 
+  /// Declared starting preferences per person, the evaluation the core would return, and the
+  /// published recipes of a synthetic recipe server (`null`: unreachable).
+  final Map<String, Json> taste = {};
+  int tasteRevision = 0;
+  final List<Json> evaluations = [];
+  Json Function(Json body)? evaluate;
+  List<Json>? published = [];
+
   /// People whose protected goal this account may edit, and the saved goals.
   final Set<String> goalAccess = {};
   final Map<String, Json> goals = {};
@@ -157,7 +165,32 @@ class ContentFixture {
           if (overridden != null) return overridden;
           final path = request.url.path;
           Object value;
-          if (path.endsWith('/api/households')) {
+          if (request.url.host == 'mealshoprecipes.luehr.dev') {
+            if (published == null) throw const ApiFailure('request_failed');
+            final wanted = request.url.queryParameters['language'];
+            if (path == '/v1/recipes') {
+              value = {
+                'items': [
+                  for (final item in published!)
+                    if (wanted == null ||
+                        object(item['content'])['language'] == wanted)
+                      {
+                        'id': item['id'],
+                        'revision': 1,
+                        'published_at': 1,
+                        'title': object(item['content'])['title'],
+                        'language': object(item['content'])['language'],
+                        'tags': item['list_tags'] ?? <String>[],
+                      },
+                ],
+                'next': null,
+              };
+            } else {
+              value = published!.firstWhere(
+                (item) => path.endsWith('/${item['id']}'),
+              );
+            }
+          } else if (path.endsWith('/api/households')) {
             value = membership(role: role);
           } else if (path.endsWith('/shopping/mobile')) {
             value = capability(0, role: role);
@@ -212,6 +245,43 @@ class ContentFixture {
               'access_revision': goalAccess.contains(id) ? 1 : 0,
               'grants': <Json>[],
               'accounts': {'alice': 'owner'},
+            };
+          } else if (path.endsWith('/evaluate')) {
+            final body = object(jsonDecode(request.body));
+            evaluations.add(body);
+            value =
+                evaluate?.call(body) ??
+                {
+                  'status': 'review_required',
+                  'unknown_ingredients': <String>[],
+                  'dietary_rules': <Json>[],
+                };
+          } else if (path.endsWith('/taste')) {
+            if (request.method != 'GET') {
+              final id = path.split('/')[path.split('/').length - 2];
+              final body = object(jsonDecode(request.body));
+              if (body['expected_revision'] != tasteRevision) {
+                return http.Response(
+                  jsonEncode({'code': 'taste_conflict'}),
+                  409,
+                );
+              }
+              tasteRevision++;
+              if (request.method == 'DELETE') {
+                taste.remove(id);
+              } else {
+                taste[id] = {
+                  'declared_at': 1795996800,
+                  'source': body['source'],
+                  'dishes': body['dishes'],
+                };
+              }
+            }
+            value = {
+              'revision': tasteRevision,
+              'max_dishes': 24,
+              'basis': 'declared_at_setup',
+              'people': taste,
             };
           } else if (path.endsWith('/activity/goal')) {
             final id = path.split('/')[path.split('/').length - 3];

@@ -316,3 +316,218 @@ async fn structured_allergens_and_reader_permissions_apply_to_all_attendees() {
     drop(app);
     std::fs::remove_dir_all(path).unwrap();
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn declared_taste_is_a_replaceable_statement_per_person_and_never_history() {
+    let path = std::env::temp_dir().join(format!("mealshop-taste-{}", std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    let catalogue = include_str!("../data/catalogue.json");
+    let app = mealshop_server::household_router(catalogue, &path, TOKEN.to_owned()).unwrap();
+    let person = |id: &str| json!({"id":id,"name":id,"allergies":[],"excluded_ingredients":[],"disliked_ingredients":[]});
+    let saved = request(
+        &app,
+        "PUT",
+        "/api/household/profiles",
+        json!({"expected_revision":0,"members":[person("parent"),person("child")]}),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(saved.0, StatusCode::OK);
+    let empty = request(
+        &app,
+        "GET",
+        "/api/household/taste",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(empty.0, StatusCode::OK);
+    assert_eq!(empty.1["revision"], 0);
+    assert_eq!(empty.1["basis"], "declared_at_setup");
+    assert_eq!(empty.1["people"], json!({}));
+    assert_eq!(
+        request(&app, "GET", "/api/household/taste", Value::Null, None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let dish = |n: u8, rating: &str| json!({"id":format!("rec-{n:032x}"),"title":format!("Synthetic dish {n}"),"language":"de","tags":["vegan","high-protein"],"rating":rating});
+    let source = "https://recipes.example";
+    let write = json!({"expected_revision":0,"source":source,"dishes":[dish(1,"like"),dish(2,"dislike"),dish(3,"neutral")]});
+    let first = request(
+        &app,
+        "PUT",
+        "/api/household/people/parent/taste",
+        write.clone(),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(first.0, StatusCode::OK, "{}", first.1);
+    assert_eq!(first.1["revision"], 1);
+    let stored = &first.1["people"]["parent"];
+    assert_eq!(stored["source"], source);
+    assert!(stored["declared_at"].as_i64().unwrap() > 0);
+    // The person's own order is kept.
+    assert_eq!(stored["dishes"][1]["rating"], "dislike");
+    // A stale revision, an unknown person and malformed statements change nothing.
+    assert_eq!(
+        request(
+            &app,
+            "PUT",
+            "/api/household/people/parent/taste",
+            write.clone(),
+            Some(TOKEN)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let mut missing = write.clone();
+    missing["expected_revision"] = json!(1);
+    assert_eq!(
+        request(
+            &app,
+            "PUT",
+            "/api/household/people/nobody/taste",
+            missing,
+            Some(TOKEN)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    for (field, value) in [
+        ("dishes", json!([])),
+        ("dishes", json!([dish(1, "like"), dish(1, "dislike")])),
+        ("dishes", json!([dish(1, "love")])),
+        (
+            "dishes",
+            json!([{"id":"recipe-00000001","title":"Local","rating":"like"}]),
+        ),
+        (
+            "dishes",
+            json!((1..=25).map(|n| dish(n, "like")).collect::<Vec<_>>()),
+        ),
+        ("source", json!("http://recipes.example")),
+        ("source", json!("https://recipes.example/path?x=1")),
+    ] {
+        let mut bad = write.clone();
+        bad["expected_revision"] = json!(1);
+        bad[field] = value;
+        assert_eq!(
+            request(
+                &app,
+                "PUT",
+                "/api/household/people/parent/taste",
+                bad,
+                Some(TOKEN)
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{field}"
+        );
+    }
+    // Training again replaces the statement of that person only; it survives a restart.
+    let child = request(
+        &app,
+        "PUT",
+        "/api/household/people/child/taste",
+        json!({"expected_revision":1,"source":source,"dishes":[dish(7,"like")]}),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(child.0, StatusCode::OK);
+    let again = request(
+        &app,
+        "PUT",
+        "/api/household/people/parent/taste",
+        json!({"expected_revision":2,"source":source,"dishes":[dish(9,"like")]}),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(
+        again.1["people"]["parent"]["dishes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        again.1["people"]["child"]["dishes"][0]["id"],
+        dish(7, "like")["id"]
+    );
+    drop(app);
+    let app = mealshop_server::household_router(catalogue, &path, TOKEN.to_owned()).unwrap();
+    let reopened = request(
+        &app,
+        "GET",
+        "/api/household/taste",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(reopened.1, again.1);
+    // Declared taste is not cooking history and does not switch learning on.
+    let history = request(
+        &app,
+        "GET",
+        "/api/household/history",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(history.0, StatusCode::OK, "{}", history.1);
+    assert!(!history.1.to_string().contains("Synthetic dish"));
+    // Erasing one person leaves the other; a removed person's statement is no longer shown.
+    let erased = request(
+        &app,
+        "DELETE",
+        "/api/household/people/parent/taste",
+        json!({"expected_revision":3}),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(erased.0, StatusCode::OK);
+    assert!(erased.1["people"].get("parent").is_none());
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            "/api/household/people/parent/taste",
+            json!({"expected_revision":4}),
+            Some(TOKEN)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let profiles = request(
+        &app,
+        "GET",
+        "/api/household/profiles",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    let removed = request(
+        &app,
+        "PUT",
+        "/api/household/profiles",
+        json!({"expected_revision":profiles.1["revision"],"members":[person("parent")]}),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(removed.0, StatusCode::OK, "{}", removed.1);
+    let after = request(
+        &app,
+        "GET",
+        "/api/household/taste",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(after.1["people"], json!({}));
+    std::fs::remove_dir_all(path).unwrap();
+}

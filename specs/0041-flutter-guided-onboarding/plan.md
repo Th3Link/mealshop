@@ -28,10 +28,16 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
 
 - [x] Health-data ADR 0043, private goal/weight record with grants in the core, same routes in
       on-device and Nextcloud mode, goal page in the app (assistant, people overview, Activities).
-- [ ] Versioned declared-preference extension in the core (ADR), planner prior, explanations.
-- [ ] Starter recipe client against the recipe server (blocked: the server has no read API for
-      apps yet, F43 slice 4, and its upload secret must not ship in an app).
-- [ ] Calibration UI, repeat from the person page, offline evaluation against the F11 baseline.
+- [x] Declared-preference record in the core (ADR 0048): one replaceable statement per person
+      in its own household file, never cooking history.
+- [x] Starter recipe client against the recipe server's public read API (F43 slice 4); hard
+      rules applied through the existing evaluation, nothing personal sent.
+- [x] Calibration step after the main user's goal, and for every person from the assistant's
+      overview and **People & rules**; repeat and remove.
+- [ ] Planner prior and its explanation, offline evaluation against the F11 baseline; needs
+      FL-TASTE-USE.
+- [ ] Drag order of the liked dishes; pictures and tags on the cards (the tag rules are not
+      publicly readable yet); starter recipes published on the customer's server.
 
 ## Slice 4 — consent, privacy, dictation hook (AC11–12, AC7)
 
@@ -44,9 +50,23 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
 
 Answered 2026-11-28: FL-STARTER — real starter recipes from the online recipe server, not bundled
 (adrs D5); FL-GOALS — C (adrs D4). 2026-11-29: FL-NEXT — A, goals and consent before calibration,
-which stays blocked until the recipe server lets apps read published recipes.
+which stayed blocked until the recipe server let apps read published recipes (F43 slice 4).
+
+Open: FL-TASTE-USE — what a liked starter dish becomes: A) a waiting recipe suggestion that is
+reviewed and saved like any import, plus a soft plus for dishes with the same declared tags;
+B) only the soft plus by tags, nothing is added to the recipes; C) nothing yet. Default: A.
 
 ## Verification
+
+Calibration, 2026-11-29: core test `declared_taste_is_a_replaceable_statement_per_person_and_
+never_history` (replace, conflict, unknown person, malformed statements, restart, erase, removed
+person, history untouched). `flutter test` 124 passed (5 in `test/taste_test.dart`: hard-rule
+detection; blocked, unidentified and unjudgeable dishes left out and counted; only public `GET`
+requests without credentials; rate, save order, inspect, train again, remove; no dishes and an
+unreachable server at 320 dp and 200 % in DE/EN; the assistant test passes the new step without
+any request to the recipe server). Live check: `GET https://mealshoprecipes.luehr.dev/v1/recipes`
+answered 200 with an empty list, `/v1/tags` 401 without the upload secret. Not covered: the step
+with real published dishes, a device, `TalkBack`.
 
 Slice 1, 2026-11-28, pinned Flutter 3.50.0: `flutter analyze` without findings, `flutter test`
 88 passed (6 new in `test/device_home_test.dart`: automatic creation exactly once, reuse of an

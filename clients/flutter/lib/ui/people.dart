@@ -1,3 +1,5 @@
+import 'taste.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../connection/nextcloud.dart';
@@ -91,7 +93,16 @@ class _PeopleScreenState extends State<PeopleScreen> {
                             )
                           : '${member['id'] == widget.api.controller.mainPerson ? '${context.t('you')} · ' : ''}${context.t(rules['preset'] as String? ?? 'unrestricted')}${exceptions.isEmpty ? '' : ' · ${context.t('exceptions')}: ${exceptions.length}'}',
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: widget.activity
+                        ? const Icon(Icons.chevron_right)
+                        : IconButton(
+                            tooltip: context.t('taste'),
+                            icon: const Icon(Icons.restaurant_outlined),
+                            onPressed: () => openPage<void>(
+                              context,
+                              TasteScreen(widget.api, member),
+                            ),
+                          ),
                     onTap: () async {
                       if (widget.activity) {
                         await openPage<void>(

@@ -82,6 +82,7 @@ pub(crate) struct Household {
     pub(crate) feedback: Mutex<crate::feedback::Store>,
     pub(crate) mcp: Mutex<crate::mcp::Store>,
     pub(crate) suggestions: Mutex<crate::suggestions::Store>,
+    pub(crate) taste: Mutex<crate::taste::Store>,
     pub(crate) imports: Mutex<crate::imports::Store>,
     pub(crate) images: PathBuf,
     pub(crate) catalogue: crate::ingredients::Shared,
@@ -171,6 +172,18 @@ fn validate_tokens(token: &str, reader_token: Option<&str>) -> Result<(), String
     }
     Ok(())
 }
+fn create_private(directory: &Path) -> Result<(), String> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .create(directory)
+        .map_err(|_| "Cannot create household directory".to_owned())
+}
 pub(crate) fn router(
     json: &str,
     directory: &Path,
@@ -184,16 +197,7 @@ pub(crate) fn router(
         serde_json::from_str(include_str!("../data/allergens.json"))
             .map_err(|_| "Invalid allergen registry")?;
     let catalogue = crate::nutrition::catalogue::Catalogue::from_json(json)?;
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder
-        .create(directory)
-        .map_err(|_| "Cannot create household directory")?;
+    create_private(directory)?;
     let path = directory.join("profiles.json");
     let lock = directory.join(".household.lock");
     let lock_file = OpenOptions::new()
@@ -250,6 +254,7 @@ pub(crate) fn router(
         feedback: Mutex::new(crate::feedback::Store::open(directory)?),
         mcp: Mutex::new(crate::mcp::Store::open(directory)?),
         suggestions: Mutex::new(crate::suggestions::Store::open(directory)?),
+        taste: Mutex::new(crate::taste::Store::open(directory)?),
         imports: Mutex::new(crate::imports::Store::default()),
         token,
         reader_token,
@@ -272,6 +277,7 @@ pub(crate) fn router(
         .merge(crate::feedback::routes())
         .merge(crate::mcp::routes())
         .merge(crate::suggestions::routes())
+        .merge(crate::taste::routes())
         .merge(crate::imports::routes())
         .merge(crate::ingredient_api::routes())
         .merge(crate::recipe_images::routes())
