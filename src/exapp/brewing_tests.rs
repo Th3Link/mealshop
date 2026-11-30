@@ -66,6 +66,7 @@ async fn setup() -> (Fixture, Router, Arc<Mutex<Vec<Value>>>) {
         public_url: Some("https://cloud.example.test".into()),
         directory: root.join("data"),
         assets: root.join("assets"),
+        interdata_url: None,
     })
     .await
     .unwrap();

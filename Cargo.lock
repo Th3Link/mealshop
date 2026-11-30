@@ -1115,6 +1115,7 @@ dependencies = [
  "base64 0.23.1",
  "html5ever",
  "jiff",
+ "mealshop-interdata",
  "reqwest",
  "robotstxt",
  "rustls",

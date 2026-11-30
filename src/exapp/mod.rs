@@ -33,6 +33,8 @@ pub struct Config {
     pub directory: PathBuf,
     /// Directory containing the built Vite IIFE and stylesheet.
     pub assets: PathBuf,
+    /// Origin of the shared recipe service; the customer's public service when absent.
+    pub interdata_url: Option<String>,
 }
 struct NextcloudHost {
     url: String,
@@ -43,6 +45,8 @@ struct AppConfig {
     secret: String,
     directory: PathBuf,
     nextcloud: Option<NextcloudHost>,
+    /// Absent on a device, where the recipe service link is not offered.
+    interdata: Option<reqwest::Url>,
 }
 impl AppConfig {
     fn nextcloud(&self) -> Option<&NextcloudHost> {
@@ -54,6 +58,13 @@ impl From<Config> for AppConfig {
         Self {
             secret: config.secret,
             directory: config.directory,
+            interdata: interdata::service_url(
+                config
+                    .interdata_url
+                    .as_deref()
+                    .unwrap_or(interdata::DEFAULT_URL),
+            )
+            .ok(),
             nextcloud: Some(NextcloudHost {
                 url: config.nextcloud_url,
                 public_url: config.public_url,
@@ -73,6 +84,8 @@ struct App {
     cooking_worker: Mutex<Option<tokio::task::AbortHandle>>,
     /// Transcription tasks whose temporary upload still has to be removed.
     assist: Mutex<BTreeMap<u64, assist::Pending>>,
+    /// Serializes changes to the households' recipe service links.
+    interdata: Mutex<()>,
 }
 type Shared = Arc<App>;
 struct Failure(StatusCode, &'static str);
@@ -161,6 +174,9 @@ pub async fn router(config: Config) -> Result<Router, String> {
         }
     }
     validate_public_url(&config)?;
+    if let Some(url) = &config.interdata_url {
+        interdata::service_url(url)?;
+    }
     let app = build_app(config.into())?;
     let host = app.config.nextcloud().ok_or("Nextcloud host is required")?;
     let state_response = app
@@ -211,6 +227,7 @@ fn build_app(config: AppConfig) -> Result<Shared, String> {
         catalogue: crate::router()?,
         cooking_worker: Mutex::new(None),
         assist: Mutex::new(BTreeMap::new()),
+        interdata: Mutex::new(()),
         client: crate::http::client()?
             .redirect(reqwest::redirect::Policy::none())
             .timeout(std::time::Duration::from_secs(15))
@@ -228,6 +245,7 @@ pub(crate) async fn device_router(
         secret,
         directory,
         nextcloud: None,
+        interdata: None,
     })?;
     let homes = {
         let registry = app
@@ -253,6 +271,7 @@ fn app_routes(app: Shared) -> Router {
         .route("/enabled", put(enabled))
         .merge(library::routes())
         .merge(sharing::routes())
+        .merge(interdata::routes())
         .route("/api/households", get(list).post(create))
         .route("/api/households/{id}", get(detail))
         .route("/api/households/{id}/invitations", post(invite))
@@ -719,6 +738,7 @@ async fn household_router(app: Shared, home_id: String) -> Result<Router, &'stat
 
 mod assist;
 mod cooking;
+mod interdata;
 mod library;
 mod sharing;
 impl Drop for App {
@@ -767,5 +787,7 @@ mod mobile_tests;
 
 #[cfg(test)]
 mod assist_tests;
+#[cfg(test)]
+mod interdata_tests;
 #[cfg(test)]
 mod people_tests;

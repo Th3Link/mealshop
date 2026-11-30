@@ -20,6 +20,7 @@ import {
   mdiHistory,
   mdiRobotOutline,
   mdiArchiveOutline,
+  mdiCloudUploadOutline,
 } from '@mdi/js'
 import Icon from './Icon.vue'
 import HouseholdSwitcher from './HouseholdSwitcher.vue'
@@ -39,6 +40,7 @@ const links = [
   { key: 'ingredients', icon: mdiCarrot },
   { key: 'household', icon: mdiAccountGroupOutline },
   { key: 'assistants', icon: mdiRobotOutline },
+  { key: 'recipeServer', icon: mdiCloudUploadOutline },
 ] satisfies {
   key:
     | 'recipes'
@@ -52,6 +54,7 @@ const links = [
     | 'cookingSessions'
     | 'brewing'
     | 'assistants'
+    | 'recipeServer'
   icon: string
 }[]
 onMounted(() => {
@@ -73,7 +76,7 @@ onMounted(() => {
           v-for="item in home ? links : []"
           :key="item.key"
           :name="t(item.key)"
-          :to="`/h/${home?.id}/${item.key === 'shoppingList' ? 'shopping' : item.key === 'cookingSessions' ? 'cooking' : item.key}`"
+          :to="`/h/${home?.id}/${item.key === 'shoppingList' ? 'shopping' : item.key === 'cookingSessions' ? 'cooking' : item.key === 'recipeServer' ? 'recipe-server' : item.key}`"
           ><template #icon><Icon :path="item.icon" /></template
         ></NcAppNavigationItem>
       </template>

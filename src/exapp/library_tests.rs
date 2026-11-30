@@ -52,12 +52,16 @@ impl Fixture {
         }
     }
     pub(super) async fn app(&self) -> Router {
+        self.app_with(None).await
+    }
+    pub(super) async fn app_with(&self, interdata_url: Option<String>) -> Router {
         let app = router(Config {
             secret: SECRET.to_owned(),
             nextcloud_url: self.url.clone(),
             public_url: None,
             directory: self.root.join("data"),
             assets: self.root.join("assets"),
+            interdata_url,
         })
         .await
         .unwrap();

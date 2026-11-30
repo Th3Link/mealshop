@@ -111,6 +111,7 @@ async fn transcription_runs_as_the_user_and_removes_its_temporary_file() {
         public_url: None,
         directory: root.join("data"),
         assets: root.join("assets"),
+        interdata_url: None,
     })
     .await
     .unwrap();

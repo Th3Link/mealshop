@@ -5,6 +5,7 @@ import { captureEnglish, captureGerman } from './capture-messages'
 import { planEnglish, planGerman } from './plan-messages'
 import { importEnglish, importGerman, importExplanations } from './import-messages'
 import { mcpEnglish, mcpGerman, mcpExplanations } from './mcp-messages'
+import { interdataEnglish, interdataGerman, interdataExplanations } from './interdata-messages'
 import { feedbackEnglish, feedbackGerman, feedbackExplanations } from './feedback-messages'
 import { cookingEnglish, cookingGerman, cookingExplanations } from './cooking-messages'
 import { shoppingEnglish, shoppingGerman } from './shopping-messages'
@@ -73,6 +74,7 @@ const en = {
   ...peopleEnglish,
   ...feedbackEnglish,
   ...mcpEnglish,
+  ...interdataEnglish,
   ...importEnglish,
   ...captureEnglish,
   ...planEnglish,
@@ -421,6 +423,7 @@ const de: Record<keyof typeof en, string> = {
   ...peopleGerman,
   ...feedbackGerman,
   ...mcpGerman,
+  ...interdataGerman,
   ...importGerman,
   ...captureGerman,
   ...planGerman,
@@ -796,6 +799,7 @@ const explanations: Record<string, { en: string; de: string }> = {
   ...peopleExplanations,
   ...feedbackExplanations,
   ...mcpExplanations,
+  ...interdataExplanations,
   ...importExplanations,
   ...inventoryExplanations,
   shopping_barcode_invalid: {

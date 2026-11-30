@@ -18,6 +18,7 @@ Features are grouped by status, then sorted by milestone and requirement ID.
 | F40 | [Guided meal plan with typed and spoken commands](0040-guided-meal-plan/specification.md) | Must | M2 |
 | F41 | [Flutter guided start, people wizard and taste calibration](0041-flutter-guided-onboarding/specification.md) | Must | M2 |
 | F43 | [Interdata: buffered recipe and ingredient intake service](0043-interdata-intake/specification.md) | Must | M4 |
+| F44 | [Recipe server in the Nextcloud app: share recipes and moderate](0044-nextcloud-recipe-server/specification.md) | Must | M4 |
 
 ## Draft
 

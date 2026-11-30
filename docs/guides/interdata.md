@@ -8,6 +8,26 @@ calculated for fully resolved recipes and nutrition tags are derived from it; no
 involved.
 Accepted recipes will be published under CC0 1.0.
 
+## Use it from the Nextcloud app
+The Nextcloud app has a **Recipe server** page per household
+([F44](../../specs/0044-nextcloud-recipe-server/specification.md)):
+- The household owner stores the upload token and the moderator token under *Connection*. They
+  are kept on the Mealshop server in the household's `interdata.json` (mode 0600), are part of
+  its backups and are never shown again. For a service with one general token, store it in
+  both fields.
+- A member who may edit opens a recipe, chooses *Share on recipe server*, sees exactly what is
+  sent, confirms the CC0 dedication and uploads. Imported recipes and recipes from a photo
+  cannot be shared. *Our uploads* shows the state, the moderator's reason and the open points
+  of the rule report.
+- The owner reviews under *Moderation*: accept (publishes), return or reject (with a reason),
+  withdraw a published item, and ask a configured model for suggestions.
+- The Mealshop server calls the service named in `MEALSHOP_INTERDATA_URL` (an HTTPS origin;
+  default `https://mealshoprecipes.luehr.dev`). The browser never calls the service, so no
+  CORS origin is needed for this.
+
+Not in the app yet: accepting with a corrected version, corrections of published items,
+ingredient uploads, tags, and browsing published recipes.
+
 ## Run locally
 ```sh
 INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \

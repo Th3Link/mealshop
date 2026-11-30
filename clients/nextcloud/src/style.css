@@ -2339,3 +2339,89 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Recipe server (F44) */
+.mealshop .rs-section {
+  margin-block: 2rem;
+  max-width: 52rem;
+}
+.mealshop .rs-service {
+  font-family: var(--font-face-monospace, monospace);
+}
+.mealshop .rs-notice {
+  font-weight: 600;
+}
+.mealshop .rs-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-large);
+  padding: 1rem 1.25rem;
+  margin-block: 0.75rem;
+  background: var(--color-main-background);
+}
+.mealshop .rs-card :is(h3, h4) {
+  margin-block: 0.5rem 0.25rem;
+}
+.mealshop .rs-card :is(ul, ol) {
+  padding-inline-start: 1.5rem;
+  margin-block: 0.25rem 0.75rem;
+}
+.mealshop .rs-card ul {
+  list-style: disc;
+}
+.mealshop .rs-card ol {
+  list-style: decimal;
+}
+.mealshop .rs-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.mealshop .rs-form textarea {
+  width: 100%;
+}
+.mealshop .rs-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.mealshop .rs-list > li {
+  border-block-end: 1px solid var(--color-border);
+  padding-block: 0.5rem;
+}
+.mealshop .rs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.mealshop .rs-row > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+.mealshop .rs-status {
+  border: 1px solid var(--color-border-dark);
+  border-radius: var(--border-radius-pill, 1rem);
+  padding: 0 0.6rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.mealshop .rs-status[data-status='accepted'] {
+  border-color: var(--color-success);
+}
+.mealshop .rs-status:is([data-status='rejected'], [data-status='withdrawn']) {
+  border-color: var(--color-error);
+}
+.mealshop .rs-status[data-status='returned'] {
+  border-color: var(--color-warning);
+}
+.mealshop .rs-token {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+.mealshop .rs-token .labeled-field {
+  flex: 1 1 18rem;
+}
