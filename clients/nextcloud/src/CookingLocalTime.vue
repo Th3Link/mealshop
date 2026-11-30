@@ -2,6 +2,7 @@
 import { useId } from 'vue'
 import type { LocalTime } from './cooking-api'
 import { t } from './i18n'
+import { foreignZone } from './cooking-format'
 const model = defineModel<LocalTime>({ required: true })
 defineProps<{ label: string; zoneEditable?: boolean }>()
 const id = useId()
@@ -31,7 +32,10 @@ const id = useId()
           spellcheck="false"
       /></label>
     </div>
-    <p class="muted">{{ model.timezone }} · {{ t('cookTimeZoneHelp') }}</p>
+    <p class="muted">
+      <template v-if="foreignZone(model.timezone)">{{ model.timezone }} · </template
+      >{{ t('cookTimeZoneHelp') }}
+    </p>
     <label class="field"
       >{{ t('cookFoldChoice')
       }}<select v-model="model.fold" :aria-label="t('cookFoldChoice')">

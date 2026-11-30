@@ -202,6 +202,8 @@ test('failed profile save retains inputs and reload requires explicit discard', 
   await page.setViewportSize({ width: 1440, height: 950 })
   await expect(page.locator('#app-navigation-vue')).toHaveAttribute('aria-hidden', 'false')
   await page.getByRole('link', { name: 'Your households', exact: true }).click()
+  // The menu of the chosen household stays while the household list is open.
+  await expect(page.getByRole('link', { name: 'Recipes', exact: true })).toBeVisible()
   await page.route('**/api/households', async (route) => {
     if (route.request().method() === 'POST')
       await route.fulfill({

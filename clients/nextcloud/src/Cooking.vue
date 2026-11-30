@@ -27,7 +27,7 @@ import type {
   CookingPreview,
   Proposal,
 } from './cooking-api'
-import { localDate } from './cooking-format'
+import { localDate, localLabel, foreignZone } from './cooking-format'
 import { t, exact, locale, servingCount } from './i18n'
 import { useUnsavedChanges } from './useUnsavedChanges'
 const route = useRoute(),
@@ -249,9 +249,10 @@ const stateKeys = {
         {{ detail.run.recipe.revision }} · {{ servingCount(detail.run.servings) }}
       </p>
       <p class="muted">
-        {{ detail.run.timezone
+        {{ foreignZone(detail.run.timezone)
         }}<template v-if="detail.run.target">
-          · {{ t('cookTarget') }}: {{ detail.run.target.local }}</template
+          {{ foreignZone(detail.run.timezone) ? '·' : '' }} {{ t('cookTarget') }}:
+          {{ localLabel(detail.run.target.local) }}</template
         >
       </p>
       <NcNoteCard v-if="!detail.scheduler.writable" type="error">{{ t('storage') }}</NcNoteCard>

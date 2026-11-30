@@ -2436,3 +2436,12 @@
 .mealshop .pub-search .labeled-field {
   flex: 1 1 16rem;
 }
+
+.mealshop .calendar-preparation .run-step {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-block: 4px 8px;
+}

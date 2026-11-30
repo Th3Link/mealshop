@@ -6,6 +6,7 @@ import { mdiBeerOutline } from '@mdi/js'
 import Icon from './Icon.vue'
 import type { BrewState, BrewTemplates, BrewCommand } from './brewing-api'
 import { localized, equipmentKinds } from './brewing-format'
+import { localLabel, foreignZone } from './cooking-format'
 import { t, compactExact } from './i18n'
 const props = defineProps<{
   data: BrewState
@@ -103,7 +104,9 @@ function methodName(id: string) {
         {{ b.run.brew_recipe.volume.unit }}
       </p>
       <p class="muted">
-        {{ b.batch.draft.brew_day.local }} · {{ b.run.timezone }} · {{ b.reading_count }}
+        {{ localLabel(b.batch.draft.brew_day.local) }} ·
+        <template v-if="foreignZone(b.run.timezone)">{{ b.run.timezone }} · </template
+        >{{ b.reading_count }}
         {{ t('brewMeasurements') }}
       </p>
       <p v-if="b.run.steps.some((s) => s.timer.state === 'running')">
