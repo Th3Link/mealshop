@@ -88,7 +88,70 @@ fn row(shared: &Shared, record: &Record) -> Option<Value> {
     row["revises"] = content["revises"].clone();
     row["settled"] = report["settled"].clone();
     row["open_findings"] = json!(open);
+    let (lines, unmatched, no_amount) = line_counts(&report);
+    row["lines"] = json!(lines);
+    row["open_lines"] = json!(unmatched + no_amount);
     Some(row)
+}
+
+/// Numbers of a rule report's written lines: all, without a matched ingredient, and matched
+/// but without a readable amount. Counts only; no text.
+fn line_counts(report: &Value) -> (usize, usize, usize) {
+    let (mut lines, mut unmatched, mut no_amount) = (0, 0, 0);
+    for line in report["lines"].as_array().into_iter().flatten() {
+        if line["line"].as_u64().is_none() || line["text"].as_str().is_none() {
+            continue;
+        }
+        lines += 1;
+        if line["ingredient"]["id"].is_null() {
+            unmatched += 1;
+        } else if line["amount"].is_null() {
+            no_amount += 1;
+        }
+    }
+    (lines, unmatched, no_amount)
+}
+
+/// How many written recipe lines the rules leave open over all uploads: the measure of how
+/// much a model stage could still help.
+pub(crate) async fn stats(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
+    if let Some(response) = refused(&shared, &headers) {
+        return response;
+    }
+    let reports = shared.clone();
+    let counted = with_store(shared, move |store| {
+        let mut totals = [0usize; 5];
+        store
+            .submissions(&mut |record| {
+                if record.kind != Kind::Recipe {
+                    return;
+                }
+                let Some(report) = reports.rules.report(record) else {
+                    return;
+                };
+                let (lines, unmatched, no_amount) = line_counts(&report);
+                totals[0] += 1;
+                totals[1] += usize::from(unmatched + no_amount > 0);
+                totals[2] += lines;
+                totals[3] += unmatched;
+                totals[4] += no_amount;
+            })
+            .map_err(|_| store::Error::Storage)?;
+        Ok(totals)
+    })
+    .await;
+    match counted {
+        Ok([recipes, with_open, lines, unmatched, no_amount]) => Json(json!({
+            "recipes": recipes,
+            "recipes_with_open_lines": with_open,
+            "lines": lines,
+            "open_lines": unmatched + no_amount,
+            "unmatched_lines": unmatched,
+            "lines_without_amount": no_amount,
+        }))
+        .into_response(),
+        Err(error) => storage(&error),
+    }
 }
 
 pub(crate) async fn queue(

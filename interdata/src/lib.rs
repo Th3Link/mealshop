@@ -246,6 +246,7 @@ fn routes(shared: Arc<Shared>) -> Router {
         .route("/v1/submissions/{id}/checks", get(report))
         .route("/v1/tags", get(tags))
         .route("/v1/moderation/queue", get(moderation::queue))
+        .route("/v1/moderation/stats", get(moderation::stats))
         .route("/v1/moderation/submissions/{id}", get(moderation::read))
         .route(
             "/v1/moderation/submissions/{id}/decision",

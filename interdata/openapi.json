@@ -1455,6 +1455,70 @@
           }
         }
       }
+    },
+    "/v1/moderation/stats": {
+      "get": {
+        "operationId": "readStats",
+        "summary": "How many written recipe lines the rules leave open",
+        "description": "Counts over all recipe uploads, decided or not. Numbers only, no recipe text.",
+        "security": [
+          {
+            "moderatorSecret": []
+          },
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recipes",
+                    "recipes_with_open_lines",
+                    "lines",
+                    "open_lines",
+                    "unmatched_lines",
+                    "lines_without_amount"
+                  ],
+                  "properties": {
+                    "recipes": {
+                      "type": "integer"
+                    },
+                    "recipes_with_open_lines": {
+                      "type": "integer"
+                    },
+                    "lines": {
+                      "type": "integer",
+                      "description": "Written lines of all recipes."
+                    },
+                    "open_lines": {
+                      "type": "integer",
+                      "description": "unmatched_lines + lines_without_amount."
+                    },
+                    "unmatched_lines": {
+                      "type": "integer"
+                    },
+                    "lines_without_amount": {
+                      "type": "integer",
+                      "description": "Matched, but the amount could not be read."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2452,6 +2516,14 @@
               "null"
             ],
             "description": "The published item this upload wants to revise."
+          },
+          "lines": {
+            "type": "integer",
+            "description": "Written ingredient lines of a recipe (lines that arrive structured are not counted)."
+          },
+          "open_lines": {
+            "type": "integer",
+            "description": "Written lines without a matched ingredient or without a readable amount: what a model stage could still help with."
           }
         }
       },

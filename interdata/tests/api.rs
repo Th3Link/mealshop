@@ -467,6 +467,7 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
             "/v1/ingredients",
             "/v1/ingredients/{id}",
             "/v1/moderation/queue",
+            "/v1/moderation/stats",
             "/v1/moderation/submissions/{id}",
             "/v1/moderation/submissions/{id}/decision",
             "/v1/moderation/submissions/{id}/model-checks",
@@ -1285,6 +1286,47 @@ async fn with_token(
         .header("idempotency-key", KEY);
     let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
     send(app, request.body(body).unwrap()).await
+}
+
+#[tokio::test]
+async fn moderators_see_how_many_lines_the_rules_leave_open() {
+    let app = app("open-line-counts");
+    let open = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let structured = json!({
+        "license": "CC0-1.0",
+        "title": "Strukturiert",
+        "ingredients": [{"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]
+    });
+    submitted(&app, RECIPES, "0123456789abcdef-2", &structured).await;
+
+    let (answer, stats) = moderator(&app, "/v1/moderation/stats").await;
+    assert_eq!(answer, StatusCode::OK);
+    assert_eq!(stats["recipes"], 2);
+    assert_eq!(stats["recipes_with_open_lines"], 1);
+    assert_eq!(stats["open_lines"], 2);
+    assert_eq!(
+        stats["open_lines"].as_u64().unwrap(),
+        stats["unmatched_lines"].as_u64().unwrap()
+            + stats["lines_without_amount"].as_u64().unwrap()
+    );
+    // Only written lines count; a line that arrives structured is never open.
+    assert_eq!(stats["lines"], 2);
+
+    let (_, queue) = moderator(&app, QUEUE).await;
+    let row = queue["submissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == open.as_str())
+        .unwrap();
+    assert_eq!(row["open_lines"], 2);
+    // Counts only: no recipe text in the statistics.
+    assert!(!stats.to_string().contains("Linsen"));
+
+    let anonymous = Request::get("/v1/moderation/stats")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(&app, anonymous).await.0, StatusCode::UNAUTHORIZED);
 }
 
 fn plain_recipe() -> Value {

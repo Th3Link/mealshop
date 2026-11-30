@@ -93,6 +93,7 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /v1/submissions/{id}/checks` | The rule report, see below. |
 | `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations; no secret needed by default. |
 | `GET /v1/moderation/queue` | Undecided submissions, see Moderation. |
+| `GET /v1/moderation/stats` | Counts of written lines the rules leave open, see Moderation. |
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
 | `POST /v1/moderation/submissions/{id}/decision` | Accept, reject or return. |
 | `POST /v1/moderation/submissions/{id}/withdrawal` | Take an accepted submission out again. |
@@ -293,7 +294,12 @@ curl -H "Authorization: Bearer $MODERATOR" -H "Content-Type: application/json" \
 
 - The queue lists undecided submissions oldest first with `title`, `settled` and
   `open_findings`; `pending` counts all of them. Filter with `kind=recipe|ingredient`; page with
-  `limit` (1–100, default 50) and `after=<next>`.
+  `limit` (1–100, default 50) and `after=<next>`. A recipe row also has `lines` (written
+  ingredient lines) and `open_lines` (lines without a matched ingredient or a readable amount).
+- `GET /v1/moderation/stats` counts these over all recipe uploads, decided or not: `recipes`,
+  `recipes_with_open_lines`, `lines`, `open_lines`, `unmatched_lines`, `lines_without_amount`.
+  Numbers only. Recipes whose lines arrive structured from the device add nothing to them. The
+  open lines are what a model stage could still help with: if they stay rare, no model is needed.
 - A decision is `accept`, `reject` or `return` with a `reviewer` name. `reject` and `return`
   need a `reason`; the uploader reads it on the submission. `accept` may carry `content`: the
   corrected recipe or ingredient in the upload shape, validated like an upload. The upload

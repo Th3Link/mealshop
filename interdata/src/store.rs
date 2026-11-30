@@ -361,6 +361,16 @@ impl Store {
         Ok(())
     }
 
+    /// Calls `each` for every readable submission, decided or not.
+    pub(crate) fn submissions(&self, each: &mut dyn FnMut(&Record)) -> io::Result<()> {
+        for id in ids(&self.submissions)? {
+            if let Ok(record) = self.load(&id) {
+                each(&record);
+            }
+        }
+        Ok(())
+    }
+
     /// Withdraws an accepted submission once; a repeat returns the stored withdrawal.
     pub(crate) fn withdraw(
         &mut self,
