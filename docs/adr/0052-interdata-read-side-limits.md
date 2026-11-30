@@ -32,6 +32,10 @@ accounts and sits behind the operator's reverse proxy.
   `POST` with the three headers the API uses. No credentials mode: tokens are only ever sent
   in `Authorization`.
 
+Amended 2026-11-30: `ingredient=<words>` on `/v1/recipes` filters the same way on the
+ingredient lines of the newest revision (written text, plus catalogue name and id of a matched
+line), for the viewer of ADR 0054.
+
 ## Consequences
 - One busy reader can exhaust the ceiling for everyone; per-client limiting stays the reverse
   proxy's job and the guide says so.

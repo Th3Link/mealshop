@@ -887,6 +887,17 @@
               "maxLength": 100
             },
             "description": "Words that must all occur in the title of the newest revision; case is ignored and a word may be part of a longer one. Once per request."
+          },
+          {
+            "name": "ingredient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Words that must all occur in the ingredient lines of the newest revision: the written text and, for a line naming a catalogue ingredient, its name and id. Case is ignored and a word may be part of a longer one. Once per request."
           }
         ],
         "responses": {
