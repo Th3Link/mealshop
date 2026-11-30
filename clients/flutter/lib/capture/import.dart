@@ -139,6 +139,10 @@ class ImportSession {
   }
 
   bool get captured => preview['capture'] != null;
+
+  /// Original lines that are plain text for the recipe-text rules: a photo, or a suggestion
+  /// handed in as text. A structured website import keeps its own review.
+  bool get readable => captured || preview['method'] == 'manual';
   String get language => ['de', 'en'].contains(original['language'])
       ? original['language'] as String
       : api.controller.language;
@@ -152,12 +156,12 @@ class ImportSession {
         'title': original['title'] ?? '',
         'author': original['author'] ?? '',
         'language': language,
-        'servings': captured
+        'servings': readable
             ? readServings(original['yield_text'] as String?)
             : null,
         'parts': <Json>[],
         'lines': <Json>[
-          if (captured && catalogue != null)
+          if (readable && catalogue != null)
             for (final (i, raw)
                 in (original['ingredients'] as List).cast<String>().indexed)
               if (parseIngredientLine(raw, language) case final read)

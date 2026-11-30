@@ -19,7 +19,40 @@ typedef StarterDish = ({
   List<String> lines,
   List<String> ingredientIds,
   bool identified,
+  Json content,
 });
+
+/// The published dish as an unreviewed import candidate with its source link. Lines keep their
+/// original wording; nothing is matched or converted here.
+Json starterSuggestion(StarterDish dish) {
+  String? text(Object? value) => value is String && value.isNotEmpty
+      ? (value.length > 200 ? value.substring(0, 200) : value)
+      : null;
+  final servings = dish.content['servings'];
+  return {
+    'source_url': '$recipeServer/v1/recipes/${dish.id}',
+    'note': 'Liked at setup. Published under CC0-1.0.',
+    'original': {
+      'title': text(dish.title),
+      'author': text(dish.content['author']),
+      'language': text(dish.language),
+      'yield_text':
+          text(dish.content['yield_text']) ??
+          (servings is int ? '$servings servings' : null),
+      'ingredients': [
+        for (final line in dish.lines.take(100))
+          if (line.trim().isNotEmpty) line,
+      ],
+      'steps': [
+        for (final step in objects(dish.content['steps'] ?? const []).take(100))
+          {'text': step['text'], 'section': step['section']},
+      ],
+      'prep_time': text(dish.content['prep_time']),
+      'cook_time': text(dish.content['cook_time']),
+      'total_time': text(dish.content['total_time']),
+    },
+  };
+}
 
 /// Does this person state any hard rule (allergy, intolerance, exclusion or diet)?
 bool hasHardRules(Json member) =>
@@ -91,6 +124,7 @@ class Starter {
       // Every written line must be identified, or the hard rules cannot be checked.
       identified:
           checked.length == written.length && ids.length == written.length,
+      content: content,
     );
   }
 

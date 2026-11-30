@@ -531,3 +531,78 @@ async fn declared_taste_is_a_replaceable_statement_per_person_and_never_history(
     assert_eq!(after.1["people"], json!({}));
     std::fs::remove_dir_all(path).unwrap();
 }
+
+#[tokio::test]
+async fn a_client_hands_in_a_liked_dish_as_a_waiting_suggestion() {
+    let path = std::env::temp_dir().join(format!("mealshop-hand-in-{}", std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    let catalogue = include_str!("../data/catalogue.json");
+    let app = mealshop_server::household_router(catalogue, &path, TOKEN.to_owned()).unwrap();
+    let source = format!("https://recipes.example/v1/recipes/rec-{:032x}", 7);
+    let body = json!({"source_url":source,"note":"Liked at setup. CC0-1.0.",
+        "original":{"title":"Synthetic soup","author":"Synthetic cook","language":"de","yield_text":"4 servings",
+            "ingredients":["250 g rote Linsen","1 Zwiebel"],"steps":[{"text":"Kochen.","section":null}],
+            "prep_time":null,"cook_time":null,"total_time":null}});
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            "/api/household/suggestions",
+            body.clone(),
+            None
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let first = request(
+        &app,
+        "POST",
+        "/api/household/suggestions",
+        body.clone(),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(first.0, StatusCode::CREATED, "{}", first.1);
+    assert_eq!(first.1["replayed"], false);
+    // Handing in the same dish again does not create a second entry.
+    let again = request(
+        &app,
+        "POST",
+        "/api/household/suggestions",
+        body.clone(),
+        Some(TOKEN),
+    )
+    .await;
+    assert_eq!(again.0, StatusCode::OK);
+    assert_eq!(again.1["id"], first.1["id"]);
+    let listed = request(
+        &app,
+        "GET",
+        "/api/household/suggestions",
+        Value::Null,
+        Some(TOKEN),
+    )
+    .await;
+    let waiting = listed.1["suggestions"].as_array().unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0]["source_url"], source);
+    assert_eq!(
+        waiting[0]["original"]["ingredients"][0],
+        "250 g rote Linsen"
+    );
+    // It is never a recipe by itself, and an empty or unsafe candidate is refused.
+    let mut empty = body.clone();
+    empty["original"] = json!({"title":null,"author":null,"language":null,"yield_text":null,"ingredients":[],"steps":[],"prep_time":null,"cook_time":null,"total_time":null});
+    let mut unsafe_source = body;
+    unsafe_source["source_url"] = json!("http://recipes.example/x");
+    for bad in [empty, unsafe_source, json!({"original":"text"})] {
+        assert_eq!(
+            request(&app, "POST", "/api/household/suggestions", bad, Some(TOKEN))
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    std::fs::remove_dir_all(path).unwrap();
+}

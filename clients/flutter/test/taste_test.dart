@@ -41,6 +41,11 @@ Json published(
     'license': 'CC0-1.0',
     'title': title,
     'language': language,
+    'author': 'Synthetic cook',
+    'servings': 4,
+    'steps': [
+      {'text': 'Cook gently.'},
+    ],
     'ingredients': [
       for (final id in ingredients) {'text': '100 g $id', 'ingredient_id': id},
       if (open) {'text': 'a pinch of something'},
@@ -225,6 +230,18 @@ void main() {
         ],
       );
       expect(objects(saved['dishes']).first['tags'], ['vegan']);
+      // Liked dishes, and only those, now wait for review with their source and wording.
+      expect(f.suggestions.map((s) => s['source_url']), [
+        'https://mealshoprecipes.luehr.dev/v1/recipes/${rec(1)}',
+        'https://mealshoprecipes.luehr.dev/v1/recipes/${rec(3)}',
+      ]);
+      final original = object(f.suggestions.first['original']);
+      expect(original['title'], 'Synthetic oat bowl');
+      expect(original['author'], 'Synthetic cook');
+      expect(original['yield_text'], '4 servings');
+      expect(original['ingredients'], ['100 g oats']);
+      expect(objects(original['steps']).single['text'], 'Cook gently.');
+      expect(find.textContaining('wait under Recipes'), findsOneWidget);
       expect(find.textContaining('Stated at setup'), findsOneWidget);
       expect(find.text('Not for me'), findsOneWidget);
       // Training again replaces the statement.

@@ -37,8 +37,11 @@ the screen says how many were left out. Mark dishes as *Like*, *Neutral* or *Not
 save. The result is shown as "Stated at setup" with its date: it is your own statement, not a
 record of cooking. **Train again** replaces it and **Remove statement** deletes it; neither
 touches your cooking history. The fork-and-knife button in the assistant's people overview and
-under **People & rules** opens it for any person. Suggestions do not use the statement yet, and
-without a network or published dishes the step says so and can be skipped.
+under **People & rules** opens it for any person. Every dish you marked *Like* then waits under
+**Recipes → Add recipe → Waiting for your review**: open it to look over the recipe, choose the
+ingredients that were not recognised exactly and save it with its source link, or remove it.
+Nothing becomes your recipe without that review. The order of meal suggestions does not use the
+statement yet, and without a network or published dishes the step says so and can be skipped.
 
 ## Add a recipe
 

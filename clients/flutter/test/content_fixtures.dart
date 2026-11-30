@@ -152,6 +152,10 @@ class ContentFixture {
   Json Function(Json body)? evaluate;
   List<Json>? published = [];
 
+  /// Recipe suggestions waiting for review and the recipes saved through an import.
+  final List<Json> suggestions = [];
+  final List<Json> imported = [];
+
   /// People whose protected goal this account may edit, and the saved goals.
   final Set<String> goalAccess = {};
   final Map<String, Json> goals = {};
@@ -246,6 +250,55 @@ class ContentFixture {
               'grants': <Json>[],
               'accounts': {'alice': 'owner'},
             };
+          } else if (path.endsWith('/suggestions')) {
+            if (request.method == 'POST') {
+              final body = object(jsonDecode(request.body));
+              final same = suggestions.where(
+                (s) => s['source_url'] == body['source_url'],
+              );
+              if (same.isNotEmpty) {
+                return http.Response(
+                  jsonEncode({'id': same.first['id'], 'replayed': true}),
+                  200,
+                );
+              }
+              suggestions.add({
+                'id':
+                    'suggestion-${'${suggestions.length + 1}'.padLeft(32, '0')}',
+                'actor': 'alice',
+                'received_at': 1795996800,
+                ...body,
+              });
+              return http.Response(
+                jsonEncode({'id': suggestions.last['id'], 'replayed': false}),
+                201,
+              );
+            }
+            value = {
+              'revision': suggestions.length,
+              'capacity': 50,
+              'suggestions': suggestions,
+            };
+          } else if (path.contains('/suggestions/')) {
+            suggestions.removeWhere((s) => path.endsWith('/${s['id']}'));
+            value = {'discarded': path.split('/').last};
+          } else if (path.endsWith('/imports/preview')) {
+            final body = object(jsonDecode(request.body));
+            final suggestion = suggestions.firstWhere(
+              (s) => s['id'] == body['id'],
+            );
+            value = {
+              'preview_id': 'import-${'b' * 64}',
+              'expires_at': 1,
+              'requested_url': suggestion['source_url'],
+              'final_url': null,
+              'method': 'manual',
+              'retrieved_at': null,
+              'candidates': [suggestion['original']],
+            };
+          } else if (path.endsWith('/imports')) {
+            imported.add(object(jsonDecode(request.body)));
+            return http.Response(jsonEncode({'id': 'recipe-00000009'}), 201);
           } else if (path.endsWith('/evaluate')) {
             final body = object(jsonDecode(request.body));
             evaluations.add(body);

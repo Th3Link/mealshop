@@ -432,8 +432,34 @@ const contentMessages = <String, (String, String)>{
   'taste_dislike': ('Not for me', 'Nichts für mich'),
   'taste_declared': ('Stated at setup', 'Beim Einrichten angegeben'),
   'taste_declared_note': (
-    'Your own statement, not observed cooking. Suggestions do not use it yet.',
-    'Deine eigene Angabe, kein beobachtetes Kochen. Vorschläge nutzen sie noch nicht.',
+    'Your own statement, not observed cooking. The order of suggestions does not use it yet.',
+    'Deine eigene Angabe, kein beobachtetes Kochen. Die Reihenfolge der Vorschläge nutzt sie noch nicht.',
+  ),
+  'taste_waiting': (
+    'Liked dishes now wait under Recipes → Add recipe. You look over each one before it becomes your recipe',
+    'Gemochte Gerichte warten jetzt unter Rezepte → Rezept hinzufügen. Du siehst jedes durch, bevor es dein Rezept wird',
+  ),
+  'taste_refused': (
+    'Liked dishes that could not be added to the waiting list',
+    'Gemochte Gerichte, die nicht auf die Warteliste kamen',
+  ),
+  'suggestions_waiting': (
+    'Waiting for your review',
+    'Warten auf deine Durchsicht',
+  ),
+  'suggestions_help': (
+    'Suggested recipes are not yours yet. Review one to save it with its source, or remove it.',
+    'Vorgeschlagene Rezepte gehören dir noch nicht. Sieh eines durch, um es mit seiner Quelle zu speichern, oder entferne es.',
+  ),
+  'suggestion_untitled': ('Untitled suggestion', 'Vorschlag ohne Titel'),
+  'suggestion_draft_open': (
+    'An import is still open on this device. Finish or discard it under "From a website" before you review a suggestion.',
+    'Auf diesem Gerät ist noch ein Import offen. Schließ ihn unter „Von einer Webseite“ ab oder verwirf ihn, bevor du einen Vorschlag durchsiehst.',
+  ),
+  'suggestion_remove': ('Remove suggestion', 'Vorschlag entfernen'),
+  'suggestion_remove_body': (
+    'The suggestion is removed from the waiting list. Nothing else changes.',
+    'Der Vorschlag wird von der Warteliste entfernt. Sonst ändert sich nichts.',
   ),
   'taste_replace_note': (
     'Saving replaces your earlier statement. Your cooking history is not touched.',

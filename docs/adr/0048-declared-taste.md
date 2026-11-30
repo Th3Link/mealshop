@@ -49,8 +49,12 @@ person without hard rules every published dish is offered.
 - No new crate, no profile schema change, no change to the learning model.
 - The statement is recorded and inspectable; **no ranking reads it yet**. Using it as a prior
   next to observed history, its explanation and the offline evaluation against the F11 baseline
-  are a separate slice and need the customer's decision on what liked dishes become
-  (FL-TASTE-USE).
+  are a separate slice.
+- FL-TASTE-USE A (2026-11-30): the app hands every liked dish in as a recipe suggestion
+  (`POST /api/household/suggestions`, the inbox of F39) with its public source link, author and
+  original wording. It becomes a recipe only through the reviewed import; nothing is saved
+  unreviewed. The soft plus for dishes with the same tags is not built: household recipes
+  carry no tags.
 - The check is as good as the published identification and the catalogue: it is not an allergy
   clearance, and the UI says so.
 - Derived nutrition tags are not shown on the cards, because their mandatory rule text

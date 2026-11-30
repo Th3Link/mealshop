@@ -17,8 +17,10 @@ See [ADR 0038](../../docs/adr/0038-guided-capture-and-household-unit-weights.md)
   vision) the customer's instance offers is unverified.
 - **F39-INBOX: suggestion inbox plus customer-operated companion.** Suggestions live in
   `suggestions.json` per household (schema 1, at most 50, 64 KiB each, replaced atomically).
-  The only write path is the MCP tool `recipe_suggest` (creation scope); the client lists and
-  discards through `GET/DELETE /api/household/suggestions`. Review reuses the import preview with
+  Assistants write through the MCP tool `recipe_suggest` (creation scope); the client lists and
+  discards through `GET/DELETE /api/household/suggestions`; a household client with a writing role
+  can hand one in with `POST` (`source_url`, `note`, `original`; used by the Flutter app for liked
+  starter dishes, F41). Review reuses the import preview with
   `mode: suggestion`, which stages the suggested wording as a `manual` import of its source URL, so
   N06 source-link-only sharing and import evidence apply unchanged. A suggestion without a source
   URL becomes an owned recipe. The inbox is not an activity log and keeps no history.

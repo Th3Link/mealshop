@@ -176,8 +176,8 @@ guided Add-recipe assistant with on-device text recognition, handwriting and dic
 embeddable open models. Numbers F39/F40 are used by parallel Nextcloud work. F41 delivers the
 invisible household, the start assistant, an optional protected goal with exact weights (ADR 0043),
 the sharing question, a privacy summary and the calibration step that records rated starter
-dishes from the recipe server as a declared statement per person (ADR 0048; suggestions do not
-read it yet). F42 delivers on-device dictation for free-text
+dishes from the recipe server as a declared statement per person and hands liked ones in as
+recipe suggestions for review (ADR 0048; the order of suggestions does not read it yet). F42 delivers on-device dictation for free-text
 answers and recipe steps (ADR 0046: whisper.cpp, a model fetched after consent) and the
 Add-recipe assistant for typed, pasted or dictated text with the F39 reading rules as a twin
 held equal by shared test vectors, also applied to printed text recognised from a photo; the

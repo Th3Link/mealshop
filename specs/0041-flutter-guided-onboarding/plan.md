@@ -34,8 +34,13 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
       rules applied through the existing evaluation, nothing personal sent.
 - [x] Calibration step after the main user's goal, and for every person from the assistant's
       overview and **People & rules**; repeat and remove.
-- [ ] Planner prior and its explanation, offline evaluation against the F11 baseline; needs
-      FL-TASTE-USE.
+- [x] Liked dishes are handed in as waiting recipe suggestions and reviewed from
+      **Add recipe** like an import, with their source link (FL-TASTE-USE A, first part).
+- [ ] Soft plus in the order of suggestions (FL-TASTE-USE A, second part): household recipes
+      carry no tags today, so "dishes with the same tags" has nothing to compare with. Needs a
+      decision where recipe tags come from before a prior, its explanation and the offline
+      evaluation against the F11 baseline are built.
+- [ ] Do not hand a dish in again when it was already saved as a recipe.
 - [ ] Drag order of the liked dishes; pictures and tags on the cards (the tag rules are not
       publicly readable yet); starter recipes published on the customer's server.
 
@@ -52,11 +57,20 @@ Answered 2026-11-28: FL-STARTER — real starter recipes from the online recipe 
 (adrs D5); FL-GOALS — C (adrs D4). 2026-11-29: FL-NEXT — A, goals and consent before calibration,
 which stayed blocked until the recipe server let apps read published recipes (F43 slice 4).
 
-Open: FL-TASTE-USE — what a liked starter dish becomes: A) a waiting recipe suggestion that is
-reviewed and saved like any import, plus a soft plus for dishes with the same declared tags;
-B) only the soft plus by tags, nothing is added to the recipes; C) nothing yet. Default: A.
+Answered 2026-11-30: FL-TASTE-USE — A, a liked starter dish becomes a waiting recipe suggestion
+that is reviewed and saved like any import, plus a soft plus for dishes with the same declared
+tags. The suggestion part is delivered; the soft plus is not (see slice 3).
 
 ## Verification
+
+Liked dishes as suggestions, 2026-11-30: core test `a_client_hands_in_a_liked_dish_as_a_
+waiting_suggestion` (created, replay without a second entry, listed with source, empty or
+unsafe candidates refused). `flutter test` 126 passed (hand-in of liked dishes only with source,
+author, servings and original wording; inbox listing, review as an import with the exactly
+named ingredient prefilled and saving still blocked until every line is mapped; removal).
+`python3 scripts/mobile.py integration --host-gpu` passed, including hand-in, import preview
+and removal of a suggestion against the real on-device core. Not covered: a complete review
+and save of a suggestion on a device, real published dishes, `TalkBack`.
 
 Calibration, 2026-11-29: core test `declared_taste_is_a_replaceable_statement_per_person_and_
 never_history` (replace, conflict, unknown person, malformed statements, restart, erase, removed
