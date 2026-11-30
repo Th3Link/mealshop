@@ -411,15 +411,17 @@ Limits:
 ## Viewer
 
 `https://<host>/` opens `/ui`, a small page that lists, searches (title and ingredients),
-filters (tag, language) and shows published recipes through the read API (ADR 0054). Derived tags carry an
+filters (tag, language) and shows published recipes and, under "Ingredients", the published
+catalogue ingredients (name, aliases, form, category, declared allergens, nutrients per 100 g
+and source) through the read API (ADR 0054). Derived tags carry an
 outline and open to the rule behind them and its limits. Light and dark themes follow the
 system and can be switched; the choice is remembered in the browser. If reading needs a token
 (`INTERDATA_READ_ACCESS=token`), the page asks for it and keeps it only in that tab. The
 "Moderation" link (open to everyone with `INTERDATA_MODERATION_VIEW=readers`; the page then asks
 for no token) shows what waits for a decision (the queue, the counts of
 `/v1/moderation/stats` and each upload with its findings); it asks for the moderator token or
-the access token. The page only reads: it cannot upload, decide or withdraw. It shows no images and, for structured lines, the
-catalogue id instead of a name.
+the access token. The page only reads: it cannot upload, decide or withdraw. It shows no images and, for structured recipe
+lines, the catalogue id instead of a name.
 
 ## Published data set
 ```sh

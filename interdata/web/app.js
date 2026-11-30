@@ -13,7 +13,7 @@ const MESSAGES = {
     declared: "declared", locked: "This service needs an access token to read.",
     token: "Access token", save: "Save", failed: "The service could not be reached.",
     limited: "Too many reads right now, try again in a minute.",
-    not_found: "This recipe is not published.", published: "Published",
+    not_found: "This item is not published.", published: "Published",
     unknown_note: "A tag that is missing does not mean the recipe lacks the property.",
     ingredient: "Search ingredients", moderation: "Moderation", recipes: "Recipes",
     pending: "Waiting for a decision", queue_empty: "Nothing is waiting.",
@@ -24,6 +24,8 @@ const MESSAGES = {
     stats_with_open: "with open lines", stats_open: "open lines of", stats_unmatched: "unmatched",
     stats_no_amount: "without amount", back_queue: "← Moderation", aliases: "Aliases",
     category: "Category", note: "Note", status: "Status",
+    nutrients: "Nutrients per 100 g", allergens: "Declared allergens", form: "Form",
+    back_ingredients: "← All ingredients",
   },
   de: {
     title: "Rezepte", search: "Titel suchen", tag: "Tag", language: "Sprache",
@@ -36,7 +38,7 @@ const MESSAGES = {
     declared: "angegeben", locked: "Dieser Dienst braucht zum Lesen einen Zugriffstoken.",
     token: "Zugriffstoken", save: "Speichern", failed: "Der Dienst ist nicht erreichbar.",
     limited: "Gerade zu viele Lesezugriffe, versuche es in einer Minute erneut.",
-    not_found: "Dieses Rezept ist nicht veröffentlicht.", published: "Veröffentlicht",
+    not_found: "Dieser Eintrag ist nicht veröffentlicht.", published: "Veröffentlicht",
     unknown_note: "Ein fehlendes Tag heißt nicht, dass das Rezept die Eigenschaft nicht hat.",
     ingredient: "Zutaten suchen", moderation: "Moderation", recipes: "Rezepte",
     pending: "Wartet auf eine Entscheidung", queue_empty: "Nichts wartet.",
@@ -47,6 +49,8 @@ const MESSAGES = {
     stats_with_open: "mit offenen Zeilen", stats_open: "offene Zeilen von", stats_unmatched: "ohne Zutat",
     stats_no_amount: "ohne Menge", back_queue: "← Moderation", aliases: "Aliase",
     category: "Kategorie", note: "Notiz", status: "Status",
+    nutrients: "Nährwerte pro 100 g", allergens: "Angegebene Allergene", form: "Form",
+    back_ingredients: "← Alle Zutaten",
   },
 };
 const lang = (navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
@@ -149,14 +153,16 @@ function readFilters() {
   return { q: params.get("q") || "", ingredient: params.get("ingredient") || "", tag: params.get("tag") || "", language: params.get("language") || "" };
 }
 
-function setFilters(filters) {
+function setFilters(filters, base = "#/") {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
   const query = params.toString();
-  location.hash = query ? `#/?${query}` : "#/";
+  location.hash = query ? `${base}?${query}` : base;
 }
 
-async function listView() {
+async function listView(kind = "recipe") {
+  const ingredients = kind === "ingredient";
+  const base = ingredients ? "#/ingredients" : "#/";
   const filters = readFilters();
   const search = h("input", { type: "search", value: filters.q, maxlength: "100", id: "q" });
   const ingredient = h("input", { type: "search", value: filters.ingredient, maxlength: "100", id: "ingredient" });
@@ -168,7 +174,7 @@ async function listView() {
   const apply = () => setFilters({
     q: search.value.trim(), ingredient: ingredient.value.trim(), tag: tags.value,
     language: language.value.trim().toLowerCase(),
-  });
+  }, base);
   let timer = 0;
   const later = () => { clearTimeout(timer); timer = setTimeout(apply, 400); };
   search.addEventListener("input", later);
@@ -180,10 +186,10 @@ async function listView() {
   const footer = h("div", { class: "more" });
   const status = h("div", { "aria-live": "polite" });
   const view = h("div", {},
-    h("h1", {}, t("title")),
+    h("h1", {}, ingredients ? t("ingredients") : t("title")),
     h("div", { class: "filters" },
       h("div", {}, h("label", { for: "q" }, t("search")), search),
-      h("div", {}, h("label", { for: "ingredient" }, t("ingredient")), ingredient),
+      ingredients ? null : h("div", {}, h("label", { for: "ingredient" }, t("ingredient")), ingredient),
       h("div", {}, h("label", { for: "tag" }, t("tag")), tags),
       h("div", {}, h("label", { for: "language" }, t("language")), language)),
     status, list, footer);
@@ -192,12 +198,12 @@ async function listView() {
   async function load(after) {
     const params = new URLSearchParams({ limit: "20" });
     if (filters.q) params.set("q", filters.q);
-    if (filters.ingredient) params.set("ingredient", filters.ingredient);
+    if (filters.ingredient && !ingredients) params.set("ingredient", filters.ingredient);
     if (filters.tag) params.set("tag", filters.tag);
     if (filters.language) params.set("language", filters.language);
     if (after) params.set("after", after);
-    const page = await api(`/v1/recipes?${params}`);
-    for (const item of page.items) list.append(row(item));
+    const page = await api(`/v1/${ingredients ? "ingredients" : "recipes"}?${params}`);
+    for (const item of page.items) list.append(row(item, kind));
     next = page.next;
     footer.replaceChildren();
     if (next) {
@@ -211,10 +217,10 @@ async function listView() {
   return view;
 }
 
-function row(item) {
+function row(item, kind) {
   const meta = [item.language, `${t("revision")} ${item.revision}`].filter(Boolean).join(" · ");
   return h("li", {},
-    h("a", { href: `#/recipe/${encodeURIComponent(item.id)}` },
+    h("a", { href: `#/${kind === "ingredient" ? "ingredient" : "recipe"}/${encodeURIComponent(item.id)}` },
       h("div", { class: "title" }, item.title),
       h("div", { class: "meta" }, meta),
       h("div", { class: "chips" }, (item.tags || []).map(chip))));
@@ -255,6 +261,32 @@ function ruleList(tags) {
       h("p", { class: "meta" }, tag.rule || "")));
   }
   return items.length ? [h("h2", {}, t("tags")), items] : null;
+}
+
+async function ingredientView(id) {
+  const item = await api(`/v1/ingredients/${encodeURIComponent(id)}`);
+  const content = item.content || {};
+  const source = content.source || {};
+  const nutrients = Object.entries(content.nutrients_per_100g || {});
+  return h("div", {},
+    h("a", { class: "back", href: "#/ingredients" }, t("back_ingredients")),
+    h("h1", {}, content.name || id),
+    h("div", { class: "chips" }, (item.tags || []).map(chip)),
+    h("div", { class: "panel" },
+      fact(t("language"), content.language), fact(t("form"), content.form),
+      fact(t("category"), content.category),
+      fact(t("aliases"), (content.aliases || []).join(", ")),
+      fact(t("allergens"), (content.declared_allergens || []).join(", ")),
+      fact(t("revision"), item.revision),
+      source.name ? h("div", { class: "meta" }, `${t("source")}: ${source.name}`,
+        source.version ? ` ${source.version}` : "", source.license ? ` · ${source.license}` : "",
+        source.url ? [" · ", safeLink(source.url)] : null) : null,
+      fact(t("note"), content.note)),
+    nutrients.length ? [
+      h("h2", {}, t("nutrients")),
+      h("ul", { class: "lines" }, nutrients.map(([name, reading]) =>
+        h("li", {}, `${name.replaceAll("_", " ")}: ${reading.amount} ${reading.unit}`))),
+    ] : null);
 }
 
 async function recipeView(id) {
@@ -358,12 +390,17 @@ async function route() {
     const path = location.hash.slice(1).split("?")[0];
     const recipe = path.match(/^\/recipe\/(.+)$/);
     const submission = path.match(/^\/submission\/(.+)$/);
+    const ingredient = path.match(/^\/ingredient\/(.+)$/);
     if (path === "/moderation" || submission) {
       try {
         root.append(submission ? await submissionView(decodeURIComponent(submission[1])) : await queueView());
       } catch (error) {
         root.append(problem(error, "moderator_locked"));
       }
+      return;
+    }
+    if (path === "/ingredients" || ingredient) {
+      root.append(ingredient ? await ingredientView(decodeURIComponent(ingredient[1])) : await listView("ingredient"));
       return;
     }
     root.append(recipe ? await recipeView(decodeURIComponent(recipe[1])) : await listView());
@@ -373,7 +410,8 @@ async function route() {
 }
 
 document.getElementById("nav").append(
-  h("a", { href: "#/" }, t("recipes")), " · ", h("a", { href: "#/moderation" }, t("moderation")));
+  h("a", { href: "#/" }, t("recipes")), " · ", h("a", { href: "#/ingredients" }, t("ingredients")), " · ",
+  h("a", { href: "#/moderation" }, t("moderation")));
 document.getElementById("theme").append(themeButton());
 document.documentElement.lang = lang;
 document.title = `Interdata · ${t("title")}`;

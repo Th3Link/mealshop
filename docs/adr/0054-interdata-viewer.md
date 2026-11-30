@@ -23,7 +23,8 @@ one of them.
   `/ui/app.js`; `/` redirects to `/ui`. They carry no data, so no secret is needed for them.
 - The page calls the public read API of the same origin only. It lists, searches (`q`), filters
   by tag and language and shows one recipe with its derived tags and, for each, the rule and
-  its limits from the vocabulary. It never uploads or moderates. A second view shows the moderation queue, its counts and
+  its limits from the vocabulary. It does the same for published ingredients (name, aliases, form, category, declared
+  allergens, nutrients per 100 g, source). It never uploads or moderates. A second view shows the moderation queue, its counts and
   each waiting upload with its findings, read-only, with the moderator token or the access
   token.
 - Responses carry `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src
