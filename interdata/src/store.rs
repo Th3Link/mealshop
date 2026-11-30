@@ -65,6 +65,10 @@ pub(crate) struct Decision {
     pub(crate) reason: Option<String>,
     pub(crate) content: Option<String>,
     pub(crate) report: Value,
+    /// For an acceptance: the number of the revision it published, 1 for a new item. Absent
+    /// in decisions stored before revisions existed, which all started an item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) revision: Option<u32>,
 }
 
 impl Decision {
@@ -146,6 +150,7 @@ pub(crate) struct Store {
     keys: PathBuf,
     decisions: PathBuf,
     withdrawals: PathBuf,
+    model_checks: PathBuf,
     limits: Limits,
     /// Undecided submissions, oldest first, as `(received_at, id)`.
     pending: BTreeSet<(u64, String)>,
@@ -219,11 +224,14 @@ impl Store {
         let withdrawals = root.join("withdrawals");
         fs::create_dir_all(&decisions)?;
         fs::create_dir_all(&withdrawals)?;
+        let model_checks = root.join("model-checks");
+        fs::create_dir_all(&model_checks)?;
         let mut store = Self {
             submissions,
             keys,
             decisions,
             withdrawals,
+            model_checks,
             limits,
             pending: BTreeSet::new(),
             window: (0, 0),
@@ -240,6 +248,42 @@ impl Store {
             }
         }
         Ok(store)
+    }
+
+    /// The stored result of a model stage for a submission, if that stage ran.
+    pub(crate) fn model_check(&self, id: &str, stage: &str) -> Result<Option<Value>, Error> {
+        if !valid_id(id) {
+            return Err(Error::NotFound);
+        }
+        match read(&self.model_checks.join(format!("{id}.{stage}.json"))) {
+            Ok(text) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|_| Error::Storage),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(Error::Storage),
+        }
+    }
+
+    /// Stores the result of a model stage once; a second result for the same stage is not
+    /// written and the first is returned.
+    pub(crate) fn save_model_check(
+        &mut self,
+        id: &str,
+        stage: &str,
+        check: &Value,
+    ) -> Result<Outcome<Value>, Error> {
+        if let Some(stored) = self.model_check(id, stage)? {
+            return Ok(Outcome::Replayed(stored));
+        }
+        let json = serde_json::to_vec(check).map_err(|_| Error::Storage)?;
+        write_new(&self.model_checks.join(format!("{id}.{stage}.json")), &json)
+            .map_err(|_| Error::Storage)?;
+        Ok(Outcome::Created(check.clone()))
+    }
+
+    /// Ids of all undecided submissions, oldest first.
+    pub(crate) fn undecided(&self) -> Vec<String> {
+        self.pending.iter().map(|(_, id)| id.clone()).collect()
     }
 
     fn decision(&self, id: &str) -> Result<Option<Decision>, Error> {
@@ -299,14 +343,29 @@ impl Store {
         })
     }
 
-    /// Calls `each` for every published submission. Records a crash left unreadable are
-    /// skipped; they stay reachable by id and report the storage error there.
-    pub(crate) fn published(&self, each: &mut dyn FnMut(&Record, &Decision)) -> io::Result<()> {
+    /// Calls `each` for every accepted submission and whether it is still published (not
+    /// withdrawn). Records a crash left unreadable are skipped; they stay reachable by id and
+    /// report the storage error there.
+    pub(crate) fn published(
+        &self,
+        each: &mut dyn FnMut(&Record, &Decision, bool),
+    ) -> io::Result<()> {
         for id in ids(&self.decisions)? {
             if let Ok(entry) = self.get(&id)
-                && let Some(decision) = entry.published()
+                && let Some(decision) = &entry.decision
+                && decision.verdict == Verdict::Accept
             {
-                each(&entry.record, decision);
+                each(&entry.record, decision, entry.withdrawal.is_none());
+            }
+        }
+        Ok(())
+    }
+
+    /// Calls `each` for every readable submission, decided or not.
+    pub(crate) fn submissions(&self, each: &mut dyn FnMut(&Record)) -> io::Result<()> {
+        for id in ids(&self.submissions)? {
+            if let Ok(record) = self.load(&id) {
+                each(&record);
             }
         }
         Ok(())

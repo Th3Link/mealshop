@@ -45,9 +45,27 @@ otherwise.
 Slice 5b (2026-11-29): the nutrition class of criterion 10 (ADR 0047). The four nutrition tags
 are derived by rules stated in the tag vocabulary and published only when derived.
 
-Not implemented: composition tags and contradiction rules for condition tags (10), which need
-diet and allergen identity in the catalogue, and the model stages of 5. Composition and
-condition tags are published as declared, marked as such. See the
+Access settings (2026-11-29, F43-ACCESS, ADR 0048): an optional general access token that
+uploads, moderates and reads, an optional limit of reading to token holders and a token that
+only reads. The tag vocabulary is read like the published data set.
+
+Slice 5c (2026-11-29): the composition class of criterion 10 (ADR 0049). Each catalogue
+ingredient is classified by identity in `data/composition.json`; the six composition tags
+are derived from the matched ingredients and published only when derived.
+
+Revisions (2026-11-29, ADR 0050): an upload that names a published item in `revises` becomes,
+once accepted, the next revision under the same public id; earlier revisions stay readable.
+
+Slices 6 and 7 (2026-11-29, ADR 0051): the model stages of criterion 5 as optional,
+operator-configured endpoints. The micro stage runs by itself for lines the rules left open;
+the frontier stage runs only on a moderator's request per submission. Both store
+suggestions and change nothing. Verified against a stand-in endpoint, not a real model.
+
+Read side (2026-11-29, ADR 0052): title search (`q`), a ceiling on reads per minute and
+cross-origin headers for configured web origins.
+
+Not implemented: contradiction rules for condition tags (10).
+Condition tags are published as declared, marked as such. See the
 [guide](../../docs/guides/interdata.md) and the roadmap in [plan.md](plan.md).
 
 ## What exists today (reviewed 2026-11-28)
@@ -180,15 +198,27 @@ servers to consume the data set is a later slice.
   consequences: the rules, the legal definitions for comparison and the limits are part of the
   tag vocabulary the API serves (ADR 0047), and the transparency requirement below binds every
   client feature that shows these tags.
+- **F43-ACCESS** (2026-11-29). The operator can choose how the service is reached. Customer
+  wording: settings for "access token only" and for "moderation and upload open, or rather
+  with one general token, so that one can run one's own recipe service". Built as two
+  optional settings: one general token for uploading, moderating and reading, and reading
+  limited to token holders. Recorded interpretation, to be corrected if wrong: "open" means
+  one general token, not a service without any token; "access token only" means that
+  reading needs a token too. F43-READ stays the default. Added as proposals with it: a token
+  that only reads, and the tag vocabulary readable like the published data set, because
+  clients must show the tag rules from it.
 
 ## Open customer decisions
-- **F43-MODELS** (blocks slices 6 and 7): micro model, its host and the frontier provider.
+- **F43-MODELS**: which micro model, where it runs and which frontier model. It no longer
+  blocks a slice: the stages take any endpoint by configuration (ADR 0051). The customer
+  still chooses the models for the deployment; none is set.
 - Registration (F43-RIGHTS) blocks nothing yet.
 
 ## Limits of slice 3
 - A decision is final; there is no undo and no second review.
 - `reviewer` is a stated name. One shared moderator secret cannot tell moderators apart.
 - "Returned" has no follow-up link: the uploader sends a corrected recipe as a new submission.
+  (`revises` links to a published item, not to a returned submission.)
 - "The applied findings" of criterion 9 are recorded as the whole rule report of the accepted
   version, not as a per-finding choice.
 
@@ -206,11 +236,13 @@ the Nextcloud client or the standalone client shows a derived tag, that feature 
 These are acceptance criteria of that client feature and need its `ux-notes.md`.
 
 ## Limits of slice 4
-- Every published item is revision 1. A changed recipe is a new submission and a new item.
-- Tags are declared, not derived or verified (slice 5); tags outside the vocabulary are not
-  published.
+- A changed recipe is a new submission; since ADR 0050 it can name the item it revises and
+  becomes its next revision.
+- Tags outside the vocabulary are not published. Since slices 5b and 5c nutrition and
+  composition tags are published only when derived; condition tags stay declared.
 - A withdrawal is final and keeps the records on disk.
-- No search, no CORS headers, no rate limit on reading.
+- Since ADR 0052: search on titles only, one read ceiling for all readers, cross-origin
+  headers for configured origins. No search in ingredients or steps, no limit per client.
 
 ## UX notes
 Slice 3 is API-only. A moderator view in the web client (F43-MODERATION) is its own slice and

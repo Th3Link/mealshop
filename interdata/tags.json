@@ -1,7 +1,7 @@
 {
-  "version": "interdata-tags-2",
+  "version": "interdata-tags-3",
   "classes": {
-    "composition": "What the recipe contains. Will be derived from matched ingredients; a declared tag is unconfirmed until then. A \"free from\" tag is information, never an allergy clearance.",
+    "composition": "What the recipe contains, derived by Interdata from the identity of the matched catalogue ingredients; it is never taken from a contributor's statement. These are Mealshop's own classifications, not product declarations. A tag is shown only when every ingredient line is matched with a classified ingredient; otherwise it is unknown, which does not mean the recipe lacks the property. A \"free from\" tag is information, never an allergy clearance.",
     "nutrition": "A nutrition classification that Interdata calculates; it is never taken from a contributor's statement. These are Mealshop's own classification rules for main meals, not legal definitions. Each tag names its rule, the legal definition for comparison and its limits. It is shown only when every ingredient line of the recipe could be resolved; otherwise it is unknown, which does not mean the recipe lacks the property.",
     "condition": "An unverified suitability hint set by a contributor or a check. Not a medical or evidence-backed statement."
   },
@@ -12,6 +12,26 @@
       "name": "Vegan",
       "translations": {
         "de": "Vegan"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "origins_only",
+          "origins": [
+            "plant",
+            "fungus",
+            "other_non_animal"
+          ]
+        },
+        "statement": "Every ingredient line is matched with a catalogue ingredient classified as a plant, a fungus or another substance not obtained from animals.",
+        "limits": "Says nothing about additives, flavourings, processing aids such as fining agents, or the product actually used. There is no legal definition; this is Mealshop's own classification.",
+        "legal_definition": null,
+        "translations": {
+          "de": {
+            "statement": "Jede Zutatenzeile ist einer Katalogzutat zugeordnet, die als Pflanze, Pilz oder anderer nicht von Tieren gewonnener Stoff eingestuft ist.",
+            "limits": "Sagt nichts über Zusatzstoffe, Aromen, Verarbeitungshilfsstoffe wie Klärmittel oder das tatsächlich verwendete Produkt. Es gibt keine gesetzliche Definition; dies ist eine eigene Klassifizierung von Mealshop."
+          }
+        }
       }
     },
     {
@@ -20,6 +40,29 @@
       "name": "Vegetarian",
       "translations": {
         "de": "Vegetarisch"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "origins_only",
+          "origins": [
+            "plant",
+            "fungus",
+            "other_non_animal",
+            "milk",
+            "egg"
+          ],
+          "without_slaughter_products": true
+        },
+        "statement": "Every ingredient line is matched with a catalogue ingredient classified as non-animal, milk or egg, and none of them may contain products of slaughter.",
+        "limits": "Cheese, quark, skyr and whey products are commonly made with rennet, which may come from calves; a recipe with one of them stays unknown. Says nothing about additives, processing aids or the product actually used. There is no legal definition; this is Mealshop's own classification.",
+        "legal_definition": null,
+        "translations": {
+          "de": {
+            "statement": "Jede Zutatenzeile ist einer Katalogzutat zugeordnet, die als nicht tierisch, Milch oder Ei eingestuft ist, und keine davon kann Schlachtprodukte enthalten.",
+            "limits": "Käse, Quark, Skyr und Molkenprodukte werden üblicherweise mit Lab hergestellt, das vom Kalb stammen kann; ein Rezept mit einer dieser Zutaten bleibt unbekannt. Sagt nichts über Zusatzstoffe, Verarbeitungshilfsstoffe oder das tatsächlich verwendete Produkt. Es gibt keine gesetzliche Definition; dies ist eine eigene Klassifizierung von Mealshop."
+          }
+        }
       }
     },
     {
@@ -28,6 +71,24 @@
       "name": "Fish",
       "translations": {
         "de": "Fisch"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "origin_present",
+          "origins": [
+            "fish"
+          ]
+        },
+        "statement": "At least one ingredient line is matched with a catalogue ingredient classified as fish.",
+        "limits": "The catalogue holds no fish yet, so this tag cannot be derived at present. A recipe without the tag is not thereby free of fish. There is no legal definition; this is Mealshop's own classification.",
+        "legal_definition": null,
+        "translations": {
+          "de": {
+            "statement": "Mindestens eine Zutatenzeile ist einer Katalogzutat zugeordnet, die als Fisch eingestuft ist.",
+            "limits": "Der Katalog enthält noch keinen Fisch, das Tag kann derzeit also nicht abgeleitet werden. Ein Rezept ohne das Tag ist deshalb nicht frei von Fisch. Es gibt keine gesetzliche Definition; dies ist eine eigene Klassifizierung von Mealshop."
+          }
+        }
       }
     },
     {
@@ -36,6 +97,24 @@
       "name": "Beef",
       "translations": {
         "de": "Rindfleisch"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "origin_present",
+          "origins": [
+            "beef"
+          ]
+        },
+        "statement": "At least one ingredient line is matched with a catalogue ingredient classified as meat of cattle.",
+        "limits": "The catalogue holds no beef yet, so this tag cannot be derived at present. A recipe without the tag is not thereby free of beef. There is no legal definition; this is Mealshop's own classification.",
+        "legal_definition": null,
+        "translations": {
+          "de": {
+            "statement": "Mindestens eine Zutatenzeile ist einer Katalogzutat zugeordnet, die als Rindfleisch eingestuft ist.",
+            "limits": "Der Katalog enthält noch kein Rindfleisch, das Tag kann derzeit also nicht abgeleitet werden. Ein Rezept ohne das Tag ist deshalb nicht frei von Rindfleisch. Es gibt keine gesetzliche Definition; dies ist eine eigene Klassifizierung von Mealshop."
+          }
+        }
       }
     },
     {
@@ -44,6 +123,21 @@
       "name": "Lactose-free",
       "translations": {
         "de": "Laktosefrei"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "no_lactose"
+        },
+        "statement": "Every ingredient line is matched with a classified catalogue ingredient, and each is either not a milk product or a milk product its source record names as lactose-free.",
+        "limits": "Not an allergy or intolerance clearance and not a statement about milk protein. Butter, cheese and protein powders keep a recipe unknown because their lactose content depends on how they were made. Traces, cross-contact and the product actually used are not covered. There is no legal definition; this is Mealshop's own classification.",
+        "legal_definition": null,
+        "translations": {
+          "de": {
+            "statement": "Jede Zutatenzeile ist einer eingestuften Katalogzutat zugeordnet, und jede ist entweder kein Milchprodukt oder ein Milchprodukt, das der Quelldatensatz als laktosefrei bezeichnet.",
+            "limits": "Keine Freigabe bei Allergie oder Unverträglichkeit und keine Aussage über Milcheiweiß. Butter, Käse und Proteinpulver lassen ein Rezept unbekannt, weil ihr Laktosegehalt von der Herstellung abhängt. Spuren, Kreuzkontakt und das tatsächlich verwendete Produkt sind nicht erfasst. Es gibt keine gesetzliche Definition; dies ist eine eigene Klassifizierung von Mealshop."
+          }
+        }
       }
     },
     {
@@ -52,6 +146,35 @@
       "name": "Gluten-free",
       "translations": {
         "de": "Glutenfrei"
+      },
+      "rule": {
+        "authority": "mealshop",
+        "composition": {
+          "check": "no_gluten_cereal"
+        },
+        "statement": "Every ingredient line is matched with a classified catalogue ingredient, and none is, or is made of, a cereal containing gluten (wheat, rye, barley, oats, spelt, kamut or their hybridised strains).",
+        "limits": "Not an allergy or coeliac clearance. This tag is about the ingredients as named, not about the gluten content of the food: traces, cross-contact and the product actually used are not covered, and it is not the legal statement \"gluten-free\". Oats count as a cereal containing gluten here.",
+        "legal_definition": {
+          "claim": "GLUTEN-FREE",
+          "statement": "The statement 'gluten-free' may only be made where the food as sold to the final consumer contains no more than 20 mg/kg of gluten.",
+          "translations": {
+            "de": {
+              "statement": "Die Angabe „glutenfrei“ darf nur verwendet werden, wenn das Lebensmittel beim Verkauf an den Endverbraucher höchstens 20 mg/kg Gluten enthält."
+            }
+          },
+          "source": {
+            "name": "Commission Implementing Regulation (EU) No 828/2014, Annex",
+            "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32014R0828",
+            "version": "Official Journal L 228, 31.7.2014",
+            "retrieved_on": "2026-11-29"
+          }
+        },
+        "translations": {
+          "de": {
+            "statement": "Jede Zutatenzeile ist einer eingestuften Katalogzutat zugeordnet, und keine ist ein glutenhaltiges Getreide oder daraus hergestellt (Weizen, Roggen, Gerste, Hafer, Dinkel, Kamut oder Kreuzungen davon).",
+            "limits": "Keine Freigabe bei Allergie oder Zöliakie. Das Tag beschreibt die genannten Zutaten, nicht den Glutengehalt des Lebensmittels: Spuren, Kreuzkontakt und das tatsächlich verwendete Produkt sind nicht erfasst, und es ist nicht die gesetzliche Angabe „glutenfrei“. Hafer zählt hier als glutenhaltiges Getreide."
+          }
+        }
       }
     },
     {
@@ -303,6 +426,34 @@
         "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02011R1169-20180101",
         "version": "consolidated text of 01.01.2018",
         "retrieved_on": "2026-11-29"
+      }
+    ]
+  },
+  "composition": {
+    "statement": "Composition tags are Mealshop's own classification of recipes by what their ingredients are. Each ingredient line is matched with a catalogue ingredient, and each catalogue ingredient is classified by the identity of its source record: its origin, whether it is a cereal containing gluten, whether it contains lactose and whether it may contain products of slaughter. A tag is derived only when every line is matched and classified. The tags describe the ingredients as named in the recipe. They are not a declaration of the products used, not a laboratory result, and never a clearance for an allergy, an intolerance or coeliac disease: additives, flavourings, processing aids, traces and cross-contact are not covered. \"Vegan\" and \"vegetarian\" have no legal definition in the European Union.",
+    "identity": {
+      "version": "composition-identity-1",
+      "file": "data/composition.json",
+      "classified": 280,
+      "unclassified": 33
+    },
+    "translations": {
+      "de": {
+        "statement": "Kompositions-Tags sind eine eigene Klassifizierung von Mealshop danach, was die Zutaten eines Rezepts sind. Jede Zutatenzeile wird einer Katalogzutat zugeordnet, und jede Katalogzutat ist nach der Identität ihres Quelldatensatzes eingestuft: Herkunft, ob sie ein glutenhaltiges Getreide ist, ob sie Laktose enthält und ob sie Schlachtprodukte enthalten kann. Ein Tag wird nur abgeleitet, wenn jede Zeile zugeordnet und eingestuft ist. Die Tags beschreiben die im Rezept genannten Zutaten. Sie sind keine Deklaration der verwendeten Produkte, kein Laborergebnis und niemals eine Freigabe bei Allergie, Unverträglichkeit oder Zöliakie: Zusatzstoffe, Aromen, Verarbeitungshilfsstoffe, Spuren und Kreuzkontakt sind nicht erfasst. „Vegan“ und „vegetarisch“ sind in der Europäischen Union nicht gesetzlich definiert."
+      }
+    },
+    "sources": [
+      {
+        "name": "Regulation (EU) No 1169/2011, Annex II (substances or products causing allergies or intolerances)",
+        "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011R1169",
+        "version": "Official Journal L 304, 22.11.2011",
+        "retrieved_on": "2026-11-29",
+        "used_for": "gluten_cereal"
+      },
+      {
+        "name": "Source record of each ingredient (data/catalogue.json)",
+        "url": "data/catalogue.json",
+        "used_for": "identity of the ingredient"
       }
     ]
   }

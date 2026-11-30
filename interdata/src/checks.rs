@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Version of the rule set; part of every report so that results stay attributable.
-pub(crate) const RULES_VERSION: &str = "interdata-rules-3";
+pub(crate) const RULES_VERSION: &str = "interdata-rules-4";
 const STAGE: &str = "rules";
 /// Units of the catalogue's nutrient ids; the same table as `src/nutrition/nutrients.rs` of
 /// the household server (a test compares them).
@@ -100,6 +100,60 @@ struct Evidence {
 }
 
 #[derive(Deserialize)]
+struct CompositionFile {
+    version: String,
+    entries: Vec<Identity>,
+}
+
+/// What one catalogue ingredient is by the identity of its source record
+/// (`data/composition.json`). An ingredient without an entry is unknown.
+#[derive(Deserialize)]
+struct Identity {
+    ingredient_id: String,
+    origin: String,
+    gluten_cereal: bool,
+    lactose: Lactose,
+    slaughter_products: Slaughter,
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Lactose {
+    None,
+    Contains,
+    Free,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Slaughter {
+    None,
+    Contains,
+    Unknown,
+}
+
+/// How a composition tag follows from the identities of the matched ingredients, as stated
+/// in the vocabulary clients read.
+#[derive(Deserialize)]
+#[serde(tag = "check", rename_all = "snake_case")]
+enum CompositionRule {
+    /// Every ingredient has one of these origins.
+    OriginsOnly {
+        origins: Vec<String>,
+        /// Also none may contain, or possibly contain, products of slaughter.
+        #[serde(default)]
+        without_slaughter_products: bool,
+    },
+    /// At least one ingredient has one of these origins.
+    OriginPresent { origins: Vec<String> },
+    /// No ingredient is, or is made of, a cereal containing gluten.
+    NoGlutenCereal,
+    /// No ingredient contains lactose.
+    NoLactose,
+}
+
+#[derive(Deserialize)]
 struct TagFile {
     version: String,
     tags: Vec<Tag>,
@@ -116,7 +170,10 @@ struct Tag {
 /// condition must hold.
 #[derive(Deserialize)]
 struct TagRule {
+    #[serde(default)]
     conditions: Vec<RuleCondition>,
+    /// Set instead of conditions for a composition tag.
+    composition: Option<CompositionRule>,
 }
 
 #[derive(Deserialize)]
@@ -177,6 +234,8 @@ pub(crate) struct Rules {
     catalogue_version: String,
     /// Normalized name or alias in any language to the ingredient ids that carry it.
     names: BTreeMap<String, BTreeSet<String>>,
+    /// Ingredient id to its English catalogue name.
+    labels: BTreeMap<String, String>,
     /// Ingredient id to whether the catalogue has an energy reading for it.
     /// Readings per 100 g edible portion of each catalogue ingredient, by nutrient id.
     profiles: BTreeMap<String, BTreeMap<String, Micro>>,
@@ -186,6 +245,9 @@ pub(crate) struct Rules {
     tags_version: String,
     tags: BTreeMap<String, String>,
     derivations: Vec<Derivation>,
+    composition_version: String,
+    identities: BTreeMap<String, Identity>,
+    compositions: Vec<(String, CompositionRule)>,
     vocabulary: Value,
 }
 
@@ -227,7 +289,7 @@ impl Findings {
     }
 }
 
-fn normalize(value: &str) -> String {
+pub(crate) fn normalize(value: &str) -> String {
     value
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -304,6 +366,17 @@ fn written(text: &str) -> Written {
     }
 }
 
+/// A recipe line the rules could not settle, as it is put to a model: its text and the
+/// catalogue ingredients it may be, by id and English name.
+pub(crate) struct OpenLine {
+    pub(crate) line: usize,
+    pub(crate) text: String,
+    pub(crate) candidates: Vec<(String, String)>,
+}
+
+/// Most candidates offered for one line.
+const MAX_CANDIDATES: usize = 12;
+
 struct Matched {
     status: &'static str,
     id: Option<String>,
@@ -316,11 +389,19 @@ impl Rules {
         Self::load(
             include_str!("../../data/catalogue.json"),
             include_str!("../../data/conversions.json"),
+            include_str!("../../data/composition.json"),
             include_str!("../tags.json"),
         )
     }
 
-    fn load(catalogue: &str, conversions: &str, tags: &str) -> Result<Self, String> {
+    fn load(
+        catalogue: &str,
+        conversions: &str,
+        composition: &str,
+        tags: &str,
+    ) -> Result<Self, String> {
+        let composition: CompositionFile =
+            serde_json::from_str(composition).map_err(|e| format!("composition: {e}"))?;
         let catalogue: CatalogueFile =
             serde_json::from_str(catalogue).map_err(|e| format!("catalogue: {e}"))?;
         let conversion_file: ConversionFile =
@@ -331,7 +412,9 @@ impl Rules {
         let mut names: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut profiles = BTreeMap::new();
         let mut nutrients = BTreeSet::new();
+        let mut labels = BTreeMap::new();
         for entry in catalogue.ingredients {
+            labels.insert(entry.id.clone(), entry.name.clone());
             let translated = entry
                 .translations
                 .values()
@@ -354,8 +437,15 @@ impl Rules {
             profiles.insert(entry.id, readings);
         }
         let mut derivations = Vec::new();
-        for tag in &tag_file.tags {
-            let Some(rule) = &tag.rule else { continue };
+        let mut compositions = Vec::new();
+        let mut tag_classes = BTreeMap::new();
+        for tag in tag_file.tags {
+            tag_classes.insert(tag.id.clone(), tag.class);
+            let Some(rule) = tag.rule else { continue };
+            if let Some(composition) = rule.composition {
+                compositions.push((tag.id, composition));
+                continue;
+            }
             let number = |text: &str| {
                 Micro::parse(text)
                     .ok_or_else(|| format!("tags: {}: \"{text}\" is not a decimal", tag.id))
@@ -375,7 +465,7 @@ impl Rules {
                 return Err(format!("tags: {}: a rule needs a condition", tag.id));
             }
             derivations.push(Derivation {
-                tag: tag.id.clone(),
+                tag: tag.id,
                 conditions,
             });
         }
@@ -389,15 +479,89 @@ impl Rules {
         Ok(Self {
             catalogue_version: catalogue.version,
             names,
+            labels,
             profiles,
             nutrients,
             conversions_version: conversion_file.version,
             conversions,
             tags_version: tag_file.version,
             derivations,
-            tags: tag_file.tags.into_iter().map(|t| (t.id, t.class)).collect(),
+            tags: tag_classes,
+            composition_version: composition.version,
+            identities: composition
+                .entries
+                .into_iter()
+                .map(|identity| (identity.ingredient_id.clone(), identity))
+                .collect(),
+            compositions,
             vocabulary,
         })
+    }
+
+    /// Catalogue ingredients whose names share a word with what was written, best first. A
+    /// plain lexical shortlist to keep a model's choice inside the catalogue; it matches
+    /// nothing by itself.
+    fn shortlist(&self, written: &str) -> Vec<String> {
+        let wanted = normalize(written);
+        let words: Vec<&str> = wanted.split(' ').filter(|w| w.len() >= 3).collect();
+        let mut scores: BTreeMap<&String, usize> = BTreeMap::new();
+        for (name, ids) in &self.names {
+            let score = words
+                .iter()
+                .filter(|word| {
+                    name.split(' ')
+                        .filter(|part| part.len() >= 3)
+                        .any(|part| part.contains(**word) || word.contains(part))
+                })
+                .count();
+            for id in ids.iter().filter(|_| score > 0) {
+                let best = scores.entry(id).or_default();
+                *best = (*best).max(score);
+            }
+        }
+        let mut ranked: Vec<(&String, usize)> = scores.into_iter().collect();
+        ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        ranked
+            .into_iter()
+            .take(MAX_CANDIDATES)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The lines of a recipe's rule report that a model may help with: a written line whose
+    /// ingredient is not matched or whose amount could not be read.
+    pub(crate) fn open_lines(&self, report: &Value) -> Vec<OpenLine> {
+        let mut open = Vec::new();
+        for line in report["lines"].as_array().into_iter().flatten() {
+            let (Some(number), Some(text)) = (line["line"].as_u64(), line["text"].as_str()) else {
+                continue;
+            };
+            let unmatched = line["ingredient"]["id"].is_null();
+            if !unmatched && !line["amount"].is_null() {
+                continue;
+            }
+            let listed: Vec<String> = line["ingredient"]["candidates"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect();
+            let ids = match line["ingredient"]["id"].as_str() {
+                Some(id) => vec![id.to_owned()],
+                None if listed.is_empty() => self.shortlist(&written(text).name),
+                None => listed,
+            };
+            open.push(OpenLine {
+                line: usize::try_from(number).unwrap_or(usize::MAX),
+                text: text.to_owned(),
+                candidates: ids
+                    .into_iter()
+                    .filter_map(|id| Some((self.labels.get(&id)?.clone(), id)))
+                    .map(|(label, id)| (id, label))
+                    .collect(),
+            });
+        }
+        open
     }
 
     /// The class of a tag of the vocabulary.
@@ -597,9 +761,9 @@ impl Rules {
                 if met { Level::Info } else { Level::Open },
                 None,
                 if met {
-                    format!("The declared tag \"{tag}\" matches the calculated nutrition")
+                    format!("The declared tag \"{tag}\" matches what was derived from the recipe")
                 } else {
-                    format!("The declared tag \"{tag}\" contradicts the calculated nutrition; it will not be published")
+                    format!("The declared tag \"{tag}\" contradicts what was derived from the recipe; it will not be published")
                 },
                 json!({"tag": tag, "vocabulary": self.tags_version, "derived": outcome}),
             );
@@ -624,7 +788,7 @@ impl Rules {
                 "declared_tag_unconfirmed",
                 Level::Open,
                 None,
-                format!("The {class} tag \"{tag}\" was declared, not derived; it cannot be confirmed until composition and nutrition are calculated"),
+                format!("The {class} tag \"{tag}\" was declared but could not be derived from the recipe; it will not be published"),
                 evidence,
             ),
         }
@@ -649,10 +813,19 @@ impl Rules {
         } else {
             (json!({"status": "incomplete", "missing": incomplete}), None)
         };
-        let derived: Vec<Value> = self
-            .derivations
+        let ingredients: Vec<Option<&str>> = lines
             .iter()
-            .map(|rule| self.derive(rule, sums.as_ref()))
+            .map(|line| line["ingredient"]["id"].as_str())
+            .collect();
+        let derived: Vec<Value> = self
+            .compositions
+            .iter()
+            .map(|(tag, rule)| self.compose(tag, rule, &ingredients))
+            .chain(
+                self.derivations
+                    .iter()
+                    .map(|rule| self.derive(rule, sums.as_ref())),
+            )
             .collect();
         if !incomplete.is_empty() {
             f.add(
@@ -689,6 +862,101 @@ impl Rules {
             self.tag(tag, &derived, &mut f);
         }
         json!({"lines": lines, "nutrition": nutrition, "derived_tags": derived, "findings": f.0})
+    }
+
+    /// What one ingredient line says about a composition rule: whether it speaks for the tag,
+    /// or why that is unknown. Nothing is concluded from an unmatched or unclassified line.
+    fn judge(
+        &self,
+        rule: &CompositionRule,
+        ingredient: Option<&str>,
+    ) -> Result<bool, &'static str> {
+        let id = ingredient.ok_or("The ingredient is not matched with the catalogue")?;
+        let identity = self
+            .identities
+            .get(id)
+            .ok_or("The ingredient is not classified; its composition is unknown")?;
+        match rule {
+            CompositionRule::OriginsOnly {
+                origins,
+                without_slaughter_products,
+            } => {
+                if !origins.contains(&identity.origin) {
+                    Ok(false)
+                } else if *without_slaughter_products
+                    && identity.slaughter_products != Slaughter::None
+                {
+                    Err("A milk product commonly made with rennet, which may be of animal origin")
+                } else {
+                    Ok(true)
+                }
+            }
+            CompositionRule::OriginPresent { origins } => Ok(origins.contains(&identity.origin)),
+            CompositionRule::NoGlutenCereal => Ok(!identity.gluten_cereal),
+            CompositionRule::NoLactose => match identity.lactose {
+                Lactose::Contains => Ok(false),
+                Lactose::Unknown => {
+                    Err("The lactose content of this milk product depends on how it was made")
+                }
+                Lactose::None | Lactose::Free => Ok(true),
+            },
+        }
+    }
+
+    /// Applies one composition rule to the matched ingredients of all lines. A "contains" tag
+    /// is met by one line; every other tag needs all lines. Unknown lines never count for or
+    /// against a tag, they only keep it from being decided.
+    fn compose(&self, tag: &str, rule: &CompositionRule, ingredients: &[Option<&str>]) -> Value {
+        let judged: Vec<Result<bool, &str>> = ingredients
+            .iter()
+            .map(|ingredient| self.judge(rule, *ingredient))
+            .collect();
+        let any = matches!(rule, CompositionRule::OriginPresent { .. });
+        let unknown = judged.iter().any(Result::is_err);
+        let status = if any {
+            if judged.contains(&Ok(true)) {
+                "met"
+            } else if unknown {
+                "unknown"
+            } else {
+                "not_met"
+            }
+        } else if judged.contains(&Ok(false)) {
+            "not_met"
+        } else if unknown || judged.is_empty() {
+            "unknown"
+        } else {
+            "met"
+        };
+        // The lines that decide or block the outcome; the rest only agree with it.
+        let lines: Vec<Value> = judged
+            .iter()
+            .zip(ingredients)
+            .enumerate()
+            .filter_map(|(index, (outcome, ingredient))| {
+                let (status, reason) = match outcome {
+                    Ok(speaks_for) if *speaks_for == any => {
+                        (if any { "met" } else { "not_met" }, None)
+                    }
+                    Ok(_) => return None,
+                    Err(reason) => ("unknown", Some(*reason)),
+                };
+                Some(json!({
+                    "line": index + 1,
+                    "ingredient": ingredient,
+                    "status": status,
+                    "reason": reason,
+                }))
+            })
+            .collect();
+        json!({
+            "id": tag,
+            "class": self.tags.get(tag),
+            "rule": format!("{}/{tag}", self.tags_version),
+            "status": status,
+            "identity": self.composition_version,
+            "lines": lines,
+        })
     }
 
     /// Applies one tag rule to the exact sums. The tag is met when every condition is met and
@@ -928,6 +1196,7 @@ impl Rules {
             "catalogue": self.catalogue_version,
             "conversions": self.conversions_version,
             "tags": self.tags_version,
+            "composition": self.composition_version,
         });
         Some(report)
     }
@@ -1089,7 +1358,7 @@ mod tests {
         );
         // Nutrients the catalogue does not carry at all are not listed.
         assert_eq!(reading(&r, "unknown", "salt"), &Value::Null);
-        assert_eq!(r["versions"]["rules"], "interdata-rules-3");
+        assert_eq!(r["versions"]["rules"], "interdata-rules-4");
     }
 
     #[test]
@@ -1148,6 +1417,166 @@ mod tests {
             .unwrap()
     }
 
+    fn line(id: &str) -> Value {
+        json!({"ingredient_id": id, "amount": "100", "unit": "g"})
+    }
+
+    /// Outcome of the six composition tags, in vocabulary order.
+    fn composition(report: &Value) -> Vec<(&str, &str)> {
+        report["derived_tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["class"] == "composition")
+            .map(|d| (d["id"].as_str().unwrap(), d["status"].as_str().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn composition_tags_follow_the_identity_of_every_matched_ingredient() {
+        // Plants only.
+        let plants = recipe(
+            &json!([
+                line("red-lentils-dry"),
+                line("olive-oil"),
+                line("table-salt")
+            ]),
+            &json!(["vegan", "gluten-free"]),
+        );
+        assert_eq!(
+            composition(&plants),
+            [
+                ("vegan", "met"),
+                ("vegetarian", "met"),
+                ("fish", "not_met"),
+                ("beef", "not_met"),
+                ("lactose-free", "met"),
+                ("gluten-free", "met")
+            ]
+        );
+        assert_eq!(derived(&plants, "vegan")["lines"], json!([]));
+        assert_eq!(
+            derived(&plants, "vegan")["identity"],
+            "composition-identity-1"
+        );
+        assert_eq!(kinds(&plants), ["tag_confirmed", "tag_confirmed"]);
+
+        // Milk and a gluten cereal decide four tags; the deciding lines are named.
+        let dairy = recipe(
+            &json!([
+                line("wheat-flour-type-405"),
+                line("milk-3-5-pasteurised"),
+                line("egg-whole-raw")
+            ]),
+            &json!(["vegan", "vegetarian"]),
+        );
+        assert_eq!(
+            composition(&dairy),
+            [
+                ("vegan", "not_met"),
+                ("vegetarian", "met"),
+                ("fish", "not_met"),
+                ("beef", "not_met"),
+                ("lactose-free", "not_met"),
+                ("gluten-free", "not_met")
+            ]
+        );
+        assert_eq!(
+            derived(&dairy, "vegan")["lines"],
+            json!([
+                {"line": 2, "ingredient": "milk-3-5-pasteurised", "status": "not_met", "reason": null},
+                {"line": 3, "ingredient": "egg-whole-raw", "status": "not_met", "reason": null}
+            ])
+        );
+        assert_eq!(derived(&dairy, "gluten-free")["lines"][0]["line"], 1);
+        assert_eq!(kinds(&dairy), ["tag_contradicted", "tag_confirmed"]);
+
+        // Meat is neither; lactose-free milk is a milk product without lactose.
+        let chicken = recipe(
+            &json!([
+                line("chicken-breast-fillet-raw"),
+                line("milk-3-5-lactose-free-uht")
+            ]),
+            &json!([]),
+        );
+        assert_eq!(
+            composition(&chicken)[..2],
+            [("vegan", "not_met"), ("vegetarian", "not_met")]
+        );
+        assert_eq!(derived(&chicken, "lactose-free")["status"], "met");
+    }
+
+    #[test]
+    fn composition_tags_stay_unknown_instead_of_being_guessed() {
+        let unknown = |report: &Value, tag: &str| {
+            let tag = derived(report, tag);
+            assert_eq!(tag["status"], "unknown", "{tag}");
+            tag["lines"][0]["reason"].as_str().unwrap().to_owned()
+        };
+        // A line that is not matched says nothing, although every other line is a plant.
+        let unmatched = recipe(
+            &json!([line("olive-oil"), {"text": "1 Prise Zauberpulver"}]),
+            &json!(["vegan"]),
+        );
+        for (_, status) in composition(&unmatched) {
+            assert_eq!(status, "unknown");
+        }
+        assert!(unknown(&unmatched, "vegan").contains("not matched"));
+        assert!(kinds(&unmatched).contains(&"declared_tag_unconfirmed"));
+
+        // A product the identity file leaves unclassified is unknown, never free of anything.
+        let product = recipe(&json!([line("margarine-full-fat-fortified")]), &json!([]));
+        assert!(unknown(&product, "gluten-free").contains("not classified"));
+        assert!(unknown(&product, "vegan").contains("not classified"));
+
+        // Cheese is not vegan for certain, but rennet and lactose are open.
+        let cheese = recipe(&json!([line("gouda-48-fat-dry-matter")]), &json!([]));
+        assert_eq!(derived(&cheese, "vegan")["status"], "not_met");
+        assert!(unknown(&cheese, "vegetarian").contains("rennet"));
+        assert!(unknown(&cheese, "lactose-free").contains("lactose"));
+        assert_eq!(derived(&cheese, "gluten-free")["status"], "met");
+
+        // One known contradiction decides although another line is unknown.
+        let mixed = recipe(
+            &json!([line("wheat-flour-type-405"), {"text": "1 Prise Zauberpulver"}]),
+            &json!([]),
+        );
+        assert_eq!(derived(&mixed, "gluten-free")["status"], "not_met");
+        assert_eq!(derived(&mixed, "vegan")["status"], "unknown");
+        // Oats count as a cereal containing gluten.
+        let oats = recipe(&json!([line("oat-flakes")]), &json!([]));
+        assert_eq!(derived(&oats, "gluten-free")["status"], "not_met");
+    }
+
+    #[test]
+    fn every_catalogue_ingredient_is_classified_or_explicitly_left_open() {
+        let catalogue: Value =
+            serde_json::from_str(include_str!("../../data/catalogue.json")).unwrap();
+        let file: Value =
+            serde_json::from_str(include_str!("../../data/composition.json")).unwrap();
+        let listed = |key: &str| -> BTreeSet<String> {
+            file[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["ingredient_id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let (classified, open) = (listed("entries"), listed("unclassified"));
+        assert!(classified.is_disjoint(&open));
+        let all: BTreeSet<String> = catalogue["ingredients"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            classified.union(&open).cloned().collect::<BTreeSet<_>>(),
+            all
+        );
+        assert_eq!(file["catalogue_version"], catalogue["version"]);
+    }
+
     /// Status and value of each condition of a derived tag, in vocabulary order.
     fn conditions(report: &Value, tag: &str) -> Vec<(String, String)> {
         derived(report, tag)["conditions"]
@@ -1201,7 +1630,7 @@ mod tests {
         );
         assert_eq!(
             derived(&lentils, "low-carb")["rule"],
-            "interdata-tags-2/low-carb"
+            "interdata-tags-3/low-carb"
         );
         assert_eq!(kinds(&lentils), ["tag_contradicted", "tag_confirmed"]);
         assert_eq!(lentils["settled"], false);
@@ -1320,18 +1749,22 @@ mod tests {
     #[test]
     fn tags_are_compared_with_the_vocabulary_by_class() {
         let r = recipe(
-            &json!([{"text": "100 g Olivenöl"}]),
+            &json!([{"text": "100 g Olivenöl"}, {"text": "1 Prise Zauberpulver"}]),
             &json!(["vegan", "fatty-liver", "keto"]),
         );
+        // One line is not matched, so "vegan" cannot be derived and stays unconfirmed.
         assert_eq!(
             kinds(&r),
             [
+                "ingredient_unmatched",
+                "nutrition_incomplete",
                 "declared_tag_unconfirmed",
                 "condition_tag_unverified",
                 "unknown_tag"
             ]
         );
-        assert_eq!(r["findings"][1]["open"], false);
+        assert_eq!(r["findings"][2]["open"], true);
+        assert_eq!(r["findings"][3]["open"], false);
         assert_eq!(r["settled"], false);
     }
 

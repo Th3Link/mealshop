@@ -1,0 +1,2454 @@
+{
+  "version": "composition-identity-1",
+  "catalogue_version": "mealshop-kitchen-2026-11-07",
+  "reviewed_on": "2026-11-29",
+  "statement": "What each catalogue ingredient is, by the identity of its source record: where it comes from, whether it is or is made of a cereal containing gluten, whether it contains lactose, and whether it may contain products of slaughter. A classification by food identity made by Mealshop; it is not a product declaration and not a laboratory result.",
+  "limits": "Covers the ingredient named by the record only. Not covered: other ingredients of a product on the shelf, additives, flavourings, processing aids such as fining agents or filter media, traces and cross-contact. An ingredient that is not classified here is unknown, never free of anything.",
+  "fields": {
+    "origin": {
+      "plant": "A plant or a product made only of plants.",
+      "fungus": "Yeast or another fungus.",
+      "other_non_animal": "Water, a mineral or a substance not obtained from animals.",
+      "milk": "Milk or a product made of milk.",
+      "egg": "Egg or a part of it.",
+      "poultry": "Meat of poultry.",
+      "beef": "Meat of cattle.",
+      "fish": "Fish."
+    },
+    "gluten_cereal": "True when the ingredient is, or is made of, a cereal containing gluten as listed in Regulation (EU) No 1169/2011, Annex II, point 1: wheat, rye, barley, oats, spelt, kamut or their hybridised strains.",
+    "lactose": {
+      "none": "Not a milk product.",
+      "contains": "Milk, cream, soured milk, yogurt, quark, skyr, whey or milk powder; lactose is part of it.",
+      "free": "The source record names the product as lactose-free.",
+      "unknown": "A milk product whose lactose content depends on how it was made (butter, cheese, protein powders)."
+    },
+    "slaughter_products": {
+      "none": "None by identity.",
+      "contains": "Meat.",
+      "unknown": "A milk product commonly made with rennet, which may come from calves."
+    }
+  },
+  "sources": [
+    {
+      "name": "Regulation (EU) No 1169/2011, Annex II (substances or products causing allergies or intolerances)",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011R1169",
+      "version": "Official Journal L 304, 22.11.2011",
+      "retrieved_on": "2026-11-29",
+      "used_for": "gluten_cereal"
+    },
+    {
+      "name": "Source record of each ingredient (data/catalogue.json)",
+      "url": "data/catalogue.json",
+      "used_for": "identity of the ingredient"
+    }
+  ],
+  "entries": [
+    {
+      "ingredient_id": "oats",
+      "source_record_id": "169705",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chia",
+      "source_record_id": "170554",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "psyllium-husks",
+      "source_record_id": "identity-psyllium-husks",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-grain-raw",
+      "source_record_id": "C111000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-grain-raw",
+      "source_record_id": "C121000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-grain-raw",
+      "source_record_id": "C236000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-wholemeal-flour",
+      "source_record_id": "C211000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-flour-type-812",
+      "source_record_id": "C213100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-flour-type-1050",
+      "source_record_id": "C213200",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-flour-type-1600",
+      "source_record_id": "C213500",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-flour-type-405",
+      "source_record_id": "C214100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "wheat-flour-type-550",
+      "source_record_id": "C214200",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-wholemeal-flour",
+      "source_record_id": "C221000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-flour-type-815",
+      "source_record_id": "C223100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-flour-type-997",
+      "source_record_id": "C223200",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-flour-type-1150",
+      "source_record_id": "C223300",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-flour-type-1370",
+      "source_record_id": "C223400",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-flour-type-1740",
+      "source_record_id": "C223600",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-wholemeal-flour",
+      "source_record_id": "C235000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-flour-type-630",
+      "source_record_id": "C234000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-flour-type-812",
+      "source_record_id": "C234100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-flour-type-1050",
+      "source_record_id": "C234200",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "durum-wholemeal-flour",
+      "source_record_id": "C219000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "einkorn-wholemeal-flour",
+      "source_record_id": "C241000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "emmer-wholemeal-flour",
+      "source_record_id": "C240000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "oat-flour",
+      "source_record_id": "C233000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "oat-flakes",
+      "source_record_id": "C133000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "barley-flour",
+      "source_record_id": "C243000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "maize-flour",
+      "source_record_id": "C443000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-flour",
+      "source_record_id": "C453000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "buckwheat-wholemeal-flour",
+      "source_record_id": "C421000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "buckwheat-flour",
+      "source_record_id": "C424000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "millet-flour",
+      "source_record_id": "C433000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chickpea-flour",
+      "source_record_id": "H720400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pea-flour",
+      "source_record_id": "H710400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lentil-flour",
+      "source_record_id": "H730400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lupin-flour",
+      "source_record_id": "H731400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soy-flour-full-fat",
+      "source_record_id": "H764400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "durum-semolina",
+      "source_record_id": "C219300",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "durum-wholemeal-semolina",
+      "source_record_id": "C219100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soft-wheat-semolina",
+      "source_record_id": "C218000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rye-semolina",
+      "source_record_id": "C126000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spelt-semolina",
+      "source_record_id": "C238000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "maize-semolina",
+      "source_record_id": "C346000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-semolina",
+      "source_record_id": "C356000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-white-dry",
+      "source_record_id": "C352000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-brown-dry",
+      "source_record_id": "C351000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-parboiled-dry",
+      "source_record_id": "C359000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-white-cooked",
+      "source_record_id": "C352032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-brown-cooked",
+      "source_record_id": "C351032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "bulgur-dry",
+      "source_record_id": "C119100",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "couscous-dry",
+      "source_record_id": "C119200",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "bulgur-cooked",
+      "source_record_id": "C119132",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "couscous-cooked",
+      "source_record_id": "C119232",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "quinoa-white-dry",
+      "source_record_id": "C118000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "quinoa-tricolour-dry",
+      "source_record_id": "C118100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "quinoa-white-cooked",
+      "source_record_id": "C118032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-skimmed-pasteurised",
+      "source_record_id": "M111100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-1-5-pasteurised",
+      "source_record_id": "M111200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-3-5-pasteurised",
+      "source_record_id": "M111300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-skimmed-uht",
+      "source_record_id": "M113100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-1-5-uht",
+      "source_record_id": "M113200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-3-5-uht",
+      "source_record_id": "M113300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-skimmed-lactose-free-pasteurised",
+      "source_record_id": "M114100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-1-5-lactose-free-pasteurised",
+      "source_record_id": "M114200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-3-5-lactose-free-pasteurised",
+      "source_record_id": "M114300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-skimmed-lactose-free-uht",
+      "source_record_id": "M1A3100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-1-5-lactose-free-uht",
+      "source_record_id": "M1A5200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "milk-3-5-lactose-free-uht",
+      "source_record_id": "M1A7300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "quark-low-fat",
+      "source_record_id": "M713100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "quark-10-fat-dry-matter",
+      "source_record_id": "M713200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "quark-20-fat-dry-matter",
+      "source_record_id": "M713300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "quark-40-fat-dry-matter",
+      "source_record_id": "M713500",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "quark-50-fat-dry-matter",
+      "source_record_id": "M713700",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "skyr-plain",
+      "source_record_id": "M710100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "whipping-cream-30",
+      "source_record_id": "M173800",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "whipping-cream-36",
+      "source_record_id": "M173900",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sour-cream-10",
+      "source_record_id": "M172500",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sour-cream-20",
+      "source_record_id": "M172700",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "creme-fraiche-30",
+      "source_record_id": "M176800",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "creme-fraiche-40",
+      "source_record_id": "M172900",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "buttermilk",
+      "source_record_id": "M150000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "yogurt-skimmed-plain",
+      "source_record_id": "M141100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "yogurt-low-fat-plain",
+      "source_record_id": "M141200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "yogurt-whole-milk-plain",
+      "source_record_id": "M141300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "yogurt-whole-milk-lactose-free",
+      "source_record_id": "M1E3300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "yogurt-low-fat-lactose-free",
+      "source_record_id": "M1B2200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "free",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "whole-milk-powder",
+      "source_record_id": "M882000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sweet-whey-powder",
+      "source_record_id": "M887000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "oat-drink-unsweetened",
+      "source_record_id": "C660000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "almond-drink-unsweetened",
+      "source_record_id": "H800000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soy-drink-unsweetened",
+      "source_record_id": "H841100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-drink-unsweetened",
+      "source_record_id": "C650000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "coconut-milk",
+      "source_record_id": "H154000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "gouda-48-fat-dry-matter",
+      "source_record_id": "M402600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "gouda-30-fat-dry-matter",
+      "source_record_id": "M402400",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "gouda-40-fat-dry-matter",
+      "source_record_id": "M402500",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "edam-30-fat-dry-matter",
+      "source_record_id": "M401400",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "edam-45-fat-dry-matter",
+      "source_record_id": "M401600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "emmental-45-fat-dry-matter",
+      "source_record_id": "M304600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "mountain-cheese-45-fat-dry-matter",
+      "source_record_id": "M302600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "mountain-cheese-50-fat-dry-matter",
+      "source_record_id": "M302700",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cheddar-45-fat-dry-matter",
+      "source_record_id": "M303600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cheddar-50-fat-dry-matter",
+      "source_record_id": "M303700",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "parmesan-30-fat-dry-matter",
+      "source_record_id": "M306400",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "feta-45-fat-dry-matter",
+      "source_record_id": "M012200",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "mozzarella-45-fat-dry-matter",
+      "source_record_id": "M032100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "mozzarella-20-fat-dry-matter",
+      "source_record_id": "M0A1000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "brie-45-fat-dry-matter",
+      "source_record_id": "M601600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "brie-60-fat-dry-matter",
+      "source_record_id": "M601800",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "camembert-45-fat-dry-matter",
+      "source_record_id": "M602600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "camembert-60-fat-dry-matter",
+      "source_record_id": "M602800",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "gorgonzola-48-fat-dry-matter",
+      "source_record_id": "M5B1600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "halloumi",
+      "source_record_id": "M524500",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "ricotta-45-fat-dry-matter",
+      "source_record_id": "M741600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cottage-cheese-low-fat",
+      "source_record_id": "M711100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cottage-cheese-20-fat-dry-matter",
+      "source_record_id": "M711300",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "sour-milk-cheese-low-fat",
+      "source_record_id": "M730100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cream-cheese-low-fat",
+      "source_record_id": "M820100",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cream-cheese-40-fat-dry-matter",
+      "source_record_id": "M820500",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cream-cheese-45-fat-dry-matter",
+      "source_record_id": "M820600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cream-cheese-50-fat-dry-matter",
+      "source_record_id": "M710700",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "cream-cheese-60-fat-dry-matter",
+      "source_record_id": "M710800",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "goat-cream-cheese-45-fat-dry-matter",
+      "source_record_id": "M7A1600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "sheep-cream-cheese-45-fat-dry-matter",
+      "source_record_id": "M7B1600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "butter-cheese-45-fat-dry-matter",
+      "source_record_id": "M501600",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "tofu",
+      "source_record_id": "H861000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "seitan",
+      "source_record_id": "C558000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soy-protein-isolate",
+      "source_record_id": "H011000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lentils-dry",
+      "source_record_id": "H725100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "red-lentils-dry",
+      "source_record_id": "H730000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lentils-cooked",
+      "source_record_id": "H730132",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "red-lentils-cooked",
+      "source_record_id": "H730032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peas-green-raw",
+      "source_record_id": "G760100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peas-green-frozen",
+      "source_record_id": "G760200",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peas-green-cooked",
+      "source_record_id": "G760132",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peas-mature-dry",
+      "source_record_id": "G760400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peas-mature-cooked",
+      "source_record_id": "G760432",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "edamame-raw",
+      "source_record_id": "G750100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soybeans-dry",
+      "source_record_id": "G750400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "soybeans-cooked",
+      "source_record_id": "G750432",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chickpeas-dry",
+      "source_record_id": "G770400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chickpeas-cooked",
+      "source_record_id": "G770432",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "green-beans-raw",
+      "source_record_id": "G710100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "green-beans-frozen",
+      "source_record_id": "G710200",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "green-beans-cooked",
+      "source_record_id": "G710132",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pepper-green-raw",
+      "source_record_id": "G541100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pepper-red-raw",
+      "source_record_id": "G543100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pepper-yellow-raw",
+      "source_record_id": "G542100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "zucchini-raw",
+      "source_record_id": "G582100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spring-onion-raw",
+      "source_record_id": "G482100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tomato-raw",
+      "source_record_id": "G561100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cucumber-raw",
+      "source_record_id": "G520100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "onion-raw",
+      "source_record_id": "G480100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "shallot-raw",
+      "source_record_id": "G485100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "garlic-raw",
+      "source_record_id": "G490100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tomato-passata",
+      "source_record_id": "R161200",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tomatoes-peeled-canned",
+      "source_record_id": "G568900",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tomato-paste",
+      "source_record_id": "R160000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-peeled-raw",
+      "source_record_id": "K110100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-unpeeled-raw",
+      "source_record_id": "K120100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-peeled-cooked",
+      "source_record_id": "K110132",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-unpeeled-cooked",
+      "source_record_id": "K120134",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-unpeeled-baked",
+      "source_record_id": "K120164",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "beetroot-raw",
+      "source_record_id": "G613100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "beetroot-cooked",
+      "source_record_id": "G613132",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spinach-raw",
+      "source_record_id": "G211100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "broccoli-raw",
+      "source_record_id": "G312100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "aubergine-raw",
+      "source_record_id": "G510100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "carrot-raw",
+      "source_record_id": "G620100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sugar-snap-peas-raw",
+      "source_record_id": "G761100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "drinking-water",
+      "source_record_id": "N110000",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cocoa-powder-partly-defatted",
+      "source_record_id": "S711000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cocoa-powder-strongly-defatted",
+      "source_record_id": "S713000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sugar-white",
+      "source_record_id": "S111000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sugar-brown",
+      "source_record_id": "S112000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "xylitol-powder",
+      "source_record_id": "S163000",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "butter-mildly-soured",
+      "source_record_id": "Q611000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "butter-sweet-cream",
+      "source_record_id": "Q630000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "butter-sour-cream",
+      "source_record_id": "Q620000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "butter-salted",
+      "source_record_id": "Q6A4000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "clarified-butter",
+      "source_record_id": "Q683000",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "olive-oil",
+      "source_record_id": "Q120000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rapeseed-oil",
+      "source_record_id": "Q180000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sunflower-oil",
+      "source_record_id": "Q320000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "coconut-oil",
+      "source_record_id": "Q550000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sesame-oil",
+      "source_record_id": "Q230000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "potato-starch",
+      "source_record_id": "K230000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-starch",
+      "source_record_id": "C456000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "table-salt",
+      "source_record_id": "R111000",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "table-salt-iodised",
+      "source_record_id": "R114000",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "apple-cider-vinegar",
+      "source_record_id": "R123100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spirit-vinegar",
+      "source_record_id": "R122000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "balsamic-vinegar",
+      "source_record_id": "R125000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "nutritional-yeast-flakes",
+      "source_record_id": "K762400",
+      "origin": "fungus",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "flaxseed",
+      "source_record_id": "H410100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sesame-seed",
+      "source_record_id": "H420100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sunflower-seed",
+      "source_record_id": "H430100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pumpkin-seed",
+      "source_record_id": "H310100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "almonds",
+      "source_record_id": "H210100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "almonds-blanched",
+      "source_record_id": "H210200",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "almond-butter",
+      "source_record_id": "H212800",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "walnuts",
+      "source_record_id": "H120100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "hazelnuts",
+      "source_record_id": "H130100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cashews",
+      "source_record_id": "H170100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peanuts-roasted",
+      "source_record_id": "H110600",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peanut-butter-pure",
+      "source_record_id": "H110800",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "coconut-desiccated",
+      "source_record_id": "H150400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "egg-whole-raw",
+      "source_record_id": "E111100",
+      "origin": "egg",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "egg-yolk-raw",
+      "source_record_id": "E112100",
+      "origin": "egg",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "egg-white-raw",
+      "source_record_id": "E113100",
+      "origin": "egg",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "egg-whole-boiled",
+      "source_record_id": "E111132",
+      "origin": "egg",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "egg-white-dried",
+      "source_record_id": "E113400",
+      "origin": "egg",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chicken-breast-fillet-raw",
+      "source_record_id": "V416100",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-meat-skinless-raw",
+      "source_record_id": "V413000",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-thigh-with-skin-raw",
+      "source_record_id": "V4A5100",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-drumstick-with-skin-raw",
+      "source_record_id": "V4B5100",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-wings-with-skin-raw",
+      "source_record_id": "V417100",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-breast-fillet-roasted",
+      "source_record_id": "V416162",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "chicken-breast-fillet-boiled",
+      "source_record_id": "V416132",
+      "origin": "poultry",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "contains"
+    },
+    {
+      "ingredient_id": "pasta-egg-free-dry",
+      "source_record_id": "E401000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pasta-wholemeal-egg-free-dry",
+      "source_record_id": "E510000",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pasta-gluten-free-egg-free-dry",
+      "source_record_id": "E612000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pasta-egg-free-cooked",
+      "source_record_id": "E401032",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pasta-wholemeal-egg-free-cooked",
+      "source_record_id": "E500032",
+      "origin": "plant",
+      "gluten_cereal": true,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "pasta-gluten-free-egg-free-cooked",
+      "source_record_id": "E612032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-noodles-dry",
+      "source_record_id": "C559000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rice-noodles-cooked",
+      "source_record_id": "C559032",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "mung-bean-starch-glass-noodles-dry",
+      "source_record_id": "H030400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "basil-fresh",
+      "source_record_id": "G061000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "basil-dried",
+      "source_record_id": "R231000",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "parsley-fresh",
+      "source_record_id": "G250100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "parsley-dried",
+      "source_record_id": "G250400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chives-fresh",
+      "source_record_id": "G081100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chives-dried",
+      "source_record_id": "G081400",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "apple-raw",
+      "source_record_id": "F110100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "banana-raw",
+      "source_record_id": "F503100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lemon-raw",
+      "source_record_id": "F601100",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "coriander-leaf-fresh",
+      "source_record_id": "169997",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "dill-fresh",
+      "source_record_id": "172233",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "thyme-fresh",
+      "source_record_id": "173470",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rosemary-fresh",
+      "source_record_id": "173473",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "peppermint-fresh",
+      "source_record_id": "173474",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "spearmint-fresh",
+      "source_record_id": "173475",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "bay-leaf-dried",
+      "source_record_id": "170917",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "caraway-seed",
+      "source_record_id": "170918",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "coriander-seed",
+      "source_record_id": "170922",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cumin-seed",
+      "source_record_id": "170923",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "marjoram-dried",
+      "source_record_id": "170928",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sage-ground",
+      "source_record_id": "170935",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "savory-ground",
+      "source_record_id": "170936",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tarragon-dried",
+      "source_record_id": "170937",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "thyme-dried",
+      "source_record_id": "170938",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "chervil-dried",
+      "source_record_id": "171318",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "dill-dried",
+      "source_record_id": "171322",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "oregano-dried",
+      "source_record_id": "171328",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "rosemary-dried",
+      "source_record_id": "171333",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cinnamon-ground",
+      "source_record_id": "171320",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "nutmeg-ground",
+      "source_record_id": "171326",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "paprika-ground",
+      "source_record_id": "171329",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "black-pepper",
+      "source_record_id": "170931",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "cayenne-pepper",
+      "source_record_id": "170932",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "turmeric-ground",
+      "source_record_id": "172231",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "whey-protein-powder-usda-reference",
+      "source_record_id": "173180",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "whey-protein-isolate-usda-reference",
+      "source_record_id": "173177",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "unknown",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "soy-protein-concentrate-alcohol-extracted",
+      "source_record_id": "172447",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tofu-firm-calcium-magnesium",
+      "source_record_id": "172448",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tofu-soft-calcium-magnesium",
+      "source_record_id": "172449",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tofu-extra-firm-nigari",
+      "source_record_id": "174290",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "erythritol",
+      "source_record_id": "erythritol",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "quark-double-cream-unspecified",
+      "source_record_id": "quark-double-cream-unspecified",
+      "origin": "milk",
+      "gluten_cereal": false,
+      "lactose": "contains",
+      "slaughter_products": "unknown"
+    },
+    {
+      "ingredient_id": "tomatoes-chopped-canned-unspecified",
+      "source_record_id": "tomatoes-chopped-canned-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "tofu-silken-unspecified",
+      "source_record_id": "tofu-silken-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "parsley-root-unspecified",
+      "source_record_id": "parsley-root-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "lovage-fresh-unspecified",
+      "source_record_id": "lovage-fresh-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "oregano-fresh-unspecified",
+      "source_record_id": "oregano-fresh-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "sage-fresh-unspecified",
+      "source_record_id": "sage-fresh-unspecified",
+      "origin": "plant",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "baking-soda",
+      "source_record_id": "175040",
+      "origin": "other_non_animal",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "bakers-yeast-fresh",
+      "source_record_id": "175042",
+      "origin": "fungus",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    },
+    {
+      "ingredient_id": "bakers-yeast-active-dry",
+      "source_record_id": "175043",
+      "origin": "fungus",
+      "gluten_cereal": false,
+      "lactose": "none",
+      "slaughter_products": "none"
+    }
+  ],
+  "unclassified": [
+    {
+      "ingredient_id": "oat-drink-unsweetened-fortified",
+      "source_record_id": "C660200",
+      "reason": "Fortified; the origin of the added vitamins is not stated."
+    },
+    {
+      "ingredient_id": "oat-drink-sweetened-flavoured-fortified",
+      "source_record_id": "C660500",
+      "reason": "Fortified and flavoured; the origin of the additions is not stated."
+    },
+    {
+      "ingredient_id": "almond-drink-unsweetened-fortified",
+      "source_record_id": "H800100",
+      "reason": "Fortified; the origin of the added vitamins is not stated."
+    },
+    {
+      "ingredient_id": "almond-drink-sweetened-flavoured-fortified",
+      "source_record_id": "H800400",
+      "reason": "Fortified and flavoured; the origin of the additions is not stated."
+    },
+    {
+      "ingredient_id": "soy-drink-unsweetened-fortified",
+      "source_record_id": "H841400",
+      "reason": "Fortified; the origin of the added vitamins is not stated."
+    },
+    {
+      "ingredient_id": "soy-drink-sweetened-flavoured",
+      "source_record_id": "H842400",
+      "reason": "Flavoured; the origin of the additions is not stated."
+    },
+    {
+      "ingredient_id": "rice-drink-unsweetened-fortified",
+      "source_record_id": "C650200",
+      "reason": "Fortified; the origin of the added vitamins is not stated."
+    },
+    {
+      "ingredient_id": "margarine-full-fat-fortified",
+      "source_record_id": "Q400000",
+      "reason": "A compound, fortified product; fats, milk parts and vitamins of unstated origin."
+    },
+    {
+      "ingredient_id": "margarine-half-fat-fortified",
+      "source_record_id": "Q440000",
+      "reason": "A compound, fortified product; fats, milk parts and vitamins of unstated origin."
+    },
+    {
+      "ingredient_id": "margarine-three-quarter-fat-fortified",
+      "source_record_id": "Q4A1000",
+      "reason": "A compound, fortified product; fats, milk parts and vitamins of unstated origin."
+    },
+    {
+      "ingredient_id": "sunflower-margarine-full-fat",
+      "source_record_id": "Q4A4000",
+      "reason": "A compound product; further ingredients of unstated origin."
+    },
+    {
+      "ingredient_id": "baking-powder",
+      "source_record_id": "R421100",
+      "reason": "A mixture whose carrier starch is not stated; it may be wheat starch."
+    },
+    {
+      "ingredient_id": "peanut-butter-spread",
+      "source_record_id": "H880200",
+      "reason": "A spread with further ingredients that the record does not list."
+    },
+    {
+      "ingredient_id": "pasta-durum-wheat-unspecified",
+      "source_record_id": "pasta-durum-wheat-unspecified",
+      "reason": "The record does not say whether the pasta contains egg."
+    },
+    {
+      "ingredient_id": "pasta-lentil-dry-unspecified",
+      "source_record_id": "pasta-lentil-dry-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "pasta-chickpea-dry-unspecified",
+      "source_record_id": "pasta-chickpea-dry-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "pasta-pea-dry-unspecified",
+      "source_record_id": "pasta-pea-dry-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "pasta-spelt-dry-unspecified",
+      "source_record_id": "pasta-spelt-dry-unspecified",
+      "reason": "The record does not say whether the pasta contains egg."
+    },
+    {
+      "ingredient_id": "pasta-wholemeal-spelt-dry-unspecified",
+      "source_record_id": "pasta-wholemeal-spelt-dry-unspecified",
+      "reason": "The record does not say whether the pasta contains egg."
+    },
+    {
+      "ingredient_id": "pasta-rice-maize-dry-unspecified",
+      "source_record_id": "pasta-rice-maize-dry-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "rice-paper-unspecified",
+      "source_record_id": "rice-paper-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "pea-protein-isolate-unspecified",
+      "source_record_id": "pea-protein-isolate-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "pea-protein-concentrate-unspecified",
+      "source_record_id": "pea-protein-concentrate-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "whey-protein-concentrate-unspecified",
+      "source_record_id": "whey-protein-concentrate-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "whey-protein-isolate-unspecified",
+      "source_record_id": "whey-protein-isolate-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "casein-protein-unspecified",
+      "source_record_id": "casein-protein-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "rice-protein-unspecified",
+      "source_record_id": "rice-protein-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "hemp-protein-unspecified",
+      "source_record_id": "hemp-protein-unspecified",
+      "reason": "A product with unstated additions."
+    },
+    {
+      "ingredient_id": "vegan-protein-blend-unspecified",
+      "source_record_id": "vegan-protein-blend-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "protein-pudding-unspecified",
+      "source_record_id": "protein-pudding-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "protein-yogurt-unspecified",
+      "source_record_id": "protein-yogurt-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "protein-bar-unspecified",
+      "source_record_id": "protein-bar-unspecified",
+      "reason": "A product with unstated ingredients."
+    },
+    {
+      "ingredient_id": "tofu-smoked-unspecified",
+      "source_record_id": "tofu-smoked-unspecified",
+      "reason": "Smoked tofu is often seasoned, for example with soy sauce that contains wheat."
+    }
+  ]
+}

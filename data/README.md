@@ -102,6 +102,17 @@ The API `/api/conversions` exposes the list; the demo offers explicit selection 
 revisions retain the full evidence even if the reference list later changes. Unknown densities
 remain unknown. Cross-device preference synchronization is deferred at customer request.
 
+## Composition identity
+`composition.json` classifies each catalogue ingredient by the identity of its source record:
+`origin`, `gluten_cereal` (cereals of Regulation (EU) No 1169/2011, Annex II, point 1),
+`lactose` and `slaughter_products`. It is Mealshop curation for Interdata's composition tags
+(ADR 0049), not a product declaration and never an allergy clearance. Compound, fortified and
+unspecified products are listed under `unclassified` with a reason and stay unknown.
+Processing aids, additives, traces and cross-contact are not covered. Run
+`python3 scripts/verify_composition.py`: every catalogue ingredient must be in exactly one of
+the two lists, and no entry may contradict a positive allergen identity. The household server
+does not read this file.
+
 ## Positive allergen identity classifications
 `allergens.json` defines 14 stable group IDs and 106 explicitly selected positive food-identity
 classifications, tied to exact catalogue food records/forms. Groups and food examples are based

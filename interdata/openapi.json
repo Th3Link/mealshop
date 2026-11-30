@@ -4,7 +4,7 @@
     "title": "Mealshop Interdata API",
     "version": "0.1.0",
     "summary": "Buffered upload of recipes and ingredients for a shared Mealshop data set.",
-    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable without a secret under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it by the rules in `GET /v1/tags`, composition and condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.",
+    "description": "Intake, the first check stage, moderation and the published data set exist. Uploads are validated for shape and size and buffered unchanged with status `received`; a rule report can be read per submission; a moderator accepts, rejects or returns each submission once. An accepted submission is published: readable under `/v1/recipes` and `/v1/ingredients` until a moderator withdraws it, without a secret unless the operator limits reading to token holders (`INTERDATA_READ_ACCESS=token`). An operator may also set one general access token that is accepted wherever the upload or the moderator secret is. Nutrition is calculated for recipes whose lines are all resolved; nutrition tags are derived from it, and composition tags from the identity of the matched ingredients, by the rules in `GET /v1/tags`; only condition tags are published as declared.\n\nReading the published data set needs no secret. Upload and report requests need the operator's upload secret as a bearer token; `/v1/moderation` requests need the separate moderator secret. Neither secret identifies anybody. Unknown JSON fields are rejected. Bodies are limited to 262144 bytes.\n\nReads of the published data set and the vocabulary share one ceiling per minute (`429 too_many_reads` with `Retry-After`). Cross-origin headers are sent only for the web origins the operator configured; tokens are sent in the `Authorization` header, never in cookies.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -23,6 +23,9 @@
   "security": [
     {
       "uploadSecret": []
+    },
+    {
+      "accessToken": []
     }
   ],
   "paths": {
@@ -283,7 +286,7 @@
                     },
                     "published": {
                       "type": "string",
-                      "description": "The public id while the submission is published."
+                      "description": "The public id of the item while the submission is published as one of its revisions."
                     },
                     "withdrawn_at": {
                       "type": "integer",
@@ -292,6 +295,10 @@
                     "withdrawal_reason": {
                       "type": "string",
                       "description": "Present once withdrawn."
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "description": "The revision number under that id."
                     }
                   }
                 }
@@ -379,9 +386,27 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ]
       }
     },
     "/v1/moderation/queue": {
@@ -391,6 +416,9 @@
         "security": [
           {
             "moderatorSecret": []
+          },
+          {
+            "accessToken": []
           }
         ],
         "parameters": [
@@ -498,6 +526,9 @@
         "security": [
           {
             "moderatorSecret": []
+          },
+          {
+            "accessToken": []
           }
         ],
         "parameters": [
@@ -562,6 +593,13 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "model_checks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ModelCheck"
+                      },
+                      "description": "Results of the model stages that ran, micro first."
                     }
                   }
                 }
@@ -598,6 +636,9 @@
         "security": [
           {
             "moderatorSecret": []
+          },
+          {
+            "accessToken": []
           }
         ],
         "parameters": [
@@ -682,7 +723,14 @@
                         "string",
                         "null"
                       ],
-                      "description": "The public id when this request published the submission."
+                      "description": "The public id of the item when this request published the submission: its own, or the item it revises."
+                    },
+                    "revision": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The revision number it was published as."
                     }
                   }
                 }
@@ -711,7 +759,14 @@
                         "string",
                         "null"
                       ],
-                      "description": "The public id when this request published the submission."
+                      "description": "The public id of the item when this request published the submission: its own, or the item it revises."
+                    },
+                    "revision": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The revision number it was published as."
                     }
                   }
                 }
@@ -729,7 +784,7 @@
             }
           },
           "409": {
-            "description": "`already_decided`: a different decision is stored.",
+            "description": "`already_decided`: a different decision is stored. `revision_target_not_published`: the accepted content names in `revises` an item that is not published.",
             "content": {
               "application/json": {
                 "schema": {
@@ -767,7 +822,21 @@
       "get": {
         "operationId": "listPublishedRecipes",
         "summary": "Published recipes, oldest first",
-        "security": [],
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ],
         "parameters": [
           {
             "name": "tag",
@@ -807,6 +876,17 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Words that must all occur in the title of the newest revision; case is ignored and a word may be part of a longer one. Once per request."
           }
         ],
         "responses": {
@@ -832,6 +912,12 @@
           },
           "500": {
             "$ref": "#/components/responses/StorageFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -840,7 +926,21 @@
       "get": {
         "operationId": "readPublishedRecipes",
         "summary": "One published item",
-        "security": [],
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -849,6 +949,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Read this revision instead of the newest one that is not withdrawn."
           }
         ],
         "responses": {
@@ -863,7 +973,7 @@
             }
           },
           "404": {
-            "description": "`not_found`.",
+            "description": "`not_found`: nothing is published under this id, or the item has no revision of that number.",
             "content": {
               "application/json": {
                 "schema": {
@@ -873,7 +983,7 @@
             }
           },
           "410": {
-            "description": "`withdrawn`: it was published and has been taken out.",
+            "description": "`withdrawn`: the item, or the revision asked for, was withdrawn.",
             "content": {
               "application/json": {
                 "schema": {
@@ -884,6 +994,15 @@
           },
           "500": {
             "$ref": "#/components/responses/StorageFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -892,7 +1011,21 @@
       "get": {
         "operationId": "listPublishedIngredients",
         "summary": "Published ingredients, oldest first",
-        "security": [],
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ],
         "parameters": [
           {
             "name": "tag",
@@ -932,6 +1065,17 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Words that must all occur in the title of the newest revision; case is ignored and a word may be part of a longer one. Once per request."
           }
         ],
         "responses": {
@@ -957,6 +1101,12 @@
           },
           "500": {
             "$ref": "#/components/responses/StorageFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -965,7 +1115,21 @@
       "get": {
         "operationId": "readPublishedIngredients",
         "summary": "One published item",
-        "security": [],
+        "security": [
+          {},
+          {
+            "readToken": []
+          },
+          {
+            "accessToken": []
+          },
+          {
+            "uploadSecret": []
+          },
+          {
+            "moderatorSecret": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -974,6 +1138,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Read this revision instead of the newest one that is not withdrawn."
           }
         ],
         "responses": {
@@ -988,7 +1162,7 @@
             }
           },
           "404": {
-            "description": "`not_found`.",
+            "description": "`not_found`: nothing is published under this id, or the item has no revision of that number.",
             "content": {
               "application/json": {
                 "schema": {
@@ -998,7 +1172,7 @@
             }
           },
           "410": {
-            "description": "`withdrawn`: it was published and has been taken out.",
+            "description": "`withdrawn`: the item, or the revision asked for, was withdrawn.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1009,6 +1183,15 @@
           },
           "500": {
             "$ref": "#/components/responses/StorageFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessTokenRequired"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyReads"
           }
         }
       }
@@ -1021,6 +1204,9 @@
         "security": [
           {
             "moderatorSecret": []
+          },
+          {
+            "accessToken": []
           }
         ],
         "parameters": [
@@ -1136,6 +1322,203 @@
           }
         }
       }
+    },
+    "/v1/moderation/submissions/{id}/model-checks": {
+      "post": {
+        "summary": "Ask a model about the lines the rules left open",
+        "description": "Runs one model stage for an undecided recipe submission and stores the result once. For `frontier` this request is the moderator's approval of that one call; the service never calls the frontier model otherwise. A stored result is returned without asking the model again.",
+        "security": [
+          {
+            "moderatorSecret": []
+          },
+          {
+            "accessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "reviewer"
+                ],
+                "properties": {
+                  "stage": {
+                    "enum": [
+                      "micro",
+                      "frontier"
+                    ]
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              },
+              "example": {
+                "stage": "frontier",
+                "reviewer": "Marc"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stage ran and its result is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCheck"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The stage had run before; the stored result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "404": {
+            "description": "`submission_not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`nothing_to_check`: no line is left for this stage. `already_decided`: the submission is decided.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/JsonRequired"
+          },
+          "422": {
+            "description": "`invalid_model_check`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`model_failed`: the endpoint could not be reached, refused or answered something unusable. Nothing was stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`model_not_configured`: the operator configured no model for this stage. `moderation_unavailable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/stats": {
+      "get": {
+        "operationId": "readStats",
+        "summary": "How many written recipe lines the rules leave open",
+        "description": "Counts over all recipe uploads, decided or not. Numbers only, no recipe text.",
+        "security": [
+          {
+            "moderatorSecret": []
+          },
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recipes",
+                    "recipes_with_open_lines",
+                    "lines",
+                    "open_lines",
+                    "unmatched_lines",
+                    "lines_without_amount"
+                  ],
+                  "properties": {
+                    "recipes": {
+                      "type": "integer"
+                    },
+                    "recipes_with_open_lines": {
+                      "type": "integer"
+                    },
+                    "lines": {
+                      "type": "integer",
+                      "description": "Written lines of all recipes."
+                    },
+                    "open_lines": {
+                      "type": "integer",
+                      "description": "unmatched_lines + lines_without_amount."
+                    },
+                    "unmatched_lines": {
+                      "type": "integer"
+                    },
+                    "lines_without_amount": {
+                      "type": "integer",
+                      "description": "Matched, but the amount could not be read."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ModeratorUnauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/StorageFailed"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1143,12 +1526,22 @@
       "uploadSecret": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The operator-configured upload secret (`INTERDATA_UPLOAD_SECRET`)."
+        "description": "The operator-configured upload secret (`INTERDATA_UPLOAD_SECRET`). Not set on a service that runs with the access token alone."
       },
       "moderatorSecret": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The operator-configured moderator secret (`INTERDATA_MODERATOR_SECRET`). Moderation answers `503 moderation_unavailable` while it is not set."
+        "description": "The operator-configured moderator secret (`INTERDATA_MODERATOR_SECRET`). Moderation answers `503 moderation_unavailable` while neither it nor the access token is set."
+      },
+      "accessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The operator-configured general access token (`INTERDATA_ACCESS_TOKEN`): accepted for uploading, moderating and reading. Meant for an operator who runs the service for themselves."
+      },
+      "readToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The operator-configured read token (`INTERDATA_READ_TOKEN`): reads the published data set and the tag vocabulary on a service whose reading needs a token, and nothing else."
       }
     },
     "parameters": {
@@ -1293,6 +1686,41 @@
       },
       "ModerationUnavailable": {
         "description": "`moderation_unavailable`: the operator has not set a moderator secret.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "AccessTokenRequired": {
+        "description": "Only when the operator limits reading to token holders: no or a wrong token. Code `access_token_required`.",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "const": "Bearer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyReads": {
+        "description": "`too_many_reads`: the ceiling for all readers of this minute is reached.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -1772,6 +2200,11 @@
               "$ref": "#/components/schemas/ImageLink"
             },
             "description": "Rejected with `image_links_unavailable` while the operator has not configured a CDN origin."
+          },
+          "revises": {
+            "type": "string",
+            "pattern": "^rec-[0-9a-f]{32}$",
+            "description": "The id of the published item this upload is meant to replace as its next revision. Whether that item is published is checked when a moderator accepts; it is not part of the published content."
           }
         }
       },
@@ -1912,6 +2345,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "revises": {
+            "type": "string",
+            "pattern": "^ing-[0-9a-f]{32}$",
+            "description": "The id of the published item this upload is meant to replace as its next revision. Whether that item is published is checked when a moderator accepts; it is not part of the published content."
           }
         }
       },
@@ -2071,6 +2509,21 @@
           },
           "open_findings": {
             "type": "integer"
+          },
+          "revises": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The published item this upload wants to revise."
+          },
+          "lines": {
+            "type": "integer",
+            "description": "Written ingredient lines of a recipe (lines that arrive structured are not counted)."
+          },
+          "open_lines": {
+            "type": "integer",
+            "description": "Written lines without a matched ingredient or without a readable amount: what a model stage could still help with."
           }
         }
       },
@@ -2082,7 +2535,8 @@
           "published_at",
           "title",
           "language",
-          "tags"
+          "tags",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2091,11 +2545,12 @@
           },
           "revision": {
             "type": "integer",
-            "description": "Always 1; later revisions are not built yet."
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "title": {
             "type": "string",
@@ -2113,6 +2568,10 @@
               "type": "string"
             },
             "description": "Declared tags that are in the vocabulary."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },
@@ -2161,7 +2620,7 @@
               "declared",
               "derived"
             ],
-            "description": "`derived`: calculated by the rule named in `rule`; its statement, limits and source are in `GET /v1/tags` and must be shown with the tag. Nutrition tags are only ever derived. `declared`: stated by the contributor or moderator, not derived and not verified. A condition tag is an unverified suitability hint, not a medical statement; a \"free from\" tag is never an allergy clearance. Treat unknown values as unverified."
+            "description": "`derived`: decided by the rule named in `rule`; its statement, limits and legal comparison are in `GET /v1/tags` and must be shown with the tag. Nutrition and composition tags are only ever derived. `declared`: stated by the contributor or moderator, not derived and not verified; only condition tags, which are unverified suitability hints, not medical statements. A \"free from\" tag is never an allergy clearance."
           },
           "rule": {
             "type": "string",
@@ -2179,7 +2638,9 @@
           "tags",
           "checks",
           "content",
-          "license"
+          "license",
+          "latest_revision",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2192,11 +2653,13 @@
             ]
           },
           "revision": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "tags": {
             "type": "array",
@@ -2214,6 +2677,14 @@
           },
           "license": {
             "const": "CC0-1.0"
+          },
+          "latest_revision": {
+            "type": "integer",
+            "description": "Number of the newest revision that is not withdrawn."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },
@@ -2226,7 +2697,9 @@
           "published_at",
           "tags",
           "checks",
-          "content"
+          "content",
+          "latest_revision",
+          "revised_at"
         ],
         "properties": {
           "id": {
@@ -2239,11 +2712,13 @@
             ]
           },
           "revision": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of the revision shown: 1 for the first acceptance, counting up with every accepted correction. Numbers never move, also not when a revision is withdrawn."
           },
           "published_at": {
             "type": "integer",
-            "description": "Unix time in seconds."
+            "description": "Unix seconds at which the item was first published."
           },
           "tags": {
             "type": "array",
@@ -2258,6 +2733,14 @@
           "content": {
             "$ref": "#/components/schemas/Ingredient",
             "description": "The accepted version in the upload shape."
+          },
+          "latest_revision": {
+            "type": "integer",
+            "description": "Number of the newest revision that is not withdrawn."
+          },
+          "revised_at": {
+            "type": "integer",
+            "description": "Unix seconds at which the revision shown was accepted."
           }
         }
       },
@@ -2391,10 +2874,9 @@
       },
       "TagRule": {
         "type": "object",
-        "description": "How a nutrition tag is calculated: every condition must hold. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
+        "description": "How a derived tag is decided. A nutrition tag has `conditions`, all of which must hold; a composition tag has `composition`. These are Mealshop's own classification rules, not legal definitions. A client that shows the tag must show `statement`, `limits` and `legal_definition` (or that the law has none).",
         "required": [
           "authority",
-          "conditions",
           "statement",
           "limits",
           "legal_definition",
@@ -2504,6 +2986,33 @@
                 }
               }
             }
+          },
+          "composition": {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "description": "Composition tags: what is checked on the identity of every matched ingredient.",
+            "properties": {
+              "check": {
+                "enum": [
+                  "origins_only",
+                  "origin_present",
+                  "no_gluten_cereal",
+                  "no_lactose"
+                ],
+                "description": "`origins_only`: every ingredient has one of `origins`. `origin_present`: at least one has. `no_gluten_cereal`, `no_lactose`: none is or contains it."
+              },
+              "origins": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "without_slaughter_products": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -2513,8 +3022,7 @@
           "id",
           "class",
           "rule",
-          "status",
-          "conditions"
+          "status"
         ],
         "properties": {
           "id": {
@@ -2525,7 +3033,7 @@
           },
           "rule": {
             "type": "string",
-            "description": "Vocabulary version and tag id, for example `interdata-tags-2/high-protein`."
+            "description": "Vocabulary version and tag id, for example `interdata-tags-3/high-protein`."
           },
           "status": {
             "enum": [
@@ -2533,7 +3041,7 @@
               "not_met",
               "unknown"
             ],
-            "description": "`met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Unknown never means \"not met\"."
+            "description": "`met`, `not_met` or `unknown`. Nutrition: `met` when every condition is met, `not_met` as soon as one is not, otherwise `unknown` (incomplete nutrition, a missing reading or no servings). Composition: decided by the identity of the matched ingredients; a line that is not matched or not classified keeps the tag `unknown` unless another line already decides it. Unknown never means \"not met\"."
           },
           "conditions": {
             "type": "array",
@@ -2589,6 +3097,166 @@
                 }
               }
             }
+          },
+          "identity": {
+            "type": "string",
+            "description": "Composition tags: version of the ingredient identity file used."
+          },
+          "lines": {
+            "type": "array",
+            "description": "Composition tags: the ingredient lines that decide the outcome or keep it open; lines that merely agree are left out.",
+            "items": {
+              "type": "object",
+              "required": [
+                "line",
+                "ingredient",
+                "status",
+                "reason"
+              ],
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "ingredient": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Matched catalogue ingredient, `null` when the line is not matched."
+                },
+                "status": {
+                  "enum": [
+                    "met",
+                    "not_met",
+                    "unknown"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why the line is unknown."
+                }
+              }
+            }
+          }
+        },
+        "description": "Outcome of one derived tag. A nutrition tag carries `conditions`, a composition tag carries `identity` and `lines`."
+      },
+      "ModelCheck": {
+        "type": "object",
+        "description": "The stored result of one model stage for a submission. Suggestions for the moderator; they change nothing by themselves.",
+        "required": [
+          "submission",
+          "stage",
+          "api",
+          "model",
+          "ran_at",
+          "approved_by",
+          "rules",
+          "asked_lines",
+          "truncated",
+          "suggestions",
+          "dropped"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer"
+          },
+          "submission": {
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "micro",
+              "frontier"
+            ]
+          },
+          "api": {
+            "enum": [
+              "openai",
+              "anthropic"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "The model name the operator configured."
+          },
+          "ran_at": {
+            "type": "integer"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The moderator who asked for the run; `null` for the automatic micro stage."
+          },
+          "rules": {
+            "type": "string",
+            "description": "Rule set whose open lines were asked."
+          },
+          "asked_lines": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the recipe had more open lines than one call takes."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "line",
+                "text",
+                "ingredient_id",
+                "amount",
+                "unit"
+              ],
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "ingredient_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A catalogue ingredient that was offered to the model for this line."
+                },
+                "amount": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Exact decimal string."
+                },
+                "unit": {
+                  "enum": [
+                    "g",
+                    "kg",
+                    "ml",
+                    "l",
+                    "tsp",
+                    "tbsp",
+                    "piece",
+                    null
+                  ]
+                }
+              }
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "description": "Parts of the model's answer that were not kept: a line that was not asked, an ingredient that was not offered, a value that is no exact decimal or no known unit."
           }
         }
       }

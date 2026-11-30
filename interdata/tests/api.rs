@@ -6,7 +6,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use mealshop_interdata::{Config, MAX_BODY_BYTES, router};
+use mealshop_interdata::{Config, MAX_BODY_BYTES, ModelApi, ModelConfig, ReadAccess, router};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tower::ServiceExt;
@@ -22,8 +22,15 @@ fn dir(name: &str) -> PathBuf {
 
 fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32) -> Router {
     router(Config {
-        upload_secret: SECRET.to_owned(),
+        upload_secret: Some(SECRET.to_owned()),
         moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir,
         cdn_origin: cdn.map(str::to_owned),
         capacity,
@@ -164,8 +171,15 @@ async fn upload_needs_the_secret() {
 #[tokio::test]
 async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
     let config = |secret: &str, cdn: Option<&str>| Config {
-        upload_secret: secret.to_owned(),
+        upload_secret: Some(secret.to_owned()),
         moderator_secret: None,
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir("start"),
         cdn_origin: cdn.map(str::to_owned),
         capacity: 1,
@@ -418,13 +432,10 @@ async fn rule_report_is_read_per_submission_and_changes_nothing() {
 #[tokio::test]
 async fn tag_vocabulary_is_listed() {
     let app = app("tags");
-    assert_eq!(
-        get(&app, "/v1/tags", false).await.0,
-        StatusCode::UNAUTHORIZED
-    );
-    let (status, body) = get(&app, "/v1/tags", true).await;
+    // The vocabulary explains published tags and is read like the published data set.
+    let (status, body) = get(&app, "/v1/tags", false).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["version"], "interdata-tags-2");
+    assert_eq!(body["version"], "interdata-tags-3");
     let tags = body["tags"].as_array().unwrap();
     assert_eq!(tags.len(), 15);
     let hashimoto = tags.iter().find(|t| t["id"] == "hashimoto").unwrap();
@@ -456,8 +467,10 @@ async fn api_description_is_public_and_its_examples_are_accepted() {
             "/v1/ingredients",
             "/v1/ingredients/{id}",
             "/v1/moderation/queue",
+            "/v1/moderation/stats",
             "/v1/moderation/submissions/{id}",
             "/v1/moderation/submissions/{id}/decision",
+            "/v1/moderation/submissions/{id}/model-checks",
             "/v1/moderation/submissions/{id}/withdrawal",
             "/v1/recipes",
             "/v1/recipes/{id}",
@@ -559,8 +572,15 @@ async fn moderation_needs_its_own_secret() {
     assert_eq!(send(&app, request).await.0, StatusCode::UNAUTHORIZED);
 
     let config = |moderator: Option<&str>| Config {
-        upload_secret: SECRET.to_owned(),
+        upload_secret: Some(SECRET.to_owned()),
         moderator_secret: moderator.map(str::to_owned),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
         data_dir: dir("moderator-start"),
         cdn_origin: None,
         capacity: 1,
@@ -871,14 +891,17 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
     assert_eq!(item["published_at"], answer["decision"]["decided_at"]);
     // The accepted version is published, with its source URL; the upload as sent is not.
     assert_eq!(item["content"], corrected);
-    // Only vocabulary tags are published. Declared ones are marked as declared; the corrected
-    // recipe is olive oil only, so the rules derive low-carb from its calculated nutrition.
+    // Only vocabulary tags are published. A condition tag is marked as declared; the corrected
+    // recipe is olive oil only, so the rules derive its composition and low-carb.
     assert_eq!(
         item["tags"],
         json!([
             {"id": "fatty-liver", "class": "condition", "basis": "declared"},
-            {"id": "low-carb", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-carb"},
-            {"id": "vegan", "class": "composition", "basis": "declared"}
+            {"id": "gluten-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/gluten-free"},
+            {"id": "lactose-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/lactose-free"},
+            {"id": "low-carb", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/low-carb"},
+            {"id": "vegan", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegan"},
+            {"id": "vegetarian", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegetarian"}
         ])
     );
     assert_eq!(item["checks"]["lines"][0]["ingredient"]["id"], "olive-oil");
@@ -897,9 +920,10 @@ async fn an_accepted_submission_is_published_and_read_without_a_secret() {
             "id": public_id,
             "revision": 1,
             "published_at": item["published_at"],
+            "revised_at": item["published_at"],
             "title": "Linsensuppe",
             "language": "de",
-            "tags": ["fatty-liver", "low-carb", "vegan"]
+            "tags": ["fatty-liver", "gluten-free", "lactose-free", "low-carb", "vegan", "vegetarian"]
         }]})
     );
 
@@ -930,8 +954,8 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
     let app = app("published-list");
     let accept = json!({"decision": "accept", "reviewer": "x"});
     let variants = [
-        ("Suppe", "de", json!(["vegan"])),
-        ("Salad", "en", json!(["vegan", "gluten-free"])),
+        ("Suppe", "de", json!(["fatty-liver", "vegan"])),
+        ("Salad", "en", json!(["fatty-liver", "hashimoto"])),
         ("Brot", "de", json!([])),
     ];
     let mut by_title = std::collections::BTreeMap::new();
@@ -962,12 +986,17 @@ async fn published_lists_filter_by_tag_and_language_and_survive_a_restart() {
         ids
     };
     assert_eq!(listed("").await, of(&["Suppe", "Salad", "Brot"]));
-    assert_eq!(listed("?tag=vegan").await, of(&["Suppe", "Salad"]));
-    assert_eq!(listed("?tag=vegan&tag=gluten-free").await, of(&["Salad"]));
-    // A nutrition tag is never published from a declaration.
+    assert_eq!(listed("?tag=fatty-liver").await, of(&["Suppe", "Salad"]));
+    assert_eq!(
+        listed("?tag=fatty-liver&tag=hashimoto").await,
+        of(&["Salad"])
+    );
+    // A nutrition or composition tag is never published from a declaration; the recipe has a
+    // line the catalogue does not know, so neither can be derived.
     assert_eq!(listed("?tag=low-fat").await, of(&[]));
+    assert_eq!(listed("?tag=vegan").await, of(&[]));
     assert_eq!(listed("?language=de").await, of(&["Suppe", "Brot"]));
-    assert_eq!(listed("?language=de&tag=vegan").await, of(&["Suppe"]));
+    assert_eq!(listed("?language=de&tag=fatty-liver").await, of(&["Suppe"]));
     assert_eq!(listed("?tag=diabetes").await, of(&[]));
 
     for query in ["tag=made-up", "limit=0", "limit=101", "page=2", "after=x"] {
@@ -1103,7 +1132,7 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
     assert_eq!(
         derived("high-protein"),
         json!({"id": "high-protein", "class": "nutrition", "status": "met",
-        "rule": "interdata-tags-2/high-protein",
+        "rule": "interdata-tags-3/high-protein",
         "conditions": [
             {"kind": "energy_share", "nutrient": "protein", "compare": "at_least",
                 "threshold": "20", "unit": "% of energy", "status": "met", "value": "28.93"},
@@ -1129,9 +1158,13 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
         item["tags"],
         json!([
             {"id": "diabetes", "class": "condition", "basis": "declared"},
-            {"id": "high-fibre", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-fibre"},
-            {"id": "high-protein", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/high-protein"},
-            {"id": "low-fat", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-2/low-fat"}
+            {"id": "gluten-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/gluten-free"},
+            {"id": "high-fibre", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/high-fibre"},
+            {"id": "high-protein", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/high-protein"},
+            {"id": "lactose-free", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/lactose-free"},
+            {"id": "low-fat", "class": "nutrition", "basis": "derived", "rule": "interdata-tags-3/low-fat"},
+            {"id": "vegan", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegan"},
+            {"id": "vegetarian", "class": "composition", "basis": "derived", "rule": "interdata-tags-3/vegetarian"}
         ])
     );
     assert_eq!(
@@ -1142,21 +1175,43 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
         ids_of(&public(&app, "/v1/recipes?tag=low-carb").await.1).len(),
         0
     );
+}
 
-    // The vocabulary carries what a client must show next to a derived tag.
+/// The vocabulary carries what a client must show next to a derived tag.
+#[tokio::test]
+async fn the_vocabulary_states_the_rule_of_every_derived_tag() {
+    let app = app("vocabulary-rules");
     let (_, vocabulary) = get(&app, "/v1/tags", true).await;
-    assert_eq!(vocabulary["version"], "interdata-tags-2");
+    assert_eq!(vocabulary["version"], "interdata-tags-3");
     assert!(vocabulary["derivation"]["statement"].is_string());
     assert!(vocabulary["derivation"]["translations"]["de"]["statement"].is_string());
+    assert!(vocabulary["composition"]["statement"].is_string());
+    assert!(vocabulary["composition"]["translations"]["de"]["statement"].is_string());
+    assert_eq!(
+        vocabulary["composition"]["identity"]["version"],
+        "composition-identity-1"
+    );
     for tag in vocabulary["tags"].as_array().unwrap() {
         let rule = &tag["rule"];
-        if tag["class"] != "nutrition" {
+        if tag["class"] == "condition" {
             assert_eq!(rule, &Value::Null, "{tag}");
             continue;
         }
         for field in ["statement", "limits"] {
             assert!(rule[field].is_string(), "{tag}");
             assert!(rule["translations"]["de"][field].is_string(), "{tag}");
+        }
+        if tag["class"] == "composition" {
+            // A composition rule is Mealshop's own, names its check and shows the legal
+            // definition where one exists.
+            assert_eq!(rule["authority"], "mealshop", "{tag}");
+            assert!(rule["composition"]["check"].is_string(), "{tag}");
+            assert_eq!(
+                rule["legal_definition"].is_object(),
+                tag["id"] == "gluten-free",
+                "{tag}"
+            );
+            continue;
         }
         // Every rule is Mealshop's own, has two conditions and shows the legal definition
         // for comparison, or says that there is none.
@@ -1174,5 +1229,1027 @@ async fn nutrition_tags_are_published_only_when_derived_and_name_their_rule() {
             let url = legal["source"]["url"].as_str().unwrap();
             assert!(url.starts_with("https://eur-lex.europa.eu/"), "{tag}");
         }
+    }
+}
+
+const GENERAL: &str = "general-token-general-token-general";
+
+fn access(
+    name: &str,
+    upload: Option<&str>,
+    moderator: Option<&str>,
+    general: Option<&str>,
+    read_access: ReadAccess,
+) -> Result<Router, String> {
+    access_with(name, upload, moderator, general, read_access, None)
+}
+
+const READER: &str = "reader-token-reader-token-reader-tok";
+
+fn access_with(
+    name: &str,
+    upload: Option<&str>,
+    moderator: Option<&str>,
+    general: Option<&str>,
+    read_access: ReadAccess,
+    reader: Option<&str>,
+) -> Result<Router, String> {
+    router(Config {
+        upload_secret: upload.map(str::to_owned),
+        moderator_secret: moderator.map(str::to_owned),
+        access_token: general.map(str::to_owned),
+        read_access,
+        read_token: reader.map(str::to_owned),
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+}
+
+async fn with_token(
+    app: &Router,
+    request: axum::http::request::Builder,
+    token: Option<&str>,
+    body: Option<&Value>,
+) -> (StatusCode, Value) {
+    let request = match token {
+        Some(token) => request.header("authorization", format!("Bearer {token}")),
+        None => request,
+    };
+    let request = request
+        .header("content-type", "application/json")
+        .header("idempotency-key", KEY);
+    let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
+    send(app, request.body(body).unwrap()).await
+}
+
+#[tokio::test]
+async fn moderators_see_how_many_lines_the_rules_leave_open() {
+    let app = app("open-line-counts");
+    let open = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let structured = json!({
+        "license": "CC0-1.0",
+        "title": "Strukturiert",
+        "ingredients": [{"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]
+    });
+    submitted(&app, RECIPES, "0123456789abcdef-2", &structured).await;
+
+    let (answer, stats) = moderator(&app, "/v1/moderation/stats").await;
+    assert_eq!(answer, StatusCode::OK);
+    assert_eq!(stats["recipes"], 2);
+    assert_eq!(stats["recipes_with_open_lines"], 1);
+    assert_eq!(stats["open_lines"], 2);
+    assert_eq!(
+        stats["open_lines"].as_u64().unwrap(),
+        stats["unmatched_lines"].as_u64().unwrap()
+            + stats["lines_without_amount"].as_u64().unwrap()
+    );
+    // Only written lines count; a line that arrives structured is never open.
+    assert_eq!(stats["lines"], 2);
+
+    let (_, queue) = moderator(&app, QUEUE).await;
+    let row = queue["submissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == open.as_str())
+        .unwrap();
+    assert_eq!(row["open_lines"], 2);
+    // Counts only: no recipe text in the statistics.
+    assert!(!stats.to_string().contains("Linsen"));
+
+    let anonymous = Request::get("/v1/moderation/stats")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(&app, anonymous).await.0, StatusCode::UNAUTHORIZED);
+}
+
+fn plain_recipe() -> Value {
+    json!({"license": "CC0-1.0", "title": "Ei", "ingredients": [{"text": "1 Ei"}]})
+}
+
+#[tokio::test]
+async fn one_access_token_runs_a_personal_service() {
+    let app = access("general", None, None, Some(GENERAL), ReadAccess::Public).unwrap();
+    let recipe = plain_recipe();
+
+    let (status, body) = with_token(&app, Request::post(RECIPES), None, Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(code(&body), "upload_secret_required");
+    let (status, _) = with_token(&app, Request::post(RECIPES), Some(SECRET), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (status, body) =
+        with_token(&app, Request::post(RECIPES), Some(GENERAL), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = body["id"].as_str().unwrap().to_owned();
+    let (status, _) = with_token(&app, Request::get("/v1/tags"), Some(GENERAL), None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // The same token moderates: no moderator secret is set and moderation is still on.
+    let (status, body) = with_token(&app, Request::get(QUEUE), None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(code(&body), "moderator_secret_required");
+    let (status, body) = with_token(&app, Request::get(QUEUE), Some(GENERAL), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["pending"], 1);
+    let (status, body) = with_token(
+        &app,
+        Request::post(format!("/v1/moderation/submissions/{id}/decision")),
+        Some(GENERAL),
+        Some(&json!({"decision": "accept", "reviewer": "me"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+
+    // Reading stays public unless the operator asks for a token.
+    let (status, body) = with_token(&app, Request::get("/v1/recipes"), None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["items"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_access_token_works_next_to_separate_secrets() {
+    let app = access(
+        "general-beside",
+        Some(SECRET),
+        Some(MODERATOR),
+        Some(GENERAL),
+        ReadAccess::Public,
+    )
+    .unwrap();
+    let recipe = plain_recipe();
+    for token in [SECRET, GENERAL] {
+        let (status, _) =
+            with_token(&app, Request::post(RECIPES), Some(token), Some(&recipe)).await;
+        assert!(status.is_success(), "{token}");
+    }
+    for (token, expected) in [
+        (MODERATOR, StatusCode::OK),
+        (GENERAL, StatusCode::OK),
+        (SECRET, StatusCode::UNAUTHORIZED),
+    ] {
+        let (status, _) = with_token(&app, Request::get(QUEUE), Some(token), None).await;
+        assert_eq!(status, expected, "{token}");
+    }
+    // The moderator secret still does not upload.
+    let (status, _) =
+        with_token(&app, Request::post(RECIPES), Some(MODERATOR), Some(&recipe)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn reading_can_be_limited_to_token_holders() {
+    let app = access(
+        "private",
+        Some(SECRET),
+        Some(MODERATOR),
+        Some(GENERAL),
+        ReadAccess::Token,
+    )
+    .unwrap();
+    let id = submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+    let (status, _) = decide(&app, &id, &json!({"decision": "accept", "reviewer": "me"})).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let item = format!("/v1/recipes/{}", published_id("rec", &id));
+
+    for path in [
+        "/v1/recipes",
+        "/v1/ingredients",
+        item.as_str(),
+        "/v1/ingredients/ing-0",
+        "/v1/tags",
+    ] {
+        for wrong in [None, Some("wrong-token-wrong-token-wrong-token")] {
+            let (status, body) = with_token(&app, Request::get(path), wrong, None).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+            assert_eq!(code(&body), "access_token_required");
+        }
+    }
+    for token in [SECRET, MODERATOR, GENERAL] {
+        let (status, body) = with_token(&app, Request::get("/v1/recipes"), Some(token), None).await;
+        assert_eq!(status, StatusCode::OK, "{token}");
+        assert_eq!(body["items"].as_array().unwrap().len(), 1);
+        let (status, _) = with_token(&app, Request::get(&item), Some(token), None).await;
+        assert_eq!(status, StatusCode::OK, "{token}");
+    }
+    // What describes the service stays open.
+    for path in ["/health", "/openapi.json"] {
+        let (status, _) = with_token(&app, Request::get(path), None, None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+}
+
+#[test]
+fn access_settings_that_cannot_work_refuse_to_start() {
+    let start = |upload, moderator, general| {
+        access(
+            "access-start",
+            upload,
+            moderator,
+            general,
+            ReadAccess::Public,
+        )
+    };
+    // Nothing that admits an upload.
+    assert!(start(None, None, None).is_err());
+    assert!(start(None, Some(MODERATOR), None).is_err());
+    assert!(start(None, None, Some("short")).is_err());
+    // One value in two roles: the access token alone is the way to have one token.
+    assert!(start(Some(SECRET), None, Some(SECRET)).is_err());
+    assert!(start(Some(SECRET), Some(MODERATOR), Some(MODERATOR)).is_err());
+    assert!(start(None, None, Some(GENERAL)).is_ok());
+    // A read token that protects nothing, or that is another secret again.
+    let reader = |read_access, reader| {
+        access_with(
+            "access-start",
+            Some(SECRET),
+            None,
+            None,
+            read_access,
+            Some(reader),
+        )
+    };
+    assert!(reader(ReadAccess::Public, READER).is_err());
+    assert!(reader(ReadAccess::Token, SECRET).is_err());
+    assert!(reader(ReadAccess::Token, "short").is_err());
+    assert!(reader(ReadAccess::Token, READER).is_ok());
+    assert_eq!("public".parse(), Ok(ReadAccess::Public));
+    assert_eq!("token".parse(), Ok(ReadAccess::Token));
+    assert!("open".parse::<ReadAccess>().is_err());
+}
+
+#[tokio::test]
+async fn a_read_token_reads_and_does_nothing_else() {
+    let app = access_with(
+        "reader",
+        Some(SECRET),
+        Some(MODERATOR),
+        None,
+        ReadAccess::Token,
+        Some(READER),
+    )
+    .unwrap();
+    let id = submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+    let (status, _) = decide(&app, &id, &json!({"decision": "accept", "reviewer": "me"})).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let item = format!("/v1/recipes/{}", published_id("rec", &id));
+
+    for path in ["/v1/recipes", "/v1/ingredients", item.as_str(), "/v1/tags"] {
+        let (status, _) = with_token(&app, Request::get(path), Some(READER), None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+    let submission = format!("/v1/submissions/{id}");
+    let checks = format!("/v1/submissions/{id}/checks");
+    let moderated = format!("/v1/moderation/submissions/{id}");
+    for path in [
+        submission.as_str(),
+        checks.as_str(),
+        QUEUE,
+        moderated.as_str(),
+    ] {
+        let (status, _) = with_token(&app, Request::get(path), Some(READER), None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+    }
+    let (status, _) = with_token(
+        &app,
+        Request::post(RECIPES),
+        Some(READER),
+        Some(&plain_recipe()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = with_token(
+        &app,
+        Request::post(format!("/v1/moderation/submissions/{id}/withdrawal")),
+        Some(READER),
+        Some(&json!({"reviewer": "me", "reason": "no"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+async fn accept(app: &Router, id: &str, content: Option<&Value>) -> (StatusCode, Value) {
+    let mut ruling = json!({"decision": "accept", "reviewer": "me"});
+    if let Some(content) = content {
+        ruling["content"] = content.clone();
+    }
+    decide(app, id, &ruling).await
+}
+
+fn titled(title: &str, revises: Option<&str>) -> Value {
+    let mut recipe = plain_recipe();
+    recipe["title"] = json!(title);
+    if let Some(item) = revises {
+        recipe["revises"] = json!(item);
+    }
+    recipe
+}
+
+#[tokio::test]
+async fn a_corrected_recipe_becomes_the_next_revision_of_the_same_item() {
+    let app = app("revisions");
+    let first = submitted(&app, RECIPES, "revisions-key-0001", &titled("Ei", None)).await;
+    let (_, answer) = accept(&app, &first, None).await;
+    let item = published_id("rec", &first);
+    assert_eq!(answer["published"], item.as_str());
+    assert_eq!(answer["revision"], 1);
+    let path = format!("/v1/recipes/{item}");
+
+    // A correction is an upload that names the item. It waits like every upload.
+    let second = submitted(
+        &app,
+        RECIPES,
+        "revisions-key-0002",
+        &titled("Ei, weich", Some(&item)),
+    )
+    .await;
+    let (_, queue) = moderator(&app, QUEUE).await;
+    assert_eq!(queue["submissions"][0]["revises"], item.as_str());
+    assert_eq!(public(&app, &path).await.1["content"]["title"], "Ei");
+
+    let (status, answer) = accept(&app, &second, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    assert_eq!(answer["published"], item.as_str());
+    assert_eq!(answer["revision"], 2);
+    let revised_at = answer["decision"]["decided_at"].clone();
+
+    // One item under the same id, showing the new revision; the link is not content.
+    let (_, list) = public(&app, "/v1/recipes").await;
+    assert_eq!(ids_of(&list), std::slice::from_ref(&item));
+    assert_eq!(list["items"][0]["revision"], 2);
+    assert_eq!(list["items"][0]["title"], "Ei, weich");
+    assert_eq!(list["items"][0]["revised_at"], revised_at);
+    let (_, latest) = public(&app, &path).await;
+    assert_eq!(latest["revision"], 2);
+    assert_eq!(latest["latest_revision"], 2);
+    assert_eq!(latest["content"], titled("Ei, weich", None));
+    assert!(latest["published_at"].as_u64() <= latest["revised_at"].as_u64());
+    // The first revision stays readable and unchanged.
+    let (status, old) = public(&app, &format!("{path}?revision=1")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(old["revision"], 1);
+    assert_eq!(old["latest_revision"], 2);
+    assert_eq!(old["content"]["title"], "Ei");
+    for (query, expected) in [
+        ("revision=3", StatusCode::NOT_FOUND),
+        ("revision=0", StatusCode::NOT_FOUND),
+        ("revision=x", StatusCode::BAD_REQUEST),
+        ("version=1", StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(
+            public(&app, &format!("{path}?{query}")).await.0,
+            expected,
+            "{query}"
+        );
+    }
+    // The correction is not an item of its own, and its uploader learns where it went.
+    let own = format!("/v1/recipes/{}", published_id("rec", &second));
+    assert_eq!(public(&app, &own).await.0, StatusCode::NOT_FOUND);
+    let (_, submission) = get(&app, &format!("/v1/submissions/{second}"), true).await;
+    assert_eq!(submission["published"], item.as_str());
+    assert_eq!(submission["revision"], 2);
+
+    // The same after a restart.
+    let again = app_in(dir_path("revisions"), Some("https://cdn.example"), 100, 100);
+    assert_eq!(public(&again, &path).await.1, latest);
+    assert_eq!(public(&again, "/v1/recipes").await.1, list);
+
+    // Withdrawing the correction shows the first revision again; numbers do not move.
+    let gone = json!({"reviewer": "me", "reason": "wrong"});
+    assert_eq!(withdraw(&app, &second, &gone).await.0, StatusCode::CREATED);
+    let (_, back) = public(&app, &path).await;
+    assert_eq!(back["revision"], 1);
+    assert_eq!(back["latest_revision"], 1);
+    assert_eq!(
+        public(&app, &format!("{path}?revision=2")).await.0,
+        StatusCode::GONE
+    );
+    let third = submitted(
+        &app,
+        RECIPES,
+        "revisions-key-0003",
+        &titled("Ei, hart", Some(&item)),
+    )
+    .await;
+    assert_eq!(accept(&app, &third, None).await.1["revision"], 3);
+    assert_eq!(public(&app, &path).await.1["revision"], 3);
+}
+
+#[tokio::test]
+async fn a_revision_needs_a_published_item_of_its_kind() {
+    let app = app("revision-target");
+    for (path, body, expected) in [
+        (RECIPES, titled("Ei", Some("rec-1")), "invalid_revises"),
+        (
+            RECIPES,
+            titled("Ei", Some(&format!("ing-{}", "0".repeat(32)))),
+            "invalid_revises",
+        ),
+        (
+            INGREDIENTS,
+            json!({"name": "Egg", "revises": "rec-x"}),
+            "invalid_revises",
+        ),
+    ] {
+        let (status, answer) = post(&app, path, "revision-target-0000", &body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+        assert_eq!(code(&answer), expected);
+    }
+
+    let first = submitted(&app, RECIPES, "revision-target-0001", &titled("Ei", None)).await;
+    accept(&app, &first, None).await;
+    let item = published_id("rec", &first);
+    let second = submitted(
+        &app,
+        RECIPES,
+        "revision-target-0002",
+        &titled("Ei 2", Some(&item)),
+    )
+    .await;
+    accept(&app, &second, None).await;
+
+    // Nothing published under the id, and a revision is not an item to revise.
+    let nothing = format!("rec-{}", "0".repeat(32));
+    let revision = published_id("rec", &second);
+    for (number, target) in [nothing, revision].iter().enumerate() {
+        let key = format!("revision-target-1{number:03}");
+        let id = submitted(&app, RECIPES, &key, &titled("Ei 3", Some(target))).await;
+        let (status, answer) = accept(&app, &id, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+        assert_eq!(code(&answer), "revision_target_not_published");
+        // The moderator can still publish it as a new item by dropping the link.
+        let (status, answer) = accept(&app, &id, Some(&titled("Ei 3", None))).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+        assert_eq!(answer["published"], published_id("rec", &id).as_str());
+        assert_eq!(answer["revision"], 1);
+    }
+
+    // A withdrawn item takes no further revision.
+    let gone = json!({"reviewer": "me", "reason": "wrong"});
+    withdraw(&app, &first, &gone).await;
+    withdraw(&app, &second, &gone).await;
+    assert_eq!(
+        public(&app, &format!("/v1/recipes/{item}")).await.0,
+        StatusCode::GONE
+    );
+    let late = submitted(
+        &app,
+        RECIPES,
+        "revision-target-0003",
+        &titled("Ei 4", Some(&item)),
+    )
+    .await;
+    assert_eq!(accept(&app, &late, None).await.0, StatusCode::CONFLICT);
+    // Rejecting it needs no published item.
+    let reject =
+        json!({"decision": "reject", "reviewer": "me", "reason": "The recipe was withdrawn"});
+    assert_eq!(decide(&app, &late, &reject).await.0, StatusCode::CREATED);
+}
+
+type Calls = std::sync::Arc<std::sync::Mutex<Vec<(String, axum::http::HeaderMap, Value)>>>;
+
+/// A stand-in model endpoint on a local port. It speaks both request shapes, answers every
+/// call with `answer` as the model's text and records what it was sent.
+async fn stub_model(status: StatusCode, answer: String) -> (String, Calls) {
+    use axum::{Json, extract::State, http::HeaderMap, routing::post};
+    let calls = Calls::default();
+    let reply = |path: &'static str| {
+        let answer = answer.clone();
+        post(
+            move |State(calls): State<Calls>, headers: HeaderMap, Json(body): Json<Value>| async move {
+                calls.lock().unwrap().push((path.to_owned(), headers, body));
+                let body = if path == "/chat/completions" {
+                    json!({"choices": [{"message": {"role": "assistant", "content": answer}}]})
+                } else {
+                    json!({"stop_reason": "end_turn", "content": [
+                        {"type": "thinking", "thinking": ""},
+                        {"type": "text", "text": answer}
+                    ]})
+                };
+                (status, Json(body))
+            },
+        )
+    };
+    let app = Router::new()
+        .route("/chat/completions", reply("/chat/completions"))
+        .route("/v1/messages", reply("/v1/messages"))
+        .with_state(calls.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, calls)
+}
+
+fn with_models(name: &str, micro: Option<ModelConfig>, frontier: Option<ModelConfig>) -> Router {
+    router(Config {
+        upload_secret: Some(SECRET.to_owned()),
+        moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: micro,
+        frontier_model: frontier,
+        reads_per_minute: 0,
+        cors_origins: None,
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+    .unwrap()
+}
+
+fn endpoint(api: ModelApi, url: &str, model: &str) -> ModelConfig {
+    ModelConfig {
+        api,
+        url: url.to_owned(),
+        model: model.to_owned(),
+        key: None,
+    }
+}
+
+/// Two lines the rules cannot settle and one they can.
+fn open_recipe() -> Value {
+    json!({
+        "license": "CC0-1.0",
+        "title": "Linsen",
+        "ingredients": [
+            {"text": "1/2 TL Kümmel, ganz"},
+            {"text": "250 g rote Linsen vom Markt"},
+            {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}
+        ]
+    })
+}
+
+async fn model_check(
+    app: &Router,
+    id: &str,
+    stage: &str,
+    token: Option<&str>,
+) -> (StatusCode, Value) {
+    with_token(
+        app,
+        Request::post(format!("/v1/moderation/submissions/{id}/model-checks")),
+        token,
+        Some(&json!({"stage": stage, "reviewer": "me"})),
+    )
+    .await
+}
+
+fn candidates(question: &Value, line: usize) -> Vec<String> {
+    question["lines"][line]["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn the_frontier_model_runs_only_when_a_moderator_asks_and_only_suggests() {
+    // The answer mixes what was asked with what must be dropped: an id that was not offered,
+    // a line that was not sent, a second answer for a line and an amount that is no decimal.
+    let answer = json!({"lines": [
+        {"line": 1, "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+        {"line": 2, "ingredient_id": "olive-oil", "amount": "about 250", "unit": "g"},
+        {"line": 3, "ingredient_id": "olive-oil", "amount": "10", "unit": "g"},
+        {"line": 1, "ingredient_id": null, "amount": "1", "unit": null}
+    ]});
+    let (url, calls) = stub_model(StatusCode::OK, answer.to_string()).await;
+    let app = with_models(
+        "frontier",
+        None,
+        Some(endpoint(ModelApi::Anthropic, &url, "frontier-test")),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    // Nothing is sent on upload or by reading; only the moderator's request calls the model.
+    moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert!(calls.lock().unwrap().is_empty());
+    assert_eq!(
+        model_check(&app, &id, "frontier", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        model_check(&app, &id, "frontier", Some(SECRET)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = model_check(&app, &id, "micro", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&body), "model_not_configured");
+    assert!(calls.lock().unwrap().is_empty());
+
+    let (status, check) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CREATED, "{check}");
+    assert_eq!(check["stage"], "frontier");
+    assert_eq!(check["model"], "frontier-test");
+    assert_eq!(check["approved_by"], "me");
+    assert_eq!(check["asked_lines"], json!([1, 2]));
+    assert_eq!(
+        check["suggestions"],
+        json!([
+            {"line": 1, "text": "1/2 TL Kümmel, ganz", "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+            {"line": 2, "text": "250 g rote Linsen vom Markt", "ingredient_id": null, "amount": null, "unit": "g"}
+        ])
+    );
+    assert_eq!(check["dropped"], 4);
+
+    // What was sent: the Messages API shape, the open lines only, candidates from the catalogue.
+    {
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        let (path, headers, sent) = &calls[0];
+        assert_eq!(path, "/v1/messages");
+        assert_eq!(headers["anthropic-version"], "2026-10-21");
+        assert!(headers.get("x-api-key").is_none() && headers.get("authorization").is_none());
+        assert_eq!(sent["model"], "frontier-test");
+        assert_eq!(sent["output_config"]["format"]["type"], "json_schema");
+        assert!(sent.get("temperature").is_none() && sent.get("thinking").is_none());
+        assert!(
+            sent["system"]
+                .as_str()
+                .unwrap()
+                .contains("A similar food is not the same food")
+        );
+        let question: Value =
+            serde_json::from_str(sent["messages"][0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(question["lines"].as_array().unwrap().len(), 2);
+        assert!(candidates(&question, 0).contains(&"caraway-seed".to_owned()));
+        assert!(candidates(&question, 1).contains(&"red-lentils-dry".to_owned()));
+        assert!(!candidates(&question, 1).contains(&"olive-oil".to_owned()));
+        assert!(candidates(&question, 1).len() <= 12);
+    }
+
+    // Stored once: a repeat answers from the record and does not call the model again.
+    let (status, again) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(again, check);
+    assert_eq!(calls.lock().unwrap().len(), 1);
+    // The moderator sees it next to the rule report; the submission itself is untouched.
+    let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+    assert_eq!(review["model_checks"], json!([check]));
+    assert_eq!(review["content"], open_recipe());
+    assert_eq!(
+        review["report"]["lines"][0]["ingredient"]["id"],
+        Value::Null
+    );
+
+    // Nothing to ask when the rules settled every line, and nothing after a decision.
+    let settled = json!({"license": "CC0-1.0", "title": "Öl", "ingredients": [
+        {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]});
+    let other = submitted(&app, RECIPES, "model-check-key-0002", &settled).await;
+    let (status, body) = model_check(&app, &other, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&body), "nothing_to_check");
+    let third = submitted(&app, RECIPES, "model-check-key-0003", &titled("Ei", None)).await;
+    accept(&app, &third, None).await;
+    let (status, body) = model_check(&app, &third, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code(&body), "already_decided");
+    assert_eq!(calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_micro_model_runs_by_itself_and_the_frontier_model_gets_the_rest() {
+    let micro_answer = json!({"lines": [
+        {"line": 1, "ingredient_id": "caraway-seed", "amount": "0.5", "unit": "tsp"},
+        {"line": 2, "ingredient_id": null, "amount": null, "unit": null}
+    ]});
+    let frontier_answer = json!({"lines": [
+        {"line": 2, "ingredient_id": "red-lentils-dry", "amount": "250", "unit": "g"}
+    ]});
+    let (micro_url, micro_calls) = stub_model(StatusCode::OK, micro_answer.to_string()).await;
+    let (frontier_url, frontier_calls) =
+        stub_model(StatusCode::OK, frontier_answer.to_string()).await;
+    let app = with_models(
+        "micro",
+        Some(endpoint(ModelApi::OpenAi, &micro_url, "micro-test")),
+        Some(endpoint(
+            ModelApi::Anthropic,
+            &frontier_url,
+            "frontier-test",
+        )),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let path = format!("/v1/moderation/submissions/{id}");
+    let mut review = Value::Null;
+    for _ in 0..200 {
+        review = moderator(&app, &path).await.1;
+        if review["model_checks"]
+            .as_array()
+            .is_some_and(|checks| !checks.is_empty())
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let micro = &review["model_checks"][0];
+    assert_eq!(micro["stage"], "micro");
+    assert_eq!(micro["model"], "micro-test");
+    assert_eq!(micro["approved_by"], Value::Null);
+    assert_eq!(micro["suggestions"].as_array().unwrap().len(), 1);
+    {
+        let calls = micro_calls.lock().unwrap();
+        let (path, _, sent) = &calls[0];
+        assert_eq!(path, "/chat/completions");
+        assert_eq!(sent["response_format"]["type"], "json_object");
+        assert_eq!(sent["temperature"], 0);
+        assert_eq!(sent["messages"][0]["role"], "system");
+    }
+    // The paid model was not called by any of this.
+    assert!(frontier_calls.lock().unwrap().is_empty());
+
+    // On approval it is asked only about the line the micro model had nothing for.
+    let (status, check) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::CREATED, "{check}");
+    assert_eq!(check["asked_lines"], json!([2]));
+    assert_eq!(check["suggestions"][0]["ingredient_id"], "red-lentils-dry");
+    let (_, review) = moderator(&app, &path).await;
+    assert_eq!(review["model_checks"].as_array().unwrap().len(), 2);
+    // A fully settled upload is never sent to the micro model.
+    let before = micro_calls.lock().unwrap().len();
+    let settled = json!({"license": "CC0-1.0", "title": "Öl", "ingredients": [
+        {"ingredient_id": "olive-oil", "amount": "10", "unit": "g"}]});
+    let other = submitted(&app, RECIPES, "model-check-key-0004", &settled).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(micro_calls.lock().unwrap().len(), before);
+    let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{other}")).await;
+    assert_eq!(review["model_checks"], json!([]));
+}
+
+#[tokio::test]
+async fn a_failing_or_rambling_model_stores_nothing() {
+    for (number, (status, answer)) in [
+        (StatusCode::INTERNAL_SERVER_ERROR, "{}".to_owned()),
+        (
+            StatusCode::OK,
+            "Sure! Here are the lines you asked for.".to_owned(),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (url, calls) = stub_model(status, answer).await;
+        let app = with_models(
+            &format!("model-fails-{number}"),
+            None,
+            Some(endpoint(ModelApi::OpenAi, &url, "frontier-test")),
+        );
+        let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+        for attempt in 1..=2 {
+            let (status, body) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+            assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+            assert_eq!(code(&body), "model_failed");
+            // Not stored, so the request can be repeated and asks again.
+            assert_eq!(calls.lock().unwrap().len(), attempt);
+        }
+        let (_, review) = moderator(&app, &format!("/v1/moderation/submissions/{id}")).await;
+        assert_eq!(review["model_checks"], json!([]));
+    }
+    // An endpoint that is not there.
+    let app = with_models(
+        "model-absent",
+        None,
+        Some(endpoint(
+            ModelApi::OpenAi,
+            "http://127.0.0.1:1",
+            "frontier-test",
+        )),
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let (status, body) = model_check(&app, &id, "frontier", Some(MODERATOR)).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(!body.to_string().contains("127.0.0.1"));
+}
+
+#[test]
+fn model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start() {
+    let start = |url: &str, model: &str, key: Option<&str>| {
+        router(Config {
+            upload_secret: Some(SECRET.to_owned()),
+            moderator_secret: None,
+            access_token: None,
+            read_access: ReadAccess::Public,
+            read_token: None,
+            micro_model: None,
+            frontier_model: Some(ModelConfig {
+                api: ModelApi::Anthropic,
+                url: url.to_owned(),
+                model: model.to_owned(),
+                key: key.map(str::to_owned),
+            }),
+            reads_per_minute: 0,
+            cors_origins: None,
+            data_dir: dir("model-start"),
+            cdn_origin: None,
+            capacity: 1,
+            uploads_per_minute: 1,
+        })
+    };
+    assert!(start("https://api.example", "m", Some("key")).is_ok());
+    assert!(start("http://models.internal:11434", "m", None).is_ok());
+    // A key would travel unencrypted.
+    assert!(start("http://models.internal:11434", "m", Some("key")).is_err());
+    assert!(start("ftp://models.internal", "m", None).is_err());
+    assert!(start("not a url", "m", None).is_err());
+    assert!(start("https://api.example", " ", None).is_err());
+    assert_eq!("openai".parse(), Ok(ModelApi::OpenAi));
+    assert_eq!("anthropic".parse(), Ok(ModelApi::Anthropic));
+    assert!("ollama".parse::<ModelApi>().is_err());
+}
+
+fn read_side(name: &str, reads_per_minute: u32, cors: Option<&str>) -> Result<Router, String> {
+    router(Config {
+        upload_secret: Some(SECRET.to_owned()),
+        moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access: ReadAccess::Public,
+        read_token: None,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute,
+        cors_origins: cors.map(str::to_owned),
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+}
+
+#[tokio::test]
+async fn published_titles_can_be_searched() {
+    let app = app("search");
+    let mut ids = std::collections::BTreeMap::new();
+    for (number, title) in ["Rote Linsensuppe", "Linsensalat mit Feta", "Ofengemüse"]
+        .iter()
+        .enumerate()
+    {
+        let key = format!("search-key-{number:06}");
+        let id = submitted(&app, RECIPES, &key, &titled(title, None)).await;
+        accept(&app, &id, None).await;
+        ids.insert(*title, published_id("rec", &id));
+    }
+    let found = |query: &'static str| {
+        let app = app.clone();
+        async move {
+            let (status, list) = public(&app, &format!("/v1/recipes?{query}")).await;
+            assert_eq!(status, StatusCode::OK, "{query}");
+            let mut titles: Vec<String> = list["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| item["title"].as_str().unwrap().to_owned())
+                .collect();
+            titles.sort();
+            titles
+        }
+    };
+    // Part of a word, any case; every word must occur; other filters still apply.
+    assert_eq!(
+        found("q=linsen").await,
+        ["Linsensalat mit Feta", "Rote Linsensuppe"]
+    );
+    assert_eq!(found("q=LINSEN%20rote").await, ["Rote Linsensuppe"]);
+    assert_eq!(found("q=%20ofengem%C3%BCse%20").await, ["Ofengemüse"]);
+    assert_eq!(found("q=linsen&language=en").await, Vec::<String>::new());
+    assert_eq!(found("q=pizza").await, Vec::<String>::new());
+    for query in ["q=", "q=%20", "q=a&q=b", &format!("q={}", "a".repeat(101))] {
+        let (status, body) = public(&app, &format!("/v1/recipes?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(code(&body), "invalid_query");
+    }
+    // A revision is found by its own title, not by the one it replaced.
+    let item = &ids["Ofengemüse"];
+    let next = submitted(
+        &app,
+        RECIPES,
+        "search-key-revision",
+        &titled("Blechgemüse", Some(item)),
+    )
+    .await;
+    accept(&app, &next, None).await;
+    assert_eq!(found("q=ofen").await, Vec::<String>::new());
+    assert_eq!(found("q=blech").await, ["Blechgemüse"]);
+}
+
+#[tokio::test]
+async fn reading_has_a_ceiling_per_minute() {
+    let app = read_side("read-limit", 3, None).unwrap();
+    for path in ["/v1/recipes", "/v1/tags", "/v1/ingredients"] {
+        assert_eq!(public(&app, path).await.0, StatusCode::OK, "{path}");
+    }
+    let response = app
+        .clone()
+        .oneshot(Request::get("/v1/recipes").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(response.headers()["retry-after"], "60");
+    assert_eq!(code(&public(&app, "/v1/tags").await.1), "too_many_reads");
+    // Uploading, moderating and the service description are not readers.
+    assert_eq!(public(&app, "/health").await.0, StatusCode::OK);
+    assert_eq!(public(&app, "/openapi.json").await.0, StatusCode::OK);
+    assert_eq!(moderator(&app, QUEUE).await.0, StatusCode::OK);
+    submitted(&app, RECIPES, KEY, &plain_recipe()).await;
+}
+
+async fn from_origin(
+    app: &Router,
+    request: axum::http::request::Builder,
+    origin: &str,
+) -> axum::response::Response {
+    app.clone()
+        .oneshot(
+            request
+                .header("origin", origin)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn browsers_of_configured_origins_may_call_the_api() {
+    const APP: &str = "https://app.example";
+    let header = |response: &axum::response::Response, name: &str| {
+        response
+            .headers()
+            .get(name)
+            .map(|value| value.to_str().unwrap().to_owned())
+    };
+    // Off by default: no header, and a preflight is just an unknown method.
+    let off = read_side("cors-off", 0, None).unwrap();
+    let response = from_origin(&off, Request::get("/v1/recipes"), APP).await;
+    assert_eq!(header(&response, "access-control-allow-origin"), None);
+
+    let listed = read_side(
+        "cors-list",
+        0,
+        Some("https://app.example, http://localhost:5173"),
+    )
+    .unwrap();
+    let response = from_origin(&listed, Request::get("/v1/recipes"), APP).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some(APP)
+    );
+    assert_eq!(header(&response, "vary").as_deref(), Some("origin"));
+    let response = from_origin(&listed, Request::get("/v1/recipes"), "https://evil.example").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(header(&response, "access-control-allow-origin"), None);
+    // The preflight of an upload or a moderation call, and an error answer, carry it too.
+    let preflight = Request::builder()
+        .method("OPTIONS")
+        .uri(RECIPES)
+        .header("access-control-request-method", "POST")
+        .header(
+            "access-control-request-headers",
+            "authorization,content-type,idempotency-key",
+        );
+    let response = from_origin(&listed, preflight, "http://localhost:5173").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some("http://localhost:5173")
+    );
+    assert_eq!(
+        header(&response, "access-control-allow-headers").as_deref(),
+        Some("authorization, content-type, idempotency-key")
+    );
+    let response = from_origin(&listed, Request::get(QUEUE), APP).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some(APP)
+    );
+
+    let any = read_side("cors-any", 0, Some("*")).unwrap();
+    let response = from_origin(
+        &any,
+        Request::get("/v1/recipes"),
+        "https://anything.example",
+    )
+    .await;
+    assert_eq!(
+        header(&response, "access-control-allow-origin").as_deref(),
+        Some("*")
+    );
+    assert_eq!(header(&response, "access-control-allow-credentials"), None);
+
+    for wrong in [
+        "app.example",
+        "https://app.example/path",
+        "https://app.example/",
+        "ftp://x",
+        "https://a.example,",
+    ] {
+        assert!(read_side("cors-wrong", 0, Some(wrong)).is_err(), "{wrong}");
     }
 }

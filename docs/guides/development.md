@@ -9,6 +9,7 @@ not a reason to erase source quantities. Keep core calculations independent of H
 python3 scripts/generate_docs.py --check
 python3 scripts/import_catalogue.py --check
 python3 scripts/verify_catalogue.py
+python3 scripts/verify_composition.py
 node --check src/web/demo.mjs
 node --test tests/i18n.test.mjs
 cargo fmt --all --check

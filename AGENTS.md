@@ -51,6 +51,7 @@ Do not introduce agents, extra crates, abstractions or features just to fill the
 ```sh
 python3 scripts/import_catalogue.py --check
 python3 scripts/verify_catalogue.py
+python3 scripts/verify_composition.py
 node --test tests/i18n.test.mjs
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings

@@ -1,7 +1,10 @@
-//! The published data set: accepted submissions, readable without a secret.
+//! The published data set: accepted submissions, readable without a secret unless the
+//! operator asks for a token.
 //!
-//! A published item is derived from the accepted decision and the submission it belongs to;
-//! nothing is copied. The index holds only what the list endpoints filter and show.
+//! A published item is derived from the accepted decisions and the submissions they belong
+//! to; nothing is copied. An accepted submission whose content names an item in `revises` is
+//! the next revision of that item; every other one starts an item. The index holds only what
+//! the list endpoints filter and show.
 use crate::{
     Shared, checks, problem, storage,
     store::{self, Decision, Kind, Record},
@@ -9,8 +12,8 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path as Segment, State},
-    http::StatusCode,
+    extract::{Path as Segment, Query, State, rejection::QueryRejection},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use serde_json::{Value, json};
@@ -22,9 +25,7 @@ use std::{
 
 const DEFAULT_PAGE: usize = 50;
 const MAX_PAGE: usize = 100;
-/// Every published item is the first revision; later revisions are not built.
-const REVISION: u32 = 1;
-
+const MAX_SEARCH_BYTES: usize = 100;
 fn prefix(kind: Kind) -> &'static str {
     match kind {
         Kind::Recipe => "rec-",
@@ -32,13 +33,14 @@ fn prefix(kind: Kind) -> &'static str {
     }
 }
 
-/// The public id of a submission once it is published: its kind and the submission's number.
-pub(crate) fn public_id(record: &Record) -> String {
-    format!(
-        "{}{}",
-        prefix(record.kind),
-        record.id.trim_start_matches("sub-")
-    )
+/// The public id of an item: its kind and the number of the submission that started it.
+fn public_id(kind: Kind, root: &str) -> String {
+    format!("{}{}", prefix(kind), root.trim_start_matches("sub-"))
+}
+
+/// The submission that started the item this content revises, if it names one.
+pub(crate) fn revised(kind: Kind, content: &Value) -> Option<String> {
+    submission_id(kind, content["revises"].as_str()?)
 }
 
 fn submission_id(kind: Kind, public: &str) -> Option<String> {
@@ -54,9 +56,9 @@ fn accepted<'a>(record: &'a Record, decision: &'a Decision) -> &'a str {
 /// A published tag: id, class, basis and, for a derived tag, the rule that produced it.
 type Tag<'a> = (&'a str, &'a str, &'static str, Option<&'a str>);
 
-/// The tags of a published item. Nutrition tags are published only when the stored rule
-/// report derived them; a contributor's statement never publishes one. Composition and
-/// condition tags are the declared ones that are in the vocabulary, marked as declared.
+/// The tags of a published item. Nutrition and composition tags are published only when the
+/// stored rule report derived them; a contributor's statement never publishes one. Condition
+/// tags are the declared ones that are in the vocabulary, marked as declared.
 fn tags<'a>(rules: &'a checks::Rules, content: &'a Value, report: &'a Value) -> Vec<Tag<'a>> {
     let declared = content["tags"]
         .as_array()
@@ -64,7 +66,7 @@ fn tags<'a>(rules: &'a checks::Rules, content: &'a Value, report: &'a Value) -> 
         .flatten()
         .filter_map(Value::as_str)
         .filter_map(|tag| Some((tag, rules.tag_class(tag)?, "declared", None)))
-        .filter(|(_, class, ..)| *class != "nutrition");
+        .filter(|(_, class, ..)| *class == "condition");
     let derived = report["derived_tags"]
         .as_array()
         .into_iter()
@@ -80,58 +82,164 @@ fn tags<'a>(rules: &'a checks::Rules, content: &'a Value, report: &'a Value) -> 
     known
 }
 
-struct Listing {
-    public_id: String,
-    kind: Kind,
-    published_at: u64,
+/// One accepted submission of an item.
+struct Revision {
+    submission: String,
+    /// The number stored with the decision; orders the revisions of an item.
+    number: u32,
+    decided_at: u64,
+    /// False once a moderator withdrew it; it keeps its number.
+    live: bool,
     title: String,
+    /// The title as it is searched: lower case, single spaces.
+    search: String,
     language: Option<String>,
     tags: Vec<String>,
 }
 
-/// Published items in publication order, keyed by submission id.
+/// A published item: its revisions in the order they were accepted.
+struct Item {
+    kind: Kind,
+    revisions: Vec<Revision>,
+}
+
+impl Item {
+    fn first(&self) -> u64 {
+        self.revisions.first().map_or(0, |r| r.decided_at)
+    }
+
+    /// The newest revision that is not withdrawn, with its number.
+    fn latest(&self) -> Option<(usize, &Revision)> {
+        self.revisions
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, revision)| revision.live)
+            .map(|(index, revision)| (index + 1, revision))
+    }
+}
+
+/// Published items in the order they were first published, keyed by the submission that
+/// started them.
 #[derive(Default)]
 pub(crate) struct Index {
     order: BTreeSet<(u64, String)>,
-    entries: HashMap<String, Listing>,
+    items: HashMap<String, Item>,
+    /// Accepted submission to the item it belongs to.
+    roots: HashMap<String, String>,
 }
 
 struct Filter {
     kind: Kind,
     tags: Vec<String>,
     language: Option<String>,
+    /// Words that must all occur in the title.
+    words: Vec<String>,
     after: Option<(u64, String)>,
     limit: usize,
 }
 
 impl Index {
-    pub(crate) fn insert(&mut self, rules: &checks::Rules, record: &Record, decision: &Decision) {
+    /// Adds an accepted submission; `live` is false when it was withdrawn since.
+    pub(crate) fn insert(
+        &mut self,
+        rules: &checks::Rules,
+        record: &Record,
+        decision: &Decision,
+        live: bool,
+    ) {
         let Ok(content) = serde_json::from_str::<Value>(accepted(record, decision)) else {
             return;
         };
+        if self.roots.contains_key(&record.id) {
+            return;
+        }
         let title = match record.kind {
             Kind::Recipe => &content["title"],
             Kind::Ingredient => &content["name"],
         };
-        let listing = Listing {
-            public_id: public_id(record),
-            kind: record.kind,
-            published_at: decision.decided_at,
+        let root = revised(record.kind, &content).unwrap_or_else(|| record.id.clone());
+        let revision = Revision {
+            submission: record.id.clone(),
+            // A decision from before revisions existed started its item.
+            number: decision
+                .revision
+                .unwrap_or(if root == record.id { 1 } else { u32::MAX }),
+            decided_at: decision.decided_at,
+            live,
             title: title.as_str().unwrap_or_default().to_owned(),
+            search: checks::normalize(title.as_str().unwrap_or_default()),
             language: content["language"].as_str().map(str::to_owned),
             tags: tags(rules, &content, &decision.report)
                 .into_iter()
                 .map(|(tag, ..)| tag.to_owned())
                 .collect(),
         };
-        self.order.insert((listing.published_at, record.id.clone()));
-        self.entries.insert(record.id.clone(), listing);
+        let item = self.items.entry(root.clone()).or_insert(Item {
+            kind: record.kind,
+            revisions: Vec::new(),
+        });
+        self.order.remove(&(item.first(), root.clone()));
+        item.revisions.push(revision);
+        item.revisions.sort_by(|a, b| {
+            (a.number, a.decided_at, &a.submission).cmp(&(b.number, b.decided_at, &b.submission))
+        });
+        self.order.insert((item.first(), root.clone()));
+        self.roots.insert(record.id.clone(), root);
     }
 
-    pub(crate) fn remove(&mut self, submission: &str) {
-        if let Some(listing) = self.entries.remove(submission) {
-            self.order
-                .remove(&(listing.published_at, submission.to_owned()));
+    /// The revision number an acceptance of this content gets: the next one of the item it
+    /// revises, or 1 for a new item. Call it and `insert` under the store lock, so that two
+    /// acceptances never get the same number.
+    pub(crate) fn next_revision(&self, record: &Record, content: &str) -> u32 {
+        serde_json::from_str::<Value>(content)
+            .ok()
+            .and_then(|content| revised(record.kind, &content))
+            .and_then(|root| self.items.get(&root))
+            .map_or(1, |item| {
+                u32::try_from(item.revisions.len())
+                    .unwrap_or(u32::MAX)
+                    .saturating_add(1)
+            })
+    }
+
+    /// The item a submission started, if that submission is published as its first revision.
+    fn item(&self, kind: Kind, root: &str) -> Option<&Item> {
+        self.items
+            .get(root)
+            .filter(|item| item.kind == kind && item.revisions.iter().any(|r| r.submission == root))
+    }
+
+    /// Whether a new revision of this item can be accepted: it exists and is not withdrawn.
+    pub(crate) fn revisable(&self, kind: Kind, root: &str) -> bool {
+        self.item(kind, root)
+            .is_some_and(|item| item.latest().is_some())
+    }
+
+    /// The public id and revision number under which an accepted submission is published.
+    pub(crate) fn locate(&self, kind: Kind, submission: &str) -> Option<(String, usize)> {
+        let root = self.roots.get(submission)?;
+        let number = self
+            .item(kind, root)?
+            .revisions
+            .iter()
+            .position(|r| r.submission == submission && r.live)?;
+        Some((public_id(kind, root), number + 1))
+    }
+
+    /// Marks a withdrawn submission; the item shows its newest remaining revision.
+    pub(crate) fn withdraw(&mut self, submission: &str) {
+        let revision = self
+            .roots
+            .get(submission)
+            .and_then(|root| self.items.get_mut(root))
+            .and_then(|item| {
+                item.revisions
+                    .iter_mut()
+                    .find(|r| r.submission == submission)
+            });
+        if let Some(revision) = revision {
+            revision.live = false;
         }
     }
 
@@ -144,11 +252,17 @@ impl Index {
         let mut rows = Vec::new();
         let mut last = None;
         for key in self.order.range((start, Bound::Unbounded)) {
-            let Some(listing) = self.entries.get(&key.1) else {
+            let Some((number, listing)) = self
+                .item(filter.kind, &key.1)
+                .and_then(|item| item.latest())
+            else {
                 continue;
             };
-            if listing.kind != filter.kind
-                || filter.tags.iter().any(|tag| !listing.tags.contains(tag))
+            if filter.tags.iter().any(|tag| !listing.tags.contains(tag))
+                || filter
+                    .words
+                    .iter()
+                    .any(|word| !listing.search.contains(word))
                 || filter
                     .language
                     .as_ref()
@@ -163,9 +277,10 @@ impl Index {
                 );
             }
             rows.push(json!({
-                "id": listing.public_id,
-                "revision": REVISION,
-                "published_at": listing.published_at,
+                "id": public_id(filter.kind, &key.1),
+                "revision": number,
+                "published_at": key.0,
+                "revised_at": listing.decided_at,
                 "title": listing.title,
                 "language": listing.language,
                 "tags": listing.tags,
@@ -189,6 +304,7 @@ fn filter(
         kind,
         tags: Vec::new(),
         language: None,
+        words: Vec::new(),
         after: None,
         limit: DEFAULT_PAGE,
     };
@@ -199,6 +315,15 @@ fn filter(
             "language" if filter.language.is_none() => {
                 filter.language = Some(value.to_ascii_lowercase());
             }
+            "q" if filter.words.is_empty()
+                && (1..=MAX_SEARCH_BYTES).contains(&value.trim().len()) =>
+            {
+                filter.words = checks::normalize(&value)
+                    .split(' ')
+                    .map(str::to_owned)
+                    .collect();
+            }
+            "q" => return Err("q must be 1–100 bytes of text and may be given once"),
             "after" => {
                 let cursor = value
                     .split_once('.')
@@ -215,7 +340,7 @@ fn filter(
             },
             _ => {
                 return Err(
-                    "Use tag=<id> (repeatable), language=<code>, after=<next> and limit=1–100",
+                    "Use tag=<id> (repeatable), language=<code>, q=<words in the title>, after=<next> and limit=1–100",
                 );
             }
         }
@@ -223,7 +348,15 @@ fn filter(
     Ok(filter)
 }
 
-pub(crate) fn list(shared: &Shared, kind: Kind, query: Vec<(String, String)>) -> Response {
+pub(crate) fn list(
+    shared: &Shared,
+    headers: &HeaderMap,
+    kind: Kind,
+    query: Vec<(String, String)>,
+) -> Response {
+    if let Some(response) = crate::unread(shared, headers) {
+        return response;
+    }
     let filter = match filter(shared, kind, query) {
         Ok(filter) => filter,
         Err(message) => return bad_query(message),
@@ -243,33 +376,75 @@ fn not_found() -> Response {
     )
 }
 
+/// Which revision of an item to read; the newest one that is not withdrawn by default.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Version {
+    revision: Option<usize>,
+}
+
+fn withdrawn() -> Response {
+    problem(
+        StatusCode::GONE,
+        "withdrawn",
+        "This item was withdrawn from the published data set",
+    )
+}
+
 pub(crate) async fn read(
     State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
     Segment(id): Segment<String>,
+    version: Result<Query<Version>, QueryRejection>,
     kind: Kind,
 ) -> Response {
-    let Some(submission) = submission_id(kind, &id) else {
+    if let Some(response) = crate::unread(&shared, &headers) {
+        return response;
+    }
+    let Ok(Query(version)) = version else {
+        return bad_query("Use revision=<number> or no query");
+    };
+    let Some(root) = submission_id(kind, &id) else {
         return not_found();
+    };
+    // Which submission holds the wanted revision, its number, the newest one and the dates.
+    let chosen = {
+        let Ok(index) = shared.published.lock() else {
+            return storage(&store::Error::Storage);
+        };
+        let Some(item) = index.item(kind, &root) else {
+            return not_found();
+        };
+        let latest = item.latest().map(|(number, _)| number);
+        let wanted = match version.revision {
+            Some(number) => number
+                .checked_sub(1)
+                .and_then(|i| item.revisions.get(i))
+                .map(|r| (number, r)),
+            None => item.latest(),
+        };
+        match wanted {
+            Some((number, revision)) if revision.live => {
+                Ok((revision.submission.clone(), number, latest, item.first()))
+            }
+            // A number that was never given is unknown; everything else was withdrawn.
+            None if version.revision.is_some() => Err(not_found()),
+            _ => Err(withdrawn()),
+        }
+    };
+    let (submission, number, latest, first) = match chosen {
+        Ok(chosen) => chosen,
+        Err(response) => return response,
     };
     let entry = match with_store(shared.clone(), move |store| store.get(&submission)).await {
         Ok(entry) => entry,
         Err(store::Error::NotFound) => return not_found(),
         Err(error) => return storage(&error),
     };
-    if entry.record.kind != kind {
-        return not_found();
-    }
-    if entry.withdrawal.is_some() {
-        return problem(
-            StatusCode::GONE,
-            "withdrawn",
-            "This item was withdrawn from the published data set",
-        );
-    }
     let Some(decision) = entry.published() else {
-        return not_found();
+        return withdrawn();
     };
-    let Ok(content) = serde_json::from_str::<Value>(accepted(&entry.record, decision)) else {
+    let Ok(mut content) = serde_json::from_str::<Value>(accepted(&entry.record, decision)) else {
         return storage(&store::Error::Storage);
     };
     let tags: Vec<Value> = tags(&shared.rules, &content, &decision.report)
@@ -287,11 +462,17 @@ pub(crate) async fn read(
         report.remove("id");
         report.remove("kind");
     }
+    // The link to the item is the id it is read under, not content.
+    if let Some(content) = content.as_object_mut() {
+        content.remove("revises");
+    }
     let mut body = json!({
         "id": id,
         "kind": kind,
-        "revision": REVISION,
-        "published_at": decision.decided_at,
+        "revision": number,
+        "latest_revision": latest,
+        "published_at": first,
+        "revised_at": decision.decided_at,
         "tags": tags,
         "checks": checks,
         "content": content,

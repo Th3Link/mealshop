@@ -3,10 +3,12 @@
 //!
 //! Uploads are validated for shape and size and stored unchanged. A rule report can be read
 //! per submission, and a moderator decides each one once. Accepted submissions are readable
-//! without a secret as the published data set until a moderator withdraws them.
+//! as the published data set until a moderator withdraws them; the operator chooses whether
+//! that reading needs a token.
 mod checks;
 mod decimal;
 mod model;
+mod models;
 mod moderation;
 mod published;
 mod store;
@@ -14,11 +16,13 @@ mod store;
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path as Segment, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    extract::{DefaultBodyLimit, Path as Segment, Query, Request, State},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+pub use models::{ModelApi, ModelConfig};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -33,12 +37,46 @@ pub const MAX_BODY_BYTES: usize = 262_144;
 /// Shortest accepted upload secret in bytes.
 pub const MIN_SECRET_BYTES: usize = 32;
 
+/// Who may read the published data set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadAccess {
+    /// Anyone, without a token (F43-READ).
+    Public,
+    /// Only a request that presents one of the configured tokens.
+    Token,
+}
+
+impl std::str::FromStr for ReadAccess {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "public" => Ok(Self::Public),
+            "token" => Ok(Self::Token),
+            _ => Err("Read access is \"public\" or \"token\"".to_owned()),
+        }
+    }
+}
+
 /// Operator configuration of one service instance.
 pub struct Config {
-    /// Shared secret every upload presents as a bearer token (F43-ADMISSION).
-    pub upload_secret: String,
-    /// Secret a moderator presents as a bearer token; moderation is switched off without it.
+    /// Shared secret an upload presents as a bearer token (F43-ADMISSION). Needed unless an
+    /// access token is set.
+    pub upload_secret: Option<String>,
+    /// Secret a moderator presents as a bearer token; without it and without an access token
+    /// moderation is switched off.
     pub moderator_secret: Option<String>,
+    /// One general token that admits uploading, moderating and reading (F43-ACCESS), for an
+    /// operator who runs the service for themselves.
+    pub access_token: Option<String>,
+    /// Whether reading the published data set and the tag vocabulary needs a token.
+    pub read_access: ReadAccess,
+    /// Token that only reads, for clients of a service whose reading needs a token.
+    pub read_token: Option<String>,
+    /// Self-hosted model asked about lines the rules left open; no model stage without it.
+    pub micro_model: Option<ModelConfig>,
+    /// Model asked only when a moderator approves it for one submission.
+    pub frontier_model: Option<ModelConfig>,
     /// Directory that holds the submission buffer.
     pub data_dir: PathBuf,
     /// HTTPS origin image links must point to; image links are rejected while it is absent.
@@ -47,11 +85,28 @@ pub struct Config {
     pub capacity: usize,
     /// New submissions accepted per minute across all uploaders.
     pub uploads_per_minute: u32,
+    /// Reads of the published data set and the vocabulary answered per minute across all
+    /// readers; 0 switches the ceiling off.
+    pub reads_per_minute: u32,
+    /// Web origins whose pages may call the API from a browser: `*` for any, or a
+    /// comma-separated list of origins. No cross-origin headers are sent without it.
+    pub cors_origins: Option<String>,
 }
 
 struct Shared {
-    secret: Vec<u8>,
+    secret: Option<Vec<u8>>,
     moderator: Option<Vec<u8>>,
+    general: Option<Vec<u8>>,
+    reader: Option<Vec<u8>>,
+    read_access: ReadAccess,
+    cors: Cors,
+    reads_per_minute: u32,
+    /// The minute being counted and the reads answered in it.
+    reads: Mutex<(u64, u32)>,
+    micro: Option<models::Model>,
+    frontier: Option<models::Model>,
+    /// Submissions waiting for the automatic micro stage; absent without a micro model.
+    micro_queue: Option<tokio::sync::mpsc::UnboundedSender<String>>,
     cdn: Option<model::CdnOrigin>,
     rules: checks::Rules,
     store: Mutex<Store>,
@@ -59,29 +114,50 @@ struct Shared {
     published: Mutex<published::Index>,
 }
 
+/// Refuses access settings that cannot work or that give one value two roles.
+fn secrets(config: &Config) -> Result<(), String> {
+    let secrets = [
+        ("upload secret", &config.upload_secret),
+        ("moderator secret", &config.moderator_secret),
+        ("access token", &config.access_token),
+        ("read token", &config.read_token),
+    ];
+    if config.read_token.is_some() && config.read_access == ReadAccess::Public {
+        return Err(
+            "A read token has no effect while reading is public; set read access to \"token\" or remove it"
+                .to_owned(),
+        );
+    }
+    if config.upload_secret.is_none() && config.access_token.is_none() {
+        return Err("Set an upload secret or an access token".to_owned());
+    }
+    for (index, (name, secret)) in secrets.iter().enumerate() {
+        let Some(secret) = secret else { continue };
+        if secret.len() < MIN_SECRET_BYTES {
+            return Err(format!(
+                "The {name} needs at least {MIN_SECRET_BYTES} bytes"
+            ));
+        }
+        for (other, earlier) in &secrets[..index] {
+            if earlier.as_ref() == Some(secret) {
+                return Err(format!(
+                    "The {name} must differ from the {other}; one token for everything is the access token alone"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Builds the HTTP API.
 ///
 /// # Errors
-/// Returns an operator-facing message when a secret is too short, the moderator secret equals
-/// the upload secret, the CDN origin is not a
+/// Returns an operator-facing message when neither an upload secret nor an access token is
+/// set, a secret is too short, two secrets are equal, the CDN origin is not a
 /// plain HTTPS origin, the data directory cannot be prepared or the embedded reference data
 /// cannot be read.
 pub fn router(config: Config) -> Result<Router, String> {
-    if config.upload_secret.len() < MIN_SECRET_BYTES {
-        return Err(format!(
-            "The upload secret needs at least {MIN_SECRET_BYTES} bytes"
-        ));
-    }
-    if let Some(moderator) = &config.moderator_secret {
-        if moderator.len() < MIN_SECRET_BYTES {
-            return Err(format!(
-                "The moderator secret needs at least {MIN_SECRET_BYTES} bytes"
-            ));
-        }
-        if *moderator == config.upload_secret {
-            return Err("The moderator secret must differ from the upload secret".to_owned());
-        }
-    }
+    secrets(&config)?;
     let cdn = config
         .cdn_origin
         .as_deref()
@@ -99,17 +175,55 @@ pub fn router(config: Config) -> Result<Router, String> {
     let rules = checks::Rules::embedded().map_err(|e| format!("Reference data: {e}"))?;
     let mut index = published::Index::default();
     store
-        .published(&mut |record, decision| index.insert(&rules, record, decision))
+        .published(&mut |record, decision, live| index.insert(&rules, record, decision, live))
         .map_err(|e| format!("Cannot read the decisions: {e}"))?;
+    let micro = config
+        .micro_model
+        .map(|model| models::Model::new(model, "micro"))
+        .transpose()?;
+    let frontier = config
+        .frontier_model
+        .map(|model| models::Model::new(model, "frontier"))
+        .transpose()?;
+    // The automatic stage needs a runtime to work in; without one (or without a micro model)
+    // a moderator can still ask for a run.
+    let waiting = store.undecided();
+    let worker = micro
+        .as_ref()
+        .and_then(|_| tokio::runtime::Handle::try_current().ok())
+        .map(|runtime| (runtime, tokio::sync::mpsc::unbounded_channel()));
+    let (micro_queue, start) = match worker {
+        Some((runtime, (sender, receiver))) => (Some(sender), Some((runtime, receiver))),
+        None => (None, None),
+    };
     let shared = Arc::new(Shared {
-        secret: config.upload_secret.into_bytes(),
+        cors: Cors::parse(config.cors_origins.as_deref())?,
+        reads_per_minute: config.reads_per_minute,
+        reads: Mutex::new((0, 0)),
+        micro,
+        frontier,
+        micro_queue,
+        secret: config.upload_secret.map(String::into_bytes),
         moderator: config.moderator_secret.map(String::into_bytes),
+        general: config.access_token.map(String::into_bytes),
+        reader: config.read_token.map(String::into_bytes),
+        read_access: config.read_access,
         cdn,
         rules,
         store: Mutex::new(store),
         published: Mutex::new(index),
     });
-    Ok(Router::new()
+    if let Some((runtime, receiver)) = start {
+        runtime.spawn(models::worker(Arc::downgrade(&shared), receiver));
+        for id in waiting {
+            shared.enqueue(&id);
+        }
+    }
+    Ok(routes(shared))
+}
+
+fn routes(shared: Arc<Shared>) -> Router {
+    Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route(
             "/openapi.json",
@@ -132,10 +246,15 @@ pub fn router(config: Config) -> Result<Router, String> {
         .route("/v1/submissions/{id}/checks", get(report))
         .route("/v1/tags", get(tags))
         .route("/v1/moderation/queue", get(moderation::queue))
+        .route("/v1/moderation/stats", get(moderation::stats))
         .route("/v1/moderation/submissions/{id}", get(moderation::read))
         .route(
             "/v1/moderation/submissions/{id}/decision",
             post(moderation::decide),
+        )
+        .route(
+            "/v1/moderation/submissions/{id}/model-checks",
+            post(moderation::model_check),
         )
         .route(
             "/v1/moderation/submissions/{id}/withdrawal",
@@ -143,26 +262,41 @@ pub fn router(config: Config) -> Result<Router, String> {
         )
         .route(
             "/v1/recipes",
-            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
-                published::list(&s, Kind::Recipe, q)
-            }),
+            get(
+                |State(s): State<Arc<Shared>>, h: HeaderMap, Query(q)| async move {
+                    published::list(&s, &h, Kind::Recipe, q)
+                },
+            ),
         )
         .route(
             "/v1/recipes/{id}",
-            get(|s, p| published::read(s, p, Kind::Recipe)),
+            get(|s, h, p, q| published::read(s, h, p, q, Kind::Recipe)),
         )
         .route(
             "/v1/ingredients",
-            get(|State(s): State<Arc<Shared>>, Query(q)| async move {
-                published::list(&s, Kind::Ingredient, q)
-            }),
+            get(
+                |State(s): State<Arc<Shared>>, h: HeaderMap, Query(q)| async move {
+                    published::list(&s, &h, Kind::Ingredient, q)
+                },
+            ),
         )
         .route(
             "/v1/ingredients/{id}",
-            get(|s, p| published::read(s, p, Kind::Ingredient)),
+            get(|s, h, p, q| published::read(s, h, p, q, Kind::Ingredient)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .with_state(shared))
+        .layer(axum::middleware::from_fn_with_state(shared.clone(), cors))
+        .with_state(shared)
+}
+
+impl Shared {
+    /// Hands a submission to the automatic micro stage, if there is one.
+    fn enqueue(&self, id: &str) {
+        if let Some(queue) = &self.micro_queue {
+            // A closed queue only means the worker is gone; the upload itself is stored.
+            let _ = queue.send(id.to_owned());
+        }
+    }
 }
 
 fn problem(status: StatusCode, code: &str, message: &str) -> Response {
@@ -173,15 +307,159 @@ fn problem(status: StatusCode, code: &str, message: &str) -> Response {
         .into_response()
 }
 
-fn bearer(headers: &HeaderMap, secret: &[u8]) -> bool {
-    headers
+/// Whether the request presents one of the given secrets. Every configured secret is
+/// compared, so the time taken does not tell which one matched.
+fn bearer(headers: &HeaderMap, secrets: &[&Option<Vec<u8>>]) -> bool {
+    let Some(token) = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.as_bytes().strip_prefix(b"Bearer "))
-        .is_some_and(|token| bool::from(token.ct_eq(secret)))
+    else {
+        return false;
+    };
+    secrets
+        .iter()
+        .filter_map(|secret| secret.as_deref())
+        .fold(false, |found, secret| {
+            found | bool::from(token.ct_eq(secret))
+        })
 }
 
 fn admitted(shared: &Shared, headers: &HeaderMap) -> bool {
-    bearer(headers, &shared.secret)
+    bearer(headers, &[&shared.secret, &shared.general])
+}
+
+/// The response that turns a reader of the published data set or the vocabulary away, or
+/// `None`.
+fn unread(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
+    let allowed = shared.read_access == ReadAccess::Public
+        || bearer(
+            headers,
+            &[
+                &shared.secret,
+                &shared.moderator,
+                &shared.general,
+                &shared.reader,
+            ],
+        );
+    if !allowed {
+        return Some(challenge(
+            "access_token_required",
+            "This service is not public: send a token as \"Authorization: Bearer <token>\"",
+        ));
+    }
+    // One ceiling for all readers: it protects the service, it does not share it fairly.
+    if shared.reads_per_minute > 0 {
+        let minute = now() / 60;
+        let mut reads = shared.reads.lock().ok()?;
+        if reads.0 != minute {
+            *reads = (minute, 0);
+        }
+        if reads.1 >= shared.reads_per_minute {
+            let mut response = problem(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_reads",
+                "Too many reads right now; try again in a minute",
+            );
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
+            return Some(response);
+        }
+        reads.1 += 1;
+    }
+    None
+}
+
+/// Which web origins may call the API from a browser.
+enum Cors {
+    Off,
+    Any,
+    Origins(Vec<String>),
+}
+
+impl Cors {
+    fn parse(setting: Option<&str>) -> Result<Self, String> {
+        match setting.map(str::trim) {
+            None | Some("") => Ok(Self::Off),
+            Some("*") => Ok(Self::Any),
+            Some(list) => list
+                .split(',')
+                .map(|origin| {
+                    let origin = origin.trim();
+                    // An origin is scheme, host and port: what a browser sends, no path.
+                    url::Url::parse(origin)
+                        .ok()
+                        .filter(|url| {
+                            matches!(url.scheme(), "http" | "https")
+                                && url.origin().ascii_serialization() == origin
+                        })
+                        .map(|_| origin.to_owned())
+                        .ok_or_else(|| {
+                            format!(
+                                "CORS origin \"{origin}\" is not an origin like https://app.example"
+                            )
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(Self::Origins),
+        }
+    }
+
+    /// The value of `Access-Control-Allow-Origin` for a request from this origin, if allowed.
+    fn allow(&self, origin: &HeaderValue) -> Option<HeaderValue> {
+        match self {
+            Self::Off => None,
+            Self::Any => Some(HeaderValue::from_static("*")),
+            Self::Origins(origins) => origins
+                .iter()
+                .any(|allowed| allowed.as_bytes() == origin.as_bytes())
+                .then(|| origin.clone()),
+        }
+    }
+}
+
+/// Lets pages of the configured origins call the API. Tokens travel in the `Authorization`
+/// header, never in cookies, so no credentials mode is offered.
+async fn cors(State(shared): State<Arc<Shared>>, request: Request, next: Next) -> Response {
+    let allowed = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|origin| shared.cors.allow(origin));
+    let preflight = request.method() == Method::OPTIONS
+        && request
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
+    let mut response = if preflight && allowed.is_some() {
+        let mut response = StatusCode::NO_CONTENT.into_response();
+        let headers = response.headers_mut();
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST, OPTIONS"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("authorization, content-type, idempotency-key"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        response
+    } else {
+        next.run(request).await
+    };
+    if let Some(origin) = allowed {
+        let headers = response.headers_mut();
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        headers.insert(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            HeaderValue::from_static("retry-after"),
+        );
+        if matches!(shared.cors, Cors::Origins(_)) {
+            headers.append(header::VARY, HeaderValue::from_static("origin"));
+        }
+    }
+    response
 }
 
 fn challenge(code: &str, message: &str) -> Response {
@@ -195,7 +473,7 @@ fn challenge(code: &str, message: &str) -> Response {
 fn unauthorized() -> Response {
     challenge(
         "upload_secret_required",
-        "Send the upload secret as \"Authorization: Bearer <secret>\"",
+        "Send the upload secret or the access token as \"Authorization: Bearer <secret>\"",
     )
 }
 
@@ -271,6 +549,15 @@ fn summary(record: &Record) -> Value {
     })
 }
 
+/// The public id and revision number under which a submission is published, if it is.
+fn located(shared: &Shared, record: &Record) -> Option<(String, usize)> {
+    shared
+        .published
+        .lock()
+        .ok()?
+        .locate(record.kind, &record.id)
+}
+
 /// Runs a store operation off the async workers; file I/O and the lock are blocking.
 async fn with_store<T: Send + 'static>(
     shared: Arc<Shared>,
@@ -330,12 +617,15 @@ async fn submit(
         );
     }
     let now = now();
-    match with_store(shared, move |store| {
+    match with_store(shared.clone(), move |store| {
         store.submit(kind, &key, &original, now)
     })
     .await
     {
         Ok(Outcome::Created(record)) => {
+            if kind == Kind::Recipe {
+                shared.enqueue(&record.id);
+            }
             (StatusCode::CREATED, Json(summary(&record))).into_response()
         }
         Ok(Outcome::Replayed(record)) => Json(summary(&record)).into_response(),
@@ -351,15 +641,16 @@ async fn read(
     if !admitted(&shared, &headers) {
         return unauthorized();
     }
-    match with_store(shared, move |store| store.get(&id)).await {
+    match with_store(shared.clone(), move |store| store.get(&id)).await {
         Ok(entry) => {
             let Ok(content) = serde_json::from_str::<Value>(&entry.record.original) else {
                 return storage(&store::Error::Storage);
             };
             let mut body = summary(&entry.record);
             body["content"] = content;
-            if entry.published().is_some() {
-                body["published"] = json!(published::public_id(&entry.record));
+            if let Some((public, revision)) = located(&shared, &entry.record) {
+                body["published"] = json!(public);
+                body["revision"] = json!(revision);
             }
             if let Some(decision) = entry.decision {
                 body["decided_at"] = json!(decision.decided_at);
@@ -393,8 +684,9 @@ async fn report(
 }
 
 async fn tags(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
-    if !admitted(&shared, &headers) {
-        return unauthorized();
+    // The vocabulary explains the tags of published items, so it is read like them.
+    if let Some(response) = unread(&shared, &headers) {
+        return response;
     }
     Json(shared.rules.vocabulary()).into_response()
 }
