@@ -228,6 +228,45 @@ void main() {
       expect(typedLines[0]['grams'], '1500.000000');
       expect(typedLines[1]['quantity'], {'amount': '3', 'unit': 'piece'});
       expect(typedLines[1].containsKey('grams'), false);
+      // A liked starter dish waits as a suggestion in the real core, opens as an import
+      // preview with its source and leaves when it is removed (F41, FL-TASTE-USE A).
+      final handed = await call(
+        '/household/suggestions',
+        method: 'POST',
+        body: {
+          'source_url':
+              'https://mealshoprecipes.luehr.dev/v1/recipes/rec-${'a' * 32}',
+          'note': 'Liked at setup. Published under CC0-1.0.',
+          'original': {
+            'title': 'Synthetic liked dish',
+            'author': null,
+            'language': 'de',
+            'yield_text': '2 servings',
+            'ingredients': ['1,5 kg Synthetic local ingredient'],
+            'steps': [
+              {'text': 'Mix.', 'section': null},
+            ],
+            'prep_time': null,
+            'cook_time': null,
+            'total_time': null,
+          },
+        },
+      );
+      final waitingPreview = await call(
+        '/household/imports/preview',
+        method: 'POST',
+        body: {'mode': 'suggestion', 'id': handed['id']},
+      );
+      expect(waitingPreview['method'], 'manual');
+      expect(
+        (await call('/household/suggestions'))['suggestions'] as List,
+        hasLength(1),
+      );
+      await call('/household/suggestions/${handed['id']}', method: 'DELETE');
+      expect(
+        (await call('/household/suggestions'))['suggestions'] as List,
+        isEmpty,
+      );
       final before = (await device.status())['process'] as int;
       // ignore: avoid_print
       print('MEALSHOP_VERIFY_CRASH $before');

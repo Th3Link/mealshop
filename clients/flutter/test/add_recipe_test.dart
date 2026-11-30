@@ -23,6 +23,7 @@ Widget app(Widget screen, {String language = 'en', double scale = 1}) =>
     );
 
 void main() {
+  suggestionTests();
   for (final language in ['en', 'de']) {
     testWidgets(
       'add recipe offers four ways and fits 320 dp at 200 % in $language',
@@ -176,4 +177,95 @@ void main() {
       f.controller.dispose();
     },
   );
+}
+
+/// A liked starter dish as it waits in the inbox.
+Json waitingSuggestion() => {
+  'id': 'suggestion-${'1'.padLeft(32, '0')}',
+  'actor': 'alice',
+  'received_at': 1795996800,
+  'source_url': 'https://mealshoprecipes.luehr.dev/v1/recipes/rec-${'7' * 32}',
+  'note': 'Liked at setup. Published under CC0-1.0.',
+  'original': {
+    'title': 'Synthetic oat bowl',
+    'author': 'Synthetic cook',
+    'language': 'en',
+    'yield_text': '4 servings',
+    'ingredients': ['200 g oats', '3 tomatoes'],
+    'steps': [
+      {'text': 'Cook gently.', 'section': null},
+    ],
+    'prep_time': null,
+    'cook_time': null,
+    'total_time': null,
+  },
+};
+
+void suggestionTests() {
+  testWidgets(
+    'a waiting suggestion is reviewed like an import, saved with its source and then leaves',
+    (tester) async {
+      final f = ContentFixture();
+      await f.start();
+      tester.view.physicalSize = const Size(600, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      f.suggestions.add(waitingSuggestion());
+      String? result;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await Navigator.push<String>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddRecipe(HouseholdApi(f.controller)),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for your review (1)'), findsOneWidget);
+      expect(
+        find.text('2 Ingredients · mealshoprecipes.luehr.dev'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Synthetic oat bowl'));
+      await tester.pumpAndSettle();
+      // The exactly named ingredient is filled in with its exact amount; the other line is not.
+      expect(find.text('Review recipe'), findsOneWidget);
+      expect(find.text('Mapped · check amount below'), findsOneWidget);
+      expect(find.text('Choose matching ingredient'), findsOneWidget);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(f.imported, isEmpty);
+      expect(f.suggestions, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      f.controller.dispose();
+      expect(result, isNull);
+    },
+  );
+
+  testWidgets('a suggestion can be removed and the list hides when empty', (
+    tester,
+  ) async {
+    final f = ContentFixture();
+    await f.start();
+    f.suggestions.add(waitingSuggestion());
+    await tester.pumpWidget(app(AddRecipe(HouseholdApi(f.controller))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove suggestion'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove suggestion'));
+    await tester.pumpAndSettle();
+    expect(f.suggestions, isEmpty);
+    expect(find.textContaining('Waiting for your review'), findsNothing);
+    expect(find.byKey(const Key('add_recipe_text')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    f.controller.dispose();
+  });
 }

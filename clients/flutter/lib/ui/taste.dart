@@ -31,6 +31,9 @@ class _TasteScreenState extends State<TasteScreen> {
   StarterResult? offered;
   final Map<String, String> ratings = {};
   String? failure, starterFailure;
+
+  /// Liked dishes handed in for review after the last save, and those that could not be.
+  int? waiting, refused;
   bool busy = false;
   String get id => widget.person['id'] as String;
   Json? get declared {
@@ -106,11 +109,28 @@ class _TasteScreenState extends State<TasteScreen> {
           ],
         },
       );
+      // A liked dish waits as a suggestion and becomes a recipe only through review (FL-TASTE-USE A).
+      var handed = 0, failed = 0;
+      for (final dish in offered!.dishes) {
+        if (ratings[dish.id] != 'like') continue;
+        try {
+          await widget.api.household(
+            '/suggestions',
+            method: 'POST',
+            body: starterSuggestion(dish),
+          );
+          handed++;
+        } catch (_) {
+          failed++;
+        }
+      }
       if (mounted) {
         setState(() {
           data = value;
           offered = null;
           ratings.clear();
+          waiting = handed;
+          refused = failed;
         });
       }
     } catch (e) {
@@ -214,6 +234,10 @@ class _TasteScreenState extends State<TasteScreen> {
                 Text(widget.person['name'] as String, style: text.titleLarge),
                 const SizedBox(height: 8),
                 Text(context.t('taste_intro')),
+                if (offered == null && (waiting ?? 0) > 0)
+                  Note('${context.t('taste_waiting')}: $waiting'),
+                if (offered == null && (refused ?? 0) > 0)
+                  Note('${context.t('taste_refused')}: $refused'),
                 if (current != null && offered == null) ...[
                   SectionTitle(
                     '${context.t('taste_declared')} · ${day(current['declared_at'] as int)}',

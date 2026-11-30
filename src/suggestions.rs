@@ -6,8 +6,8 @@ use crate::{
     recipe_origin::Origin,
 };
 use axum::{
-    Extension, Router,
-    extract::{Path as Segment, State},
+    Extension, Json, Router,
+    extract::{Path as Segment, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
     response::Response,
     routing::{delete, get},
@@ -218,7 +218,7 @@ impl Store {
 
 pub(crate) fn routes() -> Router<Shared> {
     Router::new()
-        .route("/api/household/suggestions", get(list))
+        .route("/api/household/suggestions", get(list).post(hand_in))
         .route("/api/household/suggestions/{id}", delete(discard))
 }
 fn failure(code: &'static str) -> Response {
@@ -227,6 +227,7 @@ fn failure(code: &'static str) -> Response {
             "suggestion_write_required" => StatusCode::FORBIDDEN,
             "suggestion_not_found" => StatusCode::NOT_FOUND,
             "suggestion_storage_failed" => StatusCode::SERVICE_UNAVAILABLE,
+            "suggestion_capacity" => StatusCode::CONFLICT,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         },
         json!({"code":code}),
@@ -262,6 +263,54 @@ async fn list(
             json!({"revision":store.data.revision,"capacity":CAPACITY,"suggestions":store.list()}),
         ),
         Err(_) => failure("suggestion_storage_failed"),
+    }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HandIn {
+    #[serde(default)]
+    source_url: Option<String>,
+    #[serde(default)]
+    note: Option<String>,
+    original: Candidate,
+}
+/// A household client hands in an unreviewed candidate, for example a starter dish its user
+/// liked (F41, FL-TASTE-USE A). It waits for review like every other suggestion.
+async fn hand_in(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    who: Option<Extension<Authority>>,
+    body: Result<Json<HandIn>, JsonRejection>,
+) -> Response {
+    let actor = household::authority(&state, &headers, who.clone()).user;
+    if let Some(response) = refused(&state, &headers, who) {
+        return response;
+    }
+    let Ok(Json(input)) = body else {
+        return failure("suggestion_invalid");
+    };
+    let Ok(now) = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| ())
+        .and_then(|d| i64::try_from(d.as_secs()).map_err(|_| ()))
+    else {
+        return failure("suggestion_storage_failed");
+    };
+    let result = state
+        .suggestions
+        .lock()
+        .map_err(|_| "suggestion_storage_failed")
+        .and_then(|mut store| store.add(&actor, now, input.source_url, input.note, input.original));
+    match result {
+        Ok((id, replayed)) => household::reply(
+            if replayed {
+                StatusCode::OK
+            } else {
+                StatusCode::CREATED
+            },
+            json!({"id":id,"replayed":replayed}),
+        ),
+        Err(code) => failure(code),
     }
 }
 async fn discard(

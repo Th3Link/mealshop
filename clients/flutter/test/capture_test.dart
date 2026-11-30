@@ -222,62 +222,68 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
-  test(
-    'a photo import is seeded by the text rules, a link import is not',
-    () async {
-      final f = ContentFixture();
-      await f.start();
-      final api = HouseholdApi(f.controller);
-      final items = objects(catalogue()['ingredients']);
-      Json source(bool photo) => {
-        ...preview(),
-        if (photo) 'capture': {'image_id': 'image-1', 'text': 'synthetic'},
-        'candidates': [
-          {
-            ...blankCandidate(),
-            'title': 'Synthetic source',
-            'language': 'de',
-            'yield_text': 'Für 4 Personen',
-            'ingredients': [
-              '2,5 kg Haferflocken',
-              '1-2 Eier',
-              '3 Ei',
-              '2 EL synthetic alias',
-              '1.500 g Haferflocken',
-            ],
-            'steps': <Json>[],
-          },
-        ],
-      };
-      final photo = ImportSession(api, source(true), 0).seed(catalogue: items);
-      expect(photo['servings'], 4);
-      // Exact German decimal; a count without a weight; an ambiguous separator stays empty.
-      // A range and an alias shared by two ingredients identify nothing.
-      expect(photo['lines'], [
+  test('photo and suggestion text is seeded by the text rules, a website import is not', () async {
+    final f = ContentFixture();
+    await f.start();
+    final api = HouseholdApi(f.controller);
+    final items = objects(catalogue()['ingredients']);
+    Json source(bool photo, {String method = 'json_ld'}) => {
+      ...preview(),
+      'method': photo ? 'photo' : method,
+      if (photo) 'capture': {'image_id': 'image-1', 'text': 'synthetic'},
+      'candidates': [
         {
-          'id': 'line-import-0',
-          'ingredient_id': 'oats',
-          'quantity': {'amount': '2.5', 'unit': 'kg'},
+          ...blankCandidate(),
+          'title': 'Synthetic source',
+          'language': 'de',
+          'yield_text': 'Für 4 Personen',
+          'ingredients': [
+            '2,5 kg Haferflocken',
+            '1-2 Eier',
+            '3 Ei',
+            '2 EL synthetic alias',
+            '1.500 g Haferflocken',
+          ],
+          'steps': <Json>[],
         },
-        {
-          'id': 'line-import-2',
-          'ingredient_id': 'egg',
-          'quantity': {'amount': '3', 'unit': 'piece'},
-        },
-        {
-          'id': 'line-import-4',
-          'ingredient_id': 'oats',
-          'quantity': {'amount': '', 'unit': 'g'},
-        },
-      ]);
-      // Without the ingredient list nothing is identified.
-      expect(ImportSession(api, source(true), 0).seed()['lines'], isEmpty);
-      final link = ImportSession(api, source(false), 0).seed(catalogue: items);
-      expect(link['servings'], isNull);
-      expect(link['lines'], isEmpty);
-      f.controller.dispose();
-    },
-  );
+      ],
+    };
+    final photo = ImportSession(api, source(true), 0).seed(catalogue: items);
+    expect(photo['servings'], 4);
+    // Exact German decimal; a count without a weight; an ambiguous separator stays empty.
+    // A range and an alias shared by two ingredients identify nothing.
+    expect(photo['lines'], [
+      {
+        'id': 'line-import-0',
+        'ingredient_id': 'oats',
+        'quantity': {'amount': '2.5', 'unit': 'kg'},
+      },
+      {
+        'id': 'line-import-2',
+        'ingredient_id': 'egg',
+        'quantity': {'amount': '3', 'unit': 'piece'},
+      },
+      {
+        'id': 'line-import-4',
+        'ingredient_id': 'oats',
+        'quantity': {'amount': '', 'unit': 'g'},
+      },
+    ]);
+    // Without the ingredient list nothing is identified.
+    expect(ImportSession(api, source(true), 0).seed()['lines'], isEmpty);
+    final link = ImportSession(api, source(false), 0).seed(catalogue: items);
+    expect(link['servings'], isNull);
+    expect(link['lines'], isEmpty);
+    // A suggestion handed in as text is read like the photo's text.
+    final suggested = ImportSession(
+      api,
+      source(false, method: 'manual'),
+      0,
+    ).seed(catalogue: items);
+    expect(suggested['servings'], 4);
+    expect(suggested['lines'], photo['lines']);
+    f.controller.dispose();
+  });
   testWidgets(
     'wide original photos keep both source edges visible and open a zoomable view',
     (tester) async {

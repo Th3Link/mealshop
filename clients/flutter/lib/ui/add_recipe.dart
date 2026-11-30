@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../capture/import.dart';
 import '../capture/recipe_text.dart';
 import '../connection/nextcloud.dart';
 import '../content/api.dart';
@@ -28,6 +29,7 @@ class AddRecipe extends StatelessWidget {
       children: [
         Text(context.t('add_recipe_intro')),
         const SizedBox(height: 12),
+        SuggestionInbox(api),
         for (final (key, icon, page) in [
           ('text', Icons.notes, RecipeTextEntry(api) as Widget),
           (
@@ -182,6 +184,163 @@ class _RecipeTextEntryState extends State<RecipeTextEntry> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Recipe suggestions waiting for review (F39 slice 2; liked starter dishes, F41). A suggestion
+/// is never a recipe by itself: it is saved only through the same review as an import.
+class SuggestionInbox extends StatefulWidget {
+  const SuggestionInbox(this.api, {super.key});
+  final HouseholdApi api;
+  @override
+  State<SuggestionInbox> createState() => _SuggestionInboxState();
+}
+
+class _SuggestionInboxState extends State<SuggestionInbox> {
+  List<Json> waiting = [];
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    if (!widget.api.writable) return;
+    try {
+      final value = await widget.api.household('/suggestions');
+      if (mounted) setState(() => waiting = objects(value['suggestions']));
+    } catch (_) {
+      // The four ways below stay usable without the waiting list.
+    }
+  }
+
+  Future<void> review(Json suggestion) async {
+    setState(() => busy = true);
+    String? saved;
+    try {
+      final original = object(suggestion['original']);
+      final language = widget.api.controller.language;
+      List<Json> known = [];
+      try {
+        known = objects(
+          (await widget.api.household('/ingredients'))['ingredients'],
+        );
+      } catch (_) {}
+      if (!mounted) return;
+      if (suggestion['source_url'] == null) {
+        // Without a source it is the household's own text, read like typed text.
+        final read = (
+          title: original['title'] as String? ?? '',
+          servings: readServings(original['yield_text'] as String?),
+          ingredients: [
+            for (final line in original['ingredients'] as List)
+              parseIngredientLine(line as String, language),
+          ],
+          steps: [
+            for (final step in objects(original['steps']))
+              step['text'] as String,
+          ],
+        );
+        saved = await openPage<String>(
+          context,
+          RecipeEditor(widget.api, text: TextSeed(read, known, language)),
+        );
+      } else {
+        final preview = await widget.api.household(
+          '/imports/preview',
+          method: 'POST',
+          body: {'mode': 'suggestion', 'id': suggestion['id']},
+        );
+        final session = ImportSession(widget.api, preview, 0);
+        await session.retain(session.seed(catalogue: known));
+        if (!mounted) return;
+        saved = await openPage<String>(
+          context,
+          RecipeEditor(widget.api, importSession: session),
+        );
+      }
+      if (saved != null) {
+        await widget.api.household(
+          '/suggestions/${suggestion['id']}',
+          method: 'DELETE',
+        );
+      }
+    } catch (e) {
+      if (mounted) await showFailure(context, e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    if (!mounted) return;
+    if (saved != null) {
+      Navigator.pop(context, saved);
+    } else {
+      await load();
+    }
+  }
+
+  Future<void> remove(Json suggestion) async {
+    if (!await confirm(
+      context,
+      'suggestion_remove',
+      body: 'suggestion_remove_body',
+    )) {
+      return;
+    }
+    try {
+      await widget.api.household(
+        '/suggestions/${suggestion['id']}',
+        method: 'DELETE',
+      );
+    } catch (e) {
+      if (mounted) await showFailure(context, e);
+    }
+    await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    // One protected import draft exists per device; finish or discard it first.
+    final blocked = widget.api.controller.draft(ImportSession.key) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle('${context.t('suggestions_waiting')} (${waiting.length})'),
+        Note(context.t(blocked ? 'suggestion_draft_open' : 'suggestions_help')),
+        for (final suggestion in waiting)
+          Builder(
+            builder: (context) {
+              final original = object(suggestion['original']);
+              final host = Uri.tryParse(
+                suggestion['source_url'] as String? ?? '',
+              )?.host;
+              return ListTile(
+                key: Key('suggestion_${suggestion['id']}'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.inbox_outlined),
+                title: Text(
+                  original['title'] as String? ??
+                      context.t('suggestion_untitled'),
+                ),
+                subtitle: Text(
+                  [
+                    '${(original['ingredients'] as List).length} ${context.t('ingredients')}',
+                    if (host != null && host.isNotEmpty) host,
+                  ].join(' · '),
+                ),
+                trailing: IconButton(
+                  tooltip: context.t('suggestion_remove'),
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: busy ? null : () => remove(suggestion),
+                ),
+                onTap: busy || blocked ? null : () => review(suggestion),
+              );
+            },
+          ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 }

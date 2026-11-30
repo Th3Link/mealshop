@@ -88,7 +88,9 @@ Delivered so far: slices 1 and 2, acceptance 7 (dictation of the free-text answe
 8 (goals), 11 and 12, and of 9 and 10 the calibration step itself (ADR 0048): dishes fetched
 from the recipe server on an explicit tap, filtered by the person's hard rules, rated like /
 neutral / not for me, stored as a statement "declared at setup" that can be inspected, repeated
-and removed for every person. Open in 9 and 10: suggestions do not read the statement yet, the
+and removed for every person. Liked dishes are handed in as recipe suggestions that wait under
+**Add recipe** and become recipes only through the reviewed import (FL-TASTE-USE A, 2026-11-30).
+Open in 9 and 10: the order of suggestions does not read the statement yet, the
 liked dishes cannot be ordered by hand, and on 2026-11-29 the customer's recipe server had no
 published recipe, so the step currently explains that there is nothing to show.
 
@@ -98,6 +100,8 @@ published recipe, so the step currently explains that there is nothing to show.
   being built in a separate session; nothing is bundled into the app.
 - FL-GOALS: C — coarse goal plus optional weight and target weight, also in connected mode.
 - FL-MODELS (F42): B — models are fetched once after explicit consent from a pinned source.
+- FL-TASTE-USE (2026-11-30): A — a liked starter dish becomes a waiting recipe suggestion,
+  reviewed and saved like an import, plus a soft plus for dishes with the same declared tags.
 - FL-NEXT (2026-11-29): A — goals and consent first, because the recipe server offers no read API
   for the apps yet and its upload secret must not ship inside an app.
 

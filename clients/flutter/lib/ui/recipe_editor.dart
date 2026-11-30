@@ -429,7 +429,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
                             await load();
                             final read =
                                 widget.text?.source[i] ??
-                                (importing!.captured
+                                (importing!.readable
                                     ? parseIngredientLine(
                                         sourceLines[i],
                                         importing!.language,
