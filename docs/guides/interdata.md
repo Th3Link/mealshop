@@ -92,6 +92,7 @@ load it into an API client or a code generator. A test uploads every example in 
 | `GET /v1/submissions/{id}` | The same fields plus the uploaded `content`; once decided also `decided_at` and `reason`. |
 | `GET /v1/submissions/{id}/checks` | The rule report, see below. |
 | `GET /v1/tags` | The tag vocabulary: ids, class, English name, translations; no secret needed by default. |
+| `GET /ui` | A page to look at the published recipes, see Viewer. |
 | `GET /v1/moderation/queue` | Undecided submissions, see Moderation. |
 | `GET /v1/moderation/stats` | Counts of written lines the rules leave open, see Moderation. |
 | `GET /v1/moderation/submissions/{id}` | Upload, current rule report and decision. |
@@ -380,6 +381,16 @@ Limits:
 - A refusal or a cut-off answer of the Claude API counts as a failure; no fallback model is
   requested.
 - Ingredient uploads are not sent to a model.
+
+## Viewer
+
+`https://<host>/` opens `/ui`, a small page that lists, searches (title), filters (tag,
+language) and shows published recipes through the read API (ADR 0053). Derived tags carry an
+outline and open to the rule behind them and its limits. Light and dark themes follow the
+system and can be switched; the choice is remembered in the browser. If reading needs a token
+(`INTERDATA_READ_ACCESS=token`), the page asks for it and keeps it only in that tab. The page
+only reads: it cannot upload or moderate. It shows no images and, for structured lines, the
+catalogue id instead of a name.
 
 ## Published data set
 ```sh

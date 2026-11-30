@@ -84,6 +84,7 @@ A proposal is not customer acceptance of an unresolved choice.
 - [0045: Interdata publishes accepted decisions directly, read without a secret](0045-interdata-published-data-set.md) — Published items are the accepted decisions; in-memory list index; declared tags only; final withdrawal.
 
 - [0046: On-device dictation with whisper.cpp and a consented model download](0046-on-device-dictation.md) — Engine built from a pinned commit; one of two checksummed models fetched after consent; audio in memory only; reviewed text.
+- [0053: A small read-only viewer is served by the Interdata service itself](0053-interdata-viewer.md) — `/ui`: list, search, filter and read published recipes; no build, strict content security policy
 - [0052: Interdata read side: title search in memory, one read ceiling, CORS by listed origin](0052-interdata-read-side-limits.md) — `q` on titles, a global reads-per-minute ceiling, cross-origin headers only for configured origins
 - [0051: Model stages are operator-configured endpoints that only suggest](0051-interdata-model-stages.md) — Micro model automatic, frontier model per moderator approval; closed task, validated answers, stored suggestions; no built-in provider
 - [0050: A correction is an upload that names the item; acceptance numbers the revision](0050-interdata-revisions.md) — `revises` on an upload, next revision under the same public id, number stored with the decision, withdrawal per revision

@@ -19,7 +19,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path as Segment, Query, Request, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
 pub use models::{ModelApi, ModelConfig};
@@ -222,6 +222,26 @@ pub fn router(config: Config) -> Result<Router, String> {
     Ok(routes(shared))
 }
 
+/// One file of the viewer. It loads only its own script and style and talks only to this
+/// origin, so the scripts of other sites cannot run in it and it cannot be framed.
+fn page(content_type: &'static str, body: &'static str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, content_type),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
+                 base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
 fn routes(shared: Arc<Shared>) -> Router {
     Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
@@ -233,6 +253,29 @@ fn routes(shared: Arc<Shared>) -> Router {
                     include_str!("../openapi.json"),
                 )
             }),
+        )
+        .route("/", get(|| async { Redirect::temporary("/ui") }))
+        .route(
+            "/ui",
+            get(|| async {
+                page(
+                    "text/html; charset=utf-8",
+                    include_str!("../web/index.html"),
+                )
+            }),
+        )
+        .route(
+            "/ui/app.js",
+            get(|| async {
+                page(
+                    "text/javascript; charset=utf-8",
+                    include_str!("../web/app.js"),
+                )
+            }),
+        )
+        .route(
+            "/ui/app.css",
+            get(|| async { page("text/css; charset=utf-8", include_str!("../web/app.css")) }),
         )
         .route(
             "/v1/submissions/recipes",
