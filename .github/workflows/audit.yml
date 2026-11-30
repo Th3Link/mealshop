@@ -30,6 +30,8 @@ jobs:
         if: github.event_name == 'schedule'
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # Keep in step with .cargo/audit.toml.
+          ignore: RUSTSEC-2026-0620
   licenses:
     runs-on: ubuntu-latest
     steps:

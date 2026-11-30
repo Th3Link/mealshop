@@ -1,0 +1,9 @@
+# Advisories accepted for now. Each entry states why, since when and when it goes away.
+[advisories]
+ignore = [
+    # curve25519-dalek 4.1.3, AVX-512 backend (published 2026-11-29). It reaches the build only
+    # through `age` 0.11 (device backups, pinned by ADR 0035); the fix needs curve25519-dalek
+    # >= 5.1.0. Customer decision of 2026-11-30: no fixed version is available yet, so ignore
+    # it until one is, then upgrade and remove this entry here and in the audit workflow.
+    "RUSTSEC-2026-0620",
+]
