@@ -635,8 +635,8 @@ const contentMessages = <String, (String, String)>{
     'Spracherkennung auf diesem Handy',
   ),
   'dictation_model_what': (
-    'Dictation needs a speech model. It is downloaded once from huggingface.co and checked before use. After that, dictation works without a network.',
-    'Zum Diktieren wird ein Sprachmodell gebraucht. Es wird einmal von huggingface.co geladen und vor der Nutzung geprüft. Danach funktioniert das Diktieren ohne Netz.',
+    'Dictation needs a speech model. It is downloaded once from models.luehr.dev and checked before use. After that, dictation works without a network.',
+    'Zum Diktieren wird ein Sprachmodell gebraucht. Es wird einmal von models.luehr.dev geladen und vor der Nutzung geprüft. Danach funktioniert das Diktieren ohne Netz.',
   ),
   'dictation_model_private': (
     'Your voice and the recognised text stay on this device. Recognition makes mistakes; you always check the text before it is used.',

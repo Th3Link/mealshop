@@ -111,8 +111,10 @@ void main() {
       expect(pins[index]['sha256'], model.sha256);
       expect(pins[index]['bytes'], model.bytes);
       expect(model.url, startsWith('https://'));
-      // An immutable revision, never a moving branch; within the native size limit.
-      expect(model.url, isNot(contains('/resolve/main/')));
+      // Stored under its checksum on the operator's mirror, so the address cannot move to
+      // another file; the upstream it was copied from is an immutable revision.
+      expect(model.url, endsWith('/${model.sha256}'));
+      expect(pins[index]['source'], isNot(contains('/resolve/main/')));
       expect(model.bytes, lessThanOrEqualTo(268435456));
     }
   });

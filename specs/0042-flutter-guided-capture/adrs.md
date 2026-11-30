@@ -30,8 +30,8 @@ Bundling keeps first use offline but grows every APK; fetching needs a pinned, c
 source, explicit consent, resumable download and a place to host or mirror the files.
 Decision: fetch after consent. The speech model is pinned to an immutable upstream revision and
 can be removed under More → Privacy (ADR 0046). The customer decided to serve the files from
-their own server (FL-MIRROR B, 2026-11-29); the app switches once its address is known and
-keeps the same checksums.
+their own server (FL-MIRROR B, 2026-11-29); the app downloads from `models.luehr.dev` with
+the same checksums, and `speech.json` keeps the upstream address as `source`.
 
 ## D4 — One recipe-text reader for two clients (proposed)
 

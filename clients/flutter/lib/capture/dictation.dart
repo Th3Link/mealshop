@@ -11,8 +11,9 @@ typedef SpeechModel = ({
   int bytes,
 });
 
-const _revision =
-    'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1';
+// The operator's mirror (FL-MIRROR B): unchanged copies of the upstream files recorded as
+// `source` in `speech.json`, stored under their SHA-256.
+const _mirror = 'https://models.luehr.dev';
 
 /// The speech models the app may fetch, most accurate first. Must equal `speech.json` (checked
 /// by a test). German needs the larger one to be usable; see ADR 0046 for the measurement.
@@ -20,14 +21,16 @@ const speechModels = <SpeechModel>[
   (
     id: 'accurate',
     name: 'ggml-small-q5_1.bin',
-    url: '$_revision/ggml-small-q5_1.bin',
+    url:
+        '$_mirror/whisper-small-q5_1/1/ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
     sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
     bytes: 190085487,
   ),
   (
     id: 'compact',
     name: 'ggml-base-q5_1.bin',
-    url: '$_revision/ggml-base-q5_1.bin',
+    url:
+        '$_mirror/whisper-base-q5_1/1/422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
     sha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
     bytes: 59707625,
   ),
