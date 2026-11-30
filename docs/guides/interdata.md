@@ -409,12 +409,14 @@ Limits:
 
 ## Viewer
 
-`https://<host>/` opens `/ui`, a small page that lists, searches (title), filters (tag,
-language) and shows published recipes through the read API (ADR 0054). Derived tags carry an
+`https://<host>/` opens `/ui`, a small page that lists, searches (title and ingredients),
+filters (tag, language) and shows published recipes through the read API (ADR 0054). Derived tags carry an
 outline and open to the rule behind them and its limits. Light and dark themes follow the
 system and can be switched; the choice is remembered in the browser. If reading needs a token
-(`INTERDATA_READ_ACCESS=token`), the page asks for it and keeps it only in that tab. The page
-only reads: it cannot upload or moderate. It shows no images and, for structured lines, the
+(`INTERDATA_READ_ACCESS=token`), the page asks for it and keeps it only in that tab. The
+"Moderation" link shows what waits for a decision (the queue, the counts of
+`/v1/moderation/stats` and each upload with its findings); it asks for the moderator token or
+the access token. The page only reads: it cannot upload, decide or withdraw. It shows no images and, for structured lines, the
 catalogue id instead of a name.
 
 ## Published data set
@@ -428,7 +430,10 @@ publication, oldest first, and return `id`, `revision`, `published_at`, `revised
 `limit` (1–100, default 50) and `after=<next>`. `q=<words>` keeps the items whose title
 contains every word; case is ignored and a word may be part of a longer one (`q=linsen` finds
 "Rote Linsensuppe"). Only the title of the newest revision is searched, not ingredients or
-steps, and nothing is ranked. Ingredients work the same under `/v1/ingredients`.
+steps, and nothing is ranked. `ingredient=<words>` on `/v1/recipes` does the same on the
+ingredient lines: the written text and, for a line that names a catalogue ingredient, that
+ingredient's name and id (`ingredient=tomaten` finds "300 g Tomaten"). The English catalogue
+name is searched, not its German aliases. Ingredients work the same under `/v1/ingredients`.
 
 Reading has one ceiling per minute for all readers together (`INTERDATA_READS_PER_MINUTE`);
 above it the answer is `429 too_many_reads` with `Retry-After: 60`. It protects the service
