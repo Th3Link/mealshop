@@ -617,6 +617,84 @@ async fn strongest_positive_feedback_cannot_override_current_hard_exclusions() {
     );
 }
 #[tokio::test]
+async fn declared_starter_dishes_give_recipes_with_the_same_derived_tags_a_soft_plus() {
+    let dir = Directory::new();
+    let app = dir.app();
+    assert_eq!(call(&app,Some(OWNER),"PUT","/api/household/profiles",json!({"expected_revision":0,"members":[{"id":"person-a","name":"Synthetic attendee","allergies":[],"intolerances":[],"excluded_ingredients":[],"disliked_ingredients":[]}]})).await.0,StatusCode::OK);
+    let mut candidates = Vec::new();
+    for (title, ingredient) in [
+        ("Synthetic chicken", "chicken-breast-fillet-raw"),
+        ("Synthetic oats", "oats"),
+    ] {
+        let (status, saved) = call(
+            &app,
+            None,
+            "POST",
+            "/api/recipes",
+            recipe(title, ingredient),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{saved}");
+        candidates.push(json!({"id":saved["id"],"revision":1}));
+    }
+    let request = suggestion_request(&candidates);
+    let first = |ranked: &Value| ranked["suggestions"][0]["plan"]["recipe"]["id"].clone();
+    let suggest = || {
+        call(
+            &app,
+            Some(READER),
+            "POST",
+            "/api/household/mealplan/suggestions",
+            request.clone(),
+        )
+    };
+    let (status, before) = suggest().await;
+    assert_eq!(status, StatusCode::OK, "{before}");
+    assert_eq!(first(&before), candidates[0]["id"]);
+    assert_eq!(
+        before["suggestions"][0]["recommendation"]["declared"]["points"],
+        0
+    );
+    let dish = |n: u8, tags: Value, rating: &str| json!({"id":format!("rec-{n:032x}"),"title":"Synthetic starter","tags":tags,"rating":rating});
+    let (status, saved) = call(&app, Some(OWNER), "PUT", "/api/household/people/person-a/taste", json!({"expected_revision":0,"source":"https://recipes.example","dishes":[dish(1, json!(["vegan","high-fibre"]), "like")]})).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let after = suggest().await.1;
+    assert_eq!(first(&after), candidates[1]["id"]);
+    assert_eq!(after["model_version"], "rules-v1");
+    let why = &after["suggestions"][0]["recommendation"];
+    assert_eq!(
+        why["declared"],
+        json!({"points":40,"tags":["vegan"],"rule":"interdata-tags-3/composition-identity-1"})
+    );
+    assert!(
+        why["reasons"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("declared_taste"))
+    );
+    assert_eq!(
+        after["suggestions"][1]["recommendation"]["declared"],
+        json!({"points":0,"tags":[]})
+    );
+    // A liked and a disliked dish with the same tag say nothing about that tag.
+    assert_eq!(call(&app, Some(OWNER), "PUT", "/api/household/people/person-a/taste", json!({"expected_revision":1,"source":"https://recipes.example","dishes":[dish(1, json!(["vegan"]), "like"), dish(2, json!(["vegan"]), "dislike")]})).await.0, StatusCode::OK);
+    assert_eq!(first(&suggest().await.1), candidates[0]["id"]);
+    // Erasing the statement removes the plus.
+    assert_eq!(
+        call(
+            &app,
+            Some(OWNER),
+            "DELETE",
+            "/api/household/people/person-a/taste",
+            json!({"expected_revision":2})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(first(&suggest().await.1), candidates[0]["id"]);
+}
+#[tokio::test]
 async fn whole_pool_ranking_paginates_without_hiding_new_recipes_or_accepting_duplicates() {
     let dir = Directory::new();
     let app = dir.app();

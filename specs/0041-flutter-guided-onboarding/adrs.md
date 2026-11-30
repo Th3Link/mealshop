@@ -29,8 +29,10 @@ filter first. Recalibration replaces the set. No new learning framework.
 
 Outcome 2026-11-29: the record is its own household file, not a profile extension, because the
 profile is replaced as a whole by its clients ([ADR 0048](../../docs/adr/0048-declared-taste.md)).
-It stores the rated dishes with their declared tags, no weights. How ranking uses it stays a
-proposal until FL-TASTE-USE is answered.
+It stores the rated dishes with their declared tags, no weights.
+
+Outcome 2026-11-30: ranking uses it as a bounded plus through composition tags derived from each
+recipe's ingredients (FL-RECIPE-TAGS B, [ADR 0053](../../docs/adr/0053-household-composition-tags.md)).
 
 ## D3 — Consent records (accepted with slice 4, 2026-11-29)
 

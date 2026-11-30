@@ -43,7 +43,8 @@ time budgets and exact quantity limits **before** ranking. Unknown coverage stil
 A positive rating cannot make a blocked recipe eligible. Selection still opens the normal plan review;
 no recipe is automatically scheduled, and scheduling does not count it as cooked.
 
-Rule mode orders by declared ingredient dislikes and stable recipe identity, reserving an early
+Rule mode orders by declared ingredient dislikes, then by the declared-taste plus described below,
+and then by stable recipe identity, reserving an early
 position for a recently added candidate within each equal-dislike group. Learned mode keeps that
 primary dislike grouping, then applies a versioned integer rule:
 
@@ -56,6 +57,15 @@ primary dislike grouping, then applies a versioned integer rule:
 - Keep an early discovery position for a candidate without current-epoch cooking evidence. Each
   group retains all feasible candidates, accessible through 20-result pages. A fresh epoch can have
   no learning evidence even though raw history exists.
+
+**Declared taste (ADR 0053).** When attendees rated starter dishes at setup, a recipe gets up to
+40 points: `floor(40 × attendees who liked one of its tags / attendees)`. Its tags (`vegan`,
+`vegetarian`, `fish`, `beef`) are derived from every ingredient line with the recipe server's
+published rules; one household ingredient, unclassified product or cheese leaves `vegan` and
+`vegetarian` underived. A tag counts as liked when a person liked more starter dishes with it
+than they disliked. The plus applies in both modes, never moves a recipe past the dislike
+grouping, and is shown as `declared` (points, shared tags, rule version) with the reason
+`declared_taste`. The tags are not stored and are not a dietary or allergy check.
 
 Feedback is pooled by stable recipe identity. The explanation explicitly counts cooks from earlier
 recipe revisions; hard constraints are always checked for the target revision. Explanations show

@@ -2,6 +2,8 @@ export const feedbackEnglish = {
   historyChooseRecipe: 'Choose the saved recipe you cooked.',
   historyChooseAttendees: 'Choose at least one attendee.',
   suggestDislikes: 'Declared ingredient dislikes affect this position.',
+  suggestDeclaredTaste:
+    'Slightly preferred: shares a tag derived from its ingredients with a starter dish an attendee liked. Not a dietary or allergy check',
   suggestRules: 'Rule-based suggestions; learning is off.',
   suggestLearned: 'Ordered using this household’s recorded experience.',
   suggestSafety:
@@ -82,6 +84,8 @@ export const feedbackGerman: Record<keyof typeof feedbackEnglish, string> = {
   historyChooseRecipe: 'Wähle das gespeicherte Rezept, das du gekocht hast.',
   historyChooseAttendees: 'Wähle mindestens eine Person aus.',
   suggestDislikes: 'Angegebene Abneigungen gegen Zutaten werden berücksichtigt.',
+  suggestDeclaredTaste:
+    'Leicht bevorzugt: teilt ein aus den Zutaten abgeleitetes Tag mit einem Startgericht, das eine teilnehmende Person mochte. Keine Ernährungs- oder Allergieprüfung',
   suggestRules: 'Vorschläge nach festen Regeln; das Lernen ist ausgeschaltet.',
   suggestLearned: 'Geordnet nach den erfassten Erfahrungen dieses Haushalts.',
   suggestSafety:

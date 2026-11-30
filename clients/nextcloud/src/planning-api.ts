@@ -73,9 +73,18 @@ export const recommendationSchema = z.object({
     recent_cooks: z.number().int().nonnegative(),
     earlier_revision_cooks: z.number().int().nonnegative(),
   }),
+  // What attendees declared about starter dishes (ADR 0053); a statement, not history.
+  declared: z
+    .object({
+      points: z.number().int().nonnegative(),
+      tags: z.array(z.string()),
+      rule: z.string().optional(),
+    })
+    .default({ points: 0, tags: [] }),
   reasons: z.array(
     z.enum([
       'declared_dislikes',
+      'declared_taste',
       'completed_cooks',
       'household_ratings',
       'attendee_ratings',

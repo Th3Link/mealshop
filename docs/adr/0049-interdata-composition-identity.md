@@ -56,6 +56,8 @@ The European Union has no legal definition of "vegan" or "vegetarian".
   gluten cereal", not the legal statement about the food; the vocabulary says so.
 - The household server does not read the file. Diet in a household stays what the household
   sets (F25, F27).
+  Amended 2026-11-30 by [ADR 0053](0053-household-composition-tags.md): the household server
+  reads it to order suggestions by declared taste, not for any dietary rule.
 
 ## Consequences
 - **This changes slice 4:** a declared `vegan` is no longer published. A recipe with one

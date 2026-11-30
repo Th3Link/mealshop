@@ -228,7 +228,7 @@ async fn generate(
         next.next_proposal = next.next_proposal.checked_add(1).ok_or("week_capacity")?;
         plans.save(next)?;
         Ok(json!({"proposal":proposal,"shopping_delta":delta,
-            "model_version":"household-week-v1","criteria":["declared_dislikes","opted_in_history","variety","ingredient_reuse","active_time"],
+            "model_version":"household-week-v1","criteria":["declared_dislikes","declared_taste","opted_in_history","variety","ingredient_reuse","active_time"],
             "limits":["deterministic_greedy_not_global_optimum","cost_not_ranked_no_comparable_coverage","nutrition_not_optimized","existing_meals_preserved"],
             "history_revision":feedback.data.revision}))
     }).await
@@ -237,6 +237,28 @@ async fn generate(
 type Assessments = BTreeMap<(String, u64, Vec<String>, u32), super::assessment::Assessment>;
 
 type Choice = (Option<Plan>, Option<String>, Value);
+/// The feasible plans of one slot as ranking candidates, with what the attendees declared.
+fn candidates(
+    state: &Household,
+    recipes: &Store,
+    people: &[String],
+    feasible: &[(Plan, Value)],
+) -> Result<Vec<crate::feedback::ranking::Candidate>, &'static str> {
+    let liked = crate::taste::Liked::of(state, people)?;
+    feasible
+        .iter()
+        .map(|(plan, p)| {
+            Ok(crate::feedback::ranking::Candidate {
+                id: plan.recipe.id.clone(),
+                revision: plan.recipe.revision,
+                dislikes: p["review"]["disliked_ingredients"]
+                    .as_array()
+                    .map_or(0, Vec::len),
+                declared: super::declared_plus(&liked, &load_recipe(recipes, plan)?),
+            })
+        })
+        .collect()
+}
 #[allow(clippy::too_many_arguments)]
 fn choose(
     state: &Household,
@@ -295,16 +317,7 @@ fn choose(
         }
     }
     let ranked = crate::feedback::ranking::rank(
-        feasible
-            .iter()
-            .map(|(plan, p)| crate::feedback::ranking::Candidate {
-                id: plan.recipe.id.clone(),
-                revision: plan.recipe.revision,
-                dislikes: p["review"]["disliked_ingredients"]
-                    .as_array()
-                    .map_or(0, Vec::len),
-            })
-            .collect(),
+        candidates(state, recipes, people, &feasible)?,
         feedback,
         people,
         date,

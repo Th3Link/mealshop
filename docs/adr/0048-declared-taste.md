@@ -53,8 +53,11 @@ person without hard rules every published dish is offered.
 - FL-TASTE-USE A (2026-11-30): the app hands every liked dish in as a recipe suggestion
   (`POST /api/household/suggestions`, the inbox of F39) with its public source link, author and
   original wording. It becomes a recipe only through the reviewed import; nothing is saved
-  unreviewed. The soft plus for dishes with the same tags is not built: household recipes
-  carry no tags.
+  unreviewed.
+- FL-RECIPE-TAGS B (2026-11-30): the order of suggestions reads the statement through
+  composition tags derived from a recipe's ingredients
+  ([ADR 0053](0053-household-composition-tags.md)). The sentence above, "no ranking reads it
+  yet", is superseded by that.
 - The check is as good as the published identification and the catalogue: it is not an allergy
   clearance, and the UI says so.
 - Derived nutrition tags are not shown on the cards, because their mandatory rule text

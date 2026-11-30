@@ -62,10 +62,14 @@ describe('recommendation evidence contracts', () => {
       recent_cooks: 0,
       earlier_revision_cooks: 1,
     },
-    reasons: ['completed_cooks', 'household_ratings', 'earlier_revisions'],
+    declared: { points: 40, tags: ['vegan'], rule: 'interdata-tags-3/composition-identity-1' },
+    reasons: ['declared_taste', 'completed_cooks', 'household_ratings', 'earlier_revisions'],
   }
   it('preserves evidence counts and explicitly labels earlier recipe revisions', () => {
     expect(recommendationSchema.parse(value)).toEqual(value)
+    // A server without declared statements in its answer reads as no plus.
+    const { declared: _, ...earlier } = value
+    expect(recommendationSchema.parse(earlier).declared).toEqual({ points: 0, tags: [] })
   })
   it('rejects probability-like confidence and negative observation counts', () => {
     expect(recommendationSchema.safeParse({ ...value, confidence: 0.9 }).success).toBe(false)

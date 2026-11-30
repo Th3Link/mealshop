@@ -9,6 +9,7 @@ fn candidates() -> Vec<Candidate> {
             id: format!("recipe-{n:08}"),
             revision: 1,
             dislikes: 0,
+            declared: ranking::Declared::default(),
         })
         .collect()
 }
@@ -107,4 +108,39 @@ fn revision_support_and_recent_variety_are_explicit_and_reset_returns_to_rules()
             .iter()
             .all(|r| r.explanation.model_version == "rules-v1")
     );
+}
+#[test]
+fn a_declared_plus_orders_equals_but_never_outranks_dislikes_or_a_good_rating() {
+    let liked = ranking::Declared {
+        points: 40,
+        tags: vec!["vegan"],
+        rule: Some("synthetic"),
+    };
+    let mut pool: Vec<_> = candidates().into_iter().take(4).collect();
+    pool[2].declared = liked.clone();
+    pool[3].declared = liked;
+    pool[3].dislikes = 1;
+    let rows = rank(pool.clone(), &Data::default(), &[], "2026-11-01").unwrap();
+    let order = |rows: &[ranking::Ranked]| {
+        rows.iter()
+            .map(|r| r.candidate.id[14..].to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(order(&rows), ["3", "1", "2", "4"]);
+    assert_eq!(rows[0].explanation.model_version, "rules-v1");
+    assert_eq!(rows[0].explanation.score, 40);
+    assert_eq!(rows[0].explanation.baseline_rank, 1);
+    assert!(rows[0].explanation.reasons.contains(&"declared_taste"));
+    assert!(!rows[1].explanation.reasons.contains(&"declared_taste"));
+    let mut data = Data {
+        policy: Policy {
+            enabled: true,
+            member_ids: BTreeSet::new(),
+        },
+        ..Data::default()
+    };
+    learn(&mut data, "recipe-00000002", 5);
+    data.validate().unwrap();
+    let rows = rank(pool, &data, &[], "2026-11-01").unwrap();
+    assert_eq!(order(&rows)[..2], ["2", "3"]);
 }

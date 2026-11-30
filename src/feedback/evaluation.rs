@@ -128,6 +128,7 @@ fn synthetic_holdout_compares_constraints_acceptance_variety_and_rating_utility(
                     id: r.id.clone(),
                     revision: 1,
                     dislikes: 0,
+                    declared: ranking::Declared::default(),
                 })
                 .collect()
         };

@@ -7,11 +7,23 @@ use std::collections::BTreeMap;
 
 pub(crate) const BASELINE_VERSION: &str = "rules-v1";
 pub(crate) const LEARNED_VERSION: &str = "history-v1";
+/// The bounded plus a recipe gets from what the attendees declared about starter dishes
+/// (ADR 0053). It is a statement, not history: it works without the learning opt-in, never
+/// outranks a declared dislike and is empty when nobody declared anything.
+#[derive(Clone, Default, Serialize)]
+pub(crate) struct Declared {
+    pub(crate) points: i32,
+    /// Derived composition tags the recipe shares with dishes an attendee liked.
+    pub(crate) tags: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rule: Option<&'static str>,
+}
 #[derive(Clone)]
 pub(crate) struct Candidate {
     pub(crate) id: String,
     pub(crate) revision: u64,
     pub(crate) dislikes: usize,
+    pub(crate) declared: Declared,
 }
 #[derive(Clone, Serialize)]
 pub(crate) struct Evidence {
@@ -29,6 +41,7 @@ pub(crate) struct Explanation {
     pub(crate) confidence: &'static str,
     pub(crate) discovery: bool,
     pub(crate) evidence: Evidence,
+    pub(crate) declared: Declared,
     pub(crate) reasons: Vec<&'static str>,
 }
 #[derive(Clone)]
@@ -82,10 +95,14 @@ fn explanation(
     let score = i64::from(points(&stats.household)?)
         + personal_average
         + i64::from(stats.cooks.min(10)) * 5
-        - i64::from(recent.min(3)) * 30;
+        - i64::from(recent.min(3)) * 30
+        + i64::from(candidate.declared.points);
     let mut reasons = Vec::new();
     if candidate.dislikes > 0 {
         reasons.push("declared_dislikes");
+    }
+    if candidate.declared.points > 0 {
+        reasons.push("declared_taste");
     }
     if stats.cooks > 0 {
         reasons.push("completed_cooks");
@@ -126,6 +143,7 @@ fn explanation(
             recent_cooks: recent,
             earlier_revision_cooks: earlier,
         },
+        declared: candidate.declared.clone(),
         reasons,
     })
 }
@@ -138,7 +156,10 @@ fn order(rows: &mut Vec<Ranked>, learned: bool) {
                 if learned {
                     b.explanation.score.cmp(&a.explanation.score)
                 } else {
-                    std::cmp::Ordering::Equal
+                    b.candidate
+                        .declared
+                        .points
+                        .cmp(&a.candidate.declared.points)
                 }
             })
             .then_with(|| a.candidate.id.cmp(&b.candidate.id))
