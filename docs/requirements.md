@@ -226,7 +226,7 @@ may edit upload one of the household's own recipes after a preview and an explic
 dedication, the household follows the state of its uploads, and the owner accepts, returns,
 rejects and withdraws (ADR 0053). Proposals, not customer decisions: tokens per household,
 moderation by the owner only, the service address as an operator setting, no tags on upload.
-Browsing and importing published recipes, corrected acceptance and revisions are open. The
+Slice 2 adds "Choose from the recipe server" to Add recipe: search the published recipes, look at one and review a copy before it is saved. Corrected acceptance and revisions are open. The
 household MCP endpoint (F17) creates recipes in the household; no assistant tool uploads to
 the recipe service. The customer decided on 2026-11-30 (F44-MCP = A) that this stays so: sharing
 is done by a person. N03/N06/N09 apply; see

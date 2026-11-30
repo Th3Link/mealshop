@@ -36,6 +36,12 @@ exists to bring recipes in through an assistant; see Assistant tools below.
    changes nothing.
 8. Nothing but the previewed recipe leaves the household: no member names, profiles, plans,
    images or household ingredients' data. The upload names no uploader.
+9. Given a member who may add recipes, "Add recipe" offers the published recipes of the recipe
+   server: search by words in the title and by language, look at one, and use it as the
+   starting point of the usual review. Nothing is saved before that review; an ingredient is
+   identified only where the recipe server's own check matched it exactly, an amount is kept
+   only when it is an exact decimal with a known unit, and everything else stays as written.
+   Readers cannot browse. A withdrawn recipe is reported as withdrawn.
 
 ## Proposals recorded for this slice (not customer decisions)
 - Tokens belong to a household and only its owner moderates. A second moderator needs their own
@@ -45,11 +51,13 @@ exists to bring recipes in through an assistant; see Assistant tools below.
 - Recipes from a photo are treated like imported ones.
 - The uploaded recipe carries no tags. Composition and nutrition tags are derived by the
   service; condition tags stated by a household are left for a later slice.
+- The copy taken from the recipe server is an ordinary household recipe without a link back; it
+  is public domain, so no source or licence note is stored with it.
 - Derived tags and nutrition values of the rule report are not shown yet, because a client that
   shows a derived tag must show its rule text with it (F43).
 
 ## Out of scope
-Browsing and importing published recipes, accepting with a corrected version, corrections of
+Accepting with a corrected version, corrections of
 published items (`revises`), ingredient uploads, tags, images, the Flutter client, and an MCP
 tool that uploads.
 

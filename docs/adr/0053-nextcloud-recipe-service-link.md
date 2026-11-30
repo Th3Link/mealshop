@@ -43,6 +43,13 @@ client.
 - The recipe service crate is a development dependency of the server so that the link is
   tested against the real service, not a stand-in.
 
+## Update 2026-11-30 (slice 2)
+Two more read-only requests are forwarded for members who may add recipes: the list of
+published recipes (title words, language, page cursor; all other parameters refused) and one
+published recipe by its `rec-` id. The upload token is presented when one is stored, which also
+works for a service whose reading needs a token; without one the request is anonymous. A copy
+becomes a household recipe only through the existing review, so nothing is saved unseen.
+
 ## Consequences
 - The tokens are in the household's data and therefore in its backups; whoever restores a
   backup has them. Removing a token in the app removes it from the file.

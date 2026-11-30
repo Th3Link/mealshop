@@ -100,6 +100,22 @@ export const interdataEnglish = {
   rsSuggestions: 'Model suggestions',
   rsNoSuggestions: 'The model had no suggestion.',
   rsModerate: 'Open in moderation',
+  pubChoice: 'Choose from the recipe server',
+  pubChoiceHelp: 'Start from a recipe other households shared and a moderator accepted.',
+  pubTitle: 'Recipes from the recipe server',
+  pubHelp:
+    'Public recipes released under CC0 1.0. You review a copy before it is saved; your household recipes are never changed.',
+  pubSearch: 'Words in the title',
+  pubLanguage: 'Language',
+  pubAnyLanguage: 'Any language',
+  pubSearchButton: 'Search',
+  pubEmpty: 'No published recipe found',
+  pubMore: 'Show more',
+  pubOpen: 'Look at',
+  pubLicence: 'Public domain (CC0 1.0). Anyone may use it without conditions.',
+  pubReviewNote:
+    'Ingredients are identified only where the recipe server recognised them exactly. Everything else you check yourself in the next step.',
+  pubUse: 'Use as a new recipe',
 } as const
 export const interdataGerman: Record<keyof typeof interdataEnglish, string> = {
   recipeServer: 'Rezept-Server',
@@ -205,6 +221,23 @@ export const interdataGerman: Record<keyof typeof interdataEnglish, string> = {
   rsSuggestions: 'Modellvorschläge',
   rsNoSuggestions: 'Das Modell hatte keinen Vorschlag.',
   rsModerate: 'In der Moderation öffnen',
+  pubChoice: 'Vom Rezept-Server wählen',
+  pubChoiceHelp:
+    'Starte mit einem Rezept, das andere Haushalte geteilt haben und das die Moderation angenommen hat.',
+  pubTitle: 'Rezepte vom Rezept-Server',
+  pubHelp:
+    'Öffentliche Rezepte unter CC0 1.0. Du prüfst eine Kopie, bevor sie gespeichert wird; deine Haushaltsrezepte werden nie verändert.',
+  pubSearch: 'Wörter im Titel',
+  pubLanguage: 'Sprache',
+  pubAnyLanguage: 'Jede Sprache',
+  pubSearchButton: 'Suchen',
+  pubEmpty: 'Kein veröffentlichtes Rezept gefunden',
+  pubMore: 'Mehr zeigen',
+  pubOpen: 'Ansehen',
+  pubLicence: 'Gemeinfrei (CC0 1.0). Jede Person darf es ohne Bedingungen nutzen.',
+  pubReviewNote:
+    'Zutaten werden nur erkannt, wo der Rezept-Server sie genau erkannt hat. Alles andere prüfst du im nächsten Schritt selbst.',
+  pubUse: 'Als neues Rezept verwenden',
 }
 export const interdataExplanations = {
   interdata_owner_required: {
@@ -226,6 +259,18 @@ export const interdataExplanations = {
   interdata_moderator_token_missing: {
     en: 'No moderator token is stored yet.',
     de: 'Es ist noch kein Moderations-Token hinterlegt.',
+  },
+  interdata_query_invalid: {
+    en: 'Use up to 100 characters without control characters.',
+    de: 'Nutze bis zu 100 Zeichen ohne Steuerzeichen.',
+  },
+  interdata_withdrawn: {
+    en: 'This recipe was withdrawn from the recipe server.',
+    de: 'Dieses Rezept wurde vom Rezept-Server zurückgezogen.',
+  },
+  interdata_not_found: {
+    en: 'The recipe server does not have this recipe.',
+    de: 'Der Rezept-Server hat dieses Rezept nicht.',
   },
   interdata_unreachable: {
     en: 'The recipe server cannot be reached. Nothing was changed; try again later.',

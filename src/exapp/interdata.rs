@@ -66,6 +66,11 @@ pub(super) fn routes() -> Router<Shared> {
             "/api/households/{id}/interdata/uploads/{submission}/checks",
             get(checks),
         )
+        .route("/api/households/{id}/interdata/published", get(published))
+        .route(
+            "/api/households/{id}/interdata/published/{item}",
+            get(published_item),
+        )
         .route(
             "/api/households/{id}/interdata/moderation/{*rest}",
             get(moderate).post(moderate),
@@ -130,6 +135,10 @@ fn save(app: &App, home: &str, link: &Link) -> Result<(), &'static str> {
     let pending = target.with_file_name(".interdata.pending");
     let bytes = serde_json::to_vec(link).map_err(|_| "interdata_storage_failed")?;
     let persist = || -> std::io::Result<()> {
+        // A household that has not stored a recipe yet has no directory.
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
         let mut options = OpenOptions::new();
         options.create(true).truncate(true).write(true);
         #[cfg(unix)]
@@ -495,8 +504,11 @@ async fn call(
     let mut request = app
         .client
         .request(method, url)
-        .bearer_auth(token)
         .header(header::ACCEPT, "application/json");
+    // Reading the published recipes needs no token unless the operator limits it.
+    if !token.is_empty() {
+        request = request.bearer_auth(token);
+    }
     if patient {
         // A model check waits for the model the operator configured.
         request = request.timeout(Duration::from_secs(90));
@@ -852,6 +864,104 @@ async fn moderate(
         },
     };
     match call(&app, method, &path, &token, payload.as_ref(), None, patient).await {
+        Ok((status, value)) => relay(status, value),
+        Err(failure) => failure.into_response(),
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Browse {
+    q: Option<String>,
+    after: Option<String>,
+    language: Option<String>,
+}
+/// Percent-encodes everything but unreserved characters, for one query value.
+fn encoded(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+fn published_id(id: &str) -> bool {
+    id.strip_prefix("rec-")
+        .is_some_and(|hex| hex.len() == 32 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+/// The token to present for reading: the upload token when one is stored, else none.
+async fn reading_token(app: &Shared, home: String) -> Result<String, Failure> {
+    with_link(app.clone(), home, |link| {
+        Ok((link.upload_token.clone().unwrap_or_default(), false))
+    })
+    .await
+}
+/// Published recipes of the recipe service, for a member who may add recipes to the household.
+async fn published(
+    State(app): State<Shared>,
+    Path(home): Path<String>,
+    query: Result<axum::extract::Query<Browse>, axum::extract::rejection::QueryRejection>,
+    request: Request,
+) -> Response {
+    if let Err(failure) = writer(&app, &request, &home) {
+        return failure.into_response();
+    }
+    let Ok(axum::extract::Query(query)) = query else {
+        return reply(StatusCode::UNPROCESSABLE_ENTITY, "interdata_query_invalid");
+    };
+    let mut path = String::from("v1/recipes?limit=20");
+    if let Some(words) = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        if words.len() > 100 || words.chars().any(char::is_control) {
+            return reply(StatusCode::UNPROCESSABLE_ENTITY, "interdata_query_invalid");
+        }
+        let _ = write!(path, "&q={}", encoded(words));
+    }
+    if let Some(after) = query.after.as_deref().filter(|a| !a.is_empty()) {
+        if after.len() > 64
+            || !after
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return reply(StatusCode::UNPROCESSABLE_ENTITY, "interdata_query_invalid");
+        }
+        let _ = write!(path, "&after={after}");
+    }
+    match query.language.as_deref() {
+        None | Some("") => {}
+        Some(language @ ("en" | "de")) => {
+            let _ = write!(path, "&language={language}");
+        }
+        Some(_) => return reply(StatusCode::UNPROCESSABLE_ENTITY, "interdata_query_invalid"),
+    }
+    let token = match reading_token(&app, home).await {
+        Ok(token) => token,
+        Err(failure) => return failure.into_response(),
+    };
+    match call(&app, Method::GET, &path, &token, None, None, false).await {
+        Ok((status, value)) => relay(status, value),
+        Err(failure) => failure.into_response(),
+    }
+}
+async fn published_item(
+    State(app): State<Shared>,
+    Path((home, item)): Path<(String, String)>,
+    request: Request,
+) -> Response {
+    if let Err(failure) = writer(&app, &request, &home) {
+        return failure.into_response();
+    }
+    if !published_id(&item) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let token = match reading_token(&app, home).await {
+        Ok(token) => token,
+        Err(failure) => return failure.into_response(),
+    };
+    let path = format!("v1/recipes/{item}");
+    match call(&app, Method::GET, &path, &token, None, None, false).await {
         Ok((status, value)) => relay(status, value),
         Err(failure) => failure.into_response(),
     }

@@ -92,6 +92,28 @@ test('a recipe is shared after a preview, reviewed by the owner and published', 
   await expect(review).toContainText(/Public id: rec-/)
   await expect(row).toContainText('Published')
 
+  // Another cook finds the published recipe, looks at it and reviews a copy before saving.
+  await page.getByRole('link', { name: 'Recipes', exact: true }).click()
+  await page.getByRole('link', { name: 'Add recipe', exact: true }).first().click()
+  await page.getByRole('button', { name: /^Choose from the recipe server/ }).click()
+  await page.getByLabel('Words in the title', { exact: true }).fill(title)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: `Look at: ${title}`, exact: true }).click()
+  const published = page.locator('.published-recipes .rs-card')
+  await expect(published).toContainText('120 g Oats')
+  await expect(published).toContainText('Public domain (CC0 1.0)')
+  expect(await axe(page)).toEqual([])
+  await page.getByRole('button', { name: 'Use as a new recipe', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Review and save', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Recipe title', { exact: true })).toHaveValue(title)
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await expect(page.getByText(/120\s+g\s+· Oats/)).toBeVisible()
+
+  // Back to moderation for the withdrawal.
+  await page.getByRole('link', { name: 'Recipe server', exact: true }).click()
+  await row.getByRole('button', { name: 'Open in moderation', exact: true }).click()
+
   // A published recipe can only be withdrawn, with a reason.
   const takeBack = review.getByRole('button', { name: 'Withdraw from publication', exact: true })
   await expect(takeBack).toBeDisabled()
