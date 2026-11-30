@@ -922,7 +922,14 @@ async function scale() {
           :title="selected.recipe.title"
           :resource="{ kind: 'recipe', recipe_id: selected.id, revision: selected.revision }"
           :source-only="sourceOrigin?.kind === 'imported' || sourceOrigin?.kind === 'captured'"
-        /><NcButton v-if="writable && !historical" :to="{ query: { ...route.query, edit: '1' } }">{{
+        /><NcButton
+          v-if="writable && sourceOrigin?.kind !== 'imported' && sourceOrigin?.kind !== 'captured'"
+          :to="{
+            path: `/h/${home}/recipe-server`,
+            query: { recipe: selected.id, revision: selected.revision },
+          }"
+          >{{ t('rsShareButton') }}</NcButton
+        ><NcButton v-if="writable && !historical" :to="{ query: { ...route.query, edit: '1' } }">{{
           t('edit')
         }}</NcButton>
       </div>

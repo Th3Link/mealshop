@@ -217,3 +217,16 @@ implemented. Recipes are published under CC0 1.0 with a mandatory dedication on 
 ingredients keep their source licence. A container image definition and compose file exist;
 deployment is the customer's. N03/N05/N06/N09 apply; see
 [F43](../specs/0043-interdata-intake/specification.md).
+
+F44 records the customer's request (2026-11-30) to integrate the Nextcloud app with the recipe
+service: recipe upload and a moderation interface, with one token for uploading and one for
+moderating, against the public service at `mealshoprecipes.luehr.dev`. Slice 1 delivers a
+"Recipe server" page: the household owner stores the tokens on the Mealshop server, members who
+may edit upload one of the household's own recipes after a preview and an explicit CC0
+dedication, the household follows the state of its uploads, and the owner accepts, returns,
+rejects and withdraws (ADR 0053). Proposals, not customer decisions: tokens per household,
+moderation by the owner only, the service address as an operator setting, no tags on upload.
+Browsing and importing published recipes, corrected acceptance and revisions are open. The
+household MCP endpoint (F17) creates recipes in the household; no assistant tool uploads to
+the recipe service. N03/N06/N09 apply; see
+[F44](../specs/0044-nextcloud-recipe-server/specification.md).

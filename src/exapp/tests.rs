@@ -55,6 +55,7 @@ async fn authenticated_households_enforce_invitation_roles_revocation_and_isolat
         public_url: None,
         directory: root.join("data"),
         assets: root.join("assets"),
+        interdata_url: None,
     })
     .await
     .unwrap();
@@ -294,6 +295,7 @@ async fn cooking_notifications_use_only_the_opted_in_actor_and_hide_other_subscr
         public_url: Some("https://cloud.example.test".to_owned()),
         directory: root.join("data"),
         assets: root.join("assets"),
+        interdata_url: None,
     })
     .await
     .unwrap();

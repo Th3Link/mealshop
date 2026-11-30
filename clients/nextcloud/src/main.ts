@@ -14,6 +14,7 @@ import Brewing from './Brewing.vue'
 import Collections from './Collections.vue'
 import History from './History.vue'
 import AssistantTools from './AssistantTools.vue'
+import RecipeServer from './RecipeServer.vue'
 import SharedWithMe from './SharedWithMe.vue'
 import SharedContent from './SharedContent.vue'
 import { loadHomes, lastHousehold, rememberHousehold } from './state'
@@ -38,6 +39,7 @@ const router = createRouter({
     { path: '/h/:home/collections/:id?', component: Collections },
     { path: '/h/:home/history/:id?', component: History },
     { path: '/h/:home/assistants', component: AssistantTools },
+    { path: '/h/:home/recipe-server', component: RecipeServer },
     { path: '/h/:home/household', component: Household },
     { path: '/h/:home/plan', component: MealPlan },
     { path: '/h/:home/shopping', component: Shopping },
