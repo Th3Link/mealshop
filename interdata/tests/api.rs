@@ -1289,6 +1289,33 @@ async fn with_token(
 }
 
 #[tokio::test]
+async fn the_viewer_is_served_without_a_secret_and_only_loads_its_own_files() {
+    let app = app("viewer");
+    for (path, kind) in [
+        ("/ui", "text/html"),
+        ("/ui/app.js", "text/javascript"),
+        ("/ui/app.css", "text/css"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        let headers = response.headers();
+        assert!(headers["content-type"].to_str().unwrap().starts_with(kind));
+        let policy = headers["content-security-policy"].to_str().unwrap();
+        assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'"));
+        assert_eq!(headers["x-content-type-options"], "nosniff");
+    }
+    let root = app
+        .oneshot(Request::get("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(root.headers()["location"], "/ui");
+}
+
+#[tokio::test]
 async fn moderators_see_how_many_lines_the_rules_leave_open() {
     let app = app("open-line-counts");
     let open = submitted(&app, RECIPES, KEY, &open_recipe()).await;

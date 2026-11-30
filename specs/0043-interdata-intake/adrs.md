@@ -8,6 +8,7 @@
 - [ADR 0044](../../docs/adr/0044-interdata-moderation-records.md) — decisions as immutable files, moderator secret, no database
 - [ADR 0045](../../docs/adr/0045-interdata-published-data-set.md) — published items are accepted decisions, public reading, withdrawal
 - [ADR 0047](../../docs/adr/0047-interdata-derived-nutrition-tags.md) — nutrition tags derived from rules in the vocabulary, published with their rule
+- [ADR 0054](../../docs/adr/0054-interdata-viewer.md) — read-only viewer served at `/ui`
 - [ADR 0052](../../docs/adr/0052-interdata-read-side-limits.md) — title search, read ceiling, CORS by listed origin
 - [ADR 0051](../../docs/adr/0051-interdata-model-stages.md) — model stages as configured endpoints that only suggest
 - [ADR 0050](../../docs/adr/0050-interdata-revisions.md) — corrections as uploads that name the item, stored revision numbers

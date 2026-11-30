@@ -33,6 +33,7 @@ findings. Nothing is published without a moderator (F43-AI proposal "a person ac
 | 5c | Derive composition tags | `data/composition.json` classifies 280 of 313 catalogue ingredients by identity; vegan, vegetarian, fish, beef, lactose-free, gluten-free derived from matched ingredients and published only when derived | 10 (composition) | — | Done |
 | Revisions | Correct a published item | Upload field `revises`; acceptance publishes the next revision under the same id; `?revision=`; withdrawal per revision | 9, 12 | — | Done |
 | Read side | Make the data set usable from web clients | `q` on titles; `INTERDATA_READS_PER_MINUTE`; `INTERDATA_CORS_ORIGINS` | 12, 13 | — | Done |
+| Viewer | Look at the data set before the clients exist | `/ui` read-only page (ADR 0054) | 12 | — | Done |
 | Clients | Show the data set | Read published recipes in the app, the Nextcloud client and the standalone client, with the transparency requirement of F43-THRESHOLDS | — | Own feature and `ux-notes.md` | Not started |
 | 6 | Settle more without a person | Micro stage: a configured self-hosted model suggests ingredient, amount and unit for lines the rules left open; automatic after upload | 5 (stage b), 6 | A model named by the operator | Done, not run against a real model |
 | 7 | Escalate the rest, on approval | Frontier stage: `POST …/model-checks` is the moderator's approval of one call for one submission; asked only about what the micro stage left | 5 (stage c) | A model named by the operator | Done, not run against a real model |
