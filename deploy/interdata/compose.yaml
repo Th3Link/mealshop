@@ -21,6 +21,8 @@ services:
       INTERDATA_ACCESS_TOKEN: ${INTERDATA_ACCESS_TOKEN:-}
       INTERDATA_READ_ACCESS: ${INTERDATA_READ_ACCESS:-public}
       INTERDATA_READ_TOKEN: ${INTERDATA_READ_TOKEN:-}
+      # "readers" lets everyone who may read look at the moderation state, read-only.
+      INTERDATA_MODERATION_VIEW: ${INTERDATA_MODERATION_VIEW:-moderators}
       # Model stages are off until a model is named (docs/guides/interdata.md, Model checks).
       INTERDATA_MICRO_MODEL: ${INTERDATA_MICRO_MODEL:-}
       INTERDATA_MICRO_MODEL_URL: ${INTERDATA_MICRO_MODEL_URL:-}

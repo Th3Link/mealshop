@@ -43,6 +43,14 @@ upload open, or rather with one general token, so that one can run one's own rec
   request.
 - Existing deployments keep working unchanged: both new settings are optional.
 
+Amended 2026-11-30: `INTERDATA_MODERATION_VIEW=readers` lets everyone who may read the
+published data set look at the moderation state (queue, counts, one upload with its report,
+decision and model checks) read-only, for an operator who wants the review to be open to see.
+The default `moderators` is unchanged. Decisions, withdrawals and model calls stay behind the
+moderator secret or access token. The view shows what was uploaded before it is accepted and
+the reviewer names moderators typed into their decisions; the operator accepts that by
+choosing `readers`.
+
 ## Consequences
 - A personal service has one token that can upload, publish and withdraw. It belongs to the
   operator, not into an app handed to others.

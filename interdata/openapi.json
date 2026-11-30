@@ -516,7 +516,8 @@
           "503": {
             "$ref": "#/components/responses/ModerationUnavailable"
           }
-        }
+        },
+        "description": "With `INTERDATA_MODERATION_VIEW=readers` it is open to everyone who may read the published data set (no token when reading is public); otherwise it needs the moderator secret or the access token."
       }
     },
     "/v1/moderation/submissions/{id}": {
@@ -625,7 +626,8 @@
           "503": {
             "$ref": "#/components/responses/ModerationUnavailable"
           }
-        }
+        },
+        "description": "With `INTERDATA_MODERATION_VIEW=readers` it is open to everyone who may read the published data set (no token when reading is public); otherwise it needs the moderator secret or the access token."
       }
     },
     "/v1/moderation/submissions/{id}/decision": {
@@ -1471,7 +1473,7 @@
       "get": {
         "operationId": "readStats",
         "summary": "How many written recipe lines the rules leave open",
-        "description": "Counts over all recipe uploads, decided or not. Numbers only, no recipe text.",
+        "description": "Counts over all recipe uploads, decided or not. Numbers only, no recipe text. With `INTERDATA_MODERATION_VIEW=readers` it is open to everyone who may read the published data set (no token when reading is public); otherwise it needs the moderator secret or the access token.",
         "security": [
           {
             "moderatorSecret": []

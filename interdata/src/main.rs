@@ -64,6 +64,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
             },
         )?,
         read_token: optional("INTERDATA_READ_TOKEN")?,
+        moderation_view: optional("INTERDATA_MODERATION_VIEW")?.map_or(
+            Ok(mealshop_interdata::ModerationView::Moderators),
+            |value| {
+                value
+                    .parse()
+                    .map_err(|e| format!("INTERDATA_MODERATION_VIEW: {e}"))
+            },
+        )?,
         micro_model: model("MICRO", ModelApi::OpenAi)?,
         frontier_model: model("FRONTIER", ModelApi::Anthropic)?,
         data_dir: optional("INTERDATA_DATA_DIR")?
