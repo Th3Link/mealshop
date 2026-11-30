@@ -385,6 +385,165 @@ async fn a_cook_uploads_and_the_owner_moderates_through_the_real_service() {
 }
 
 #[tokio::test]
+async fn published_recipes_are_browsed_and_read_by_members_who_may_add_recipes() {
+    let fixture = Fixture::new().await;
+    let app = fixture.app_with(Some(service(&fixture).await)).await;
+    let home = home(&app, "alice").await;
+    let base = format!("/api/households/{home}");
+    join(&app, &base, "alice", "bob", "editor").await;
+    join(&app, &base, "alice", "carol", "reader").await;
+    let link = format!("{base}/interdata");
+    let browse = format!("{link}/published");
+    let tokens = json!({"upload_token": UPLOAD, "moderator_token": MODERATOR});
+    let stored = call(
+        &app,
+        Some("alice"),
+        "PUT",
+        &format!("{link}/tokens"),
+        tokens,
+    )
+    .await;
+    assert_eq!(stored.0, StatusCode::OK, "{}", stored.1);
+    let saved = call(
+        &app,
+        Some("bob"),
+        "POST",
+        &format!("{base}/domain/api/recipes"),
+        recipe(),
+    )
+    .await
+    .1;
+    let (_, first) = call(
+        &app,
+        Some("bob"),
+        "POST",
+        &format!("{link}/uploads"),
+        json!({"recipe_id": saved["id"], "revision": 1, "dedicate": true}),
+    )
+    .await;
+    let submission = first["upload"]["submission"].as_str().unwrap();
+
+    // Nothing is published yet.
+    let (status, empty) = call(&app, Some("bob"), "GET", &browse, json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty["items"], json!([]));
+    let (status, _) = call(
+        &app,
+        Some("alice"),
+        "POST",
+        &format!("{link}/moderation/submissions/{submission}/decision"),
+        json!({"decision":"accept","reviewer":"Alice"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, listed) = call(
+        &app,
+        Some("bob"),
+        "GET",
+        &format!("{browse}?q=COLLECTION"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(listed["items"][0]["title"], "Original collection recipe");
+    let id = listed["items"][0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        call(
+            &app,
+            Some("bob"),
+            "GET",
+            &format!("{browse}?q=nothing%20like%20it"),
+            json!({})
+        )
+        .await
+        .1["items"],
+        json!([])
+    );
+    let (status, item) = call(
+        &app,
+        Some("bob"),
+        "GET",
+        &format!("{browse}/{id}"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        item["content"]["ingredients"][0]["text"],
+        "100.500000 g Oats"
+    );
+    assert_eq!(item["checks"]["lines"][0]["ingredient"]["id"], "oats");
+    assert_eq!(item["license"], "CC0-1.0");
+
+    // Readers do not add recipes, strangers see nothing, and only documented queries pass.
+    assert_eq!(
+        call(&app, Some("carol"), "GET", &browse, json!({})).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(&app, Some("mallory"), "GET", &browse, json!({}))
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    for bad in ["?x=1", "?language=fr", "?after=../x", "?q=%00"] {
+        assert_eq!(
+            call(
+                &app,
+                Some("bob"),
+                "GET",
+                &format!("{browse}{bad}"),
+                json!({})
+            )
+            .await
+            .1,
+            json!({"code":"interdata_query_invalid"}),
+            "{bad}"
+        );
+    }
+    for bad in ["rec-1", "ing-00000000000000000000000000000000", "..%2Fv1"] {
+        assert_eq!(
+            call(
+                &app,
+                Some("bob"),
+                "GET",
+                &format!("{browse}/{bad}"),
+                json!({})
+            )
+            .await
+            .0,
+            StatusCode::NOT_FOUND,
+            "{bad}"
+        );
+    }
+    // A withdrawn item answers 410 and leaves the list.
+    call(
+        &app,
+        Some("alice"),
+        "POST",
+        &format!("{link}/moderation/submissions/{submission}/withdrawal"),
+        json!({"reviewer":"Alice","reason":"Synthetic withdrawal"}),
+    )
+    .await;
+    assert_eq!(
+        call(
+            &app,
+            Some("bob"),
+            "GET",
+            &format!("{browse}/{id}"),
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::GONE
+    );
+    assert_eq!(
+        call(&app, Some("bob"), "GET", &browse, json!({})).await.1["items"],
+        json!([])
+    );
+}
+
+#[tokio::test]
 async fn an_unreachable_service_is_reported_and_nothing_is_marked_uploaded() {
     let fixture = Fixture::new().await;
     // A loopback port nothing listens on.

@@ -6,7 +6,14 @@ import { exact } from './i18n'
 /** Deterministic reading of pasted, typed or dictated recipe text. Nothing is guessed:
  * amounts that cannot be written as an exact decimal and ingredient names without an exact
  * catalogue match stay unresolved and keep their original line for review. */
-export type TextIngredient = { raw: string; amount: string | null; unit: Unit | null; name: string }
+export type TextIngredient = {
+  raw: string
+  amount: string | null
+  unit: Unit | null
+  name: string
+  /** A catalogue ingredient already identified by an earlier check, e.g. a published recipe. */
+  ingredient_id?: string
+}
 export type TextRecipe = {
   title: string
   servings: number | null
@@ -176,7 +183,10 @@ export function textLines(
       part_id: null,
       prepared_part: null,
       extensions: [],
-      ingredient_id: matchIngredient(item.name, ingredients),
+      ingredient_id:
+        item.ingredient_id && ingredients.some((i) => i.id === item.ingredient_id && !i.archived)
+          ? item.ingredient_id
+          : matchIngredient(item.name, ingredients),
       input: item.amount ? exact(item.amount) : '',
       unit: item.unit ?? 'g',
       evidence: null,

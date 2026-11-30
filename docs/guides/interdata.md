@@ -25,8 +25,13 @@ The Nextcloud app has a **Recipe server** page per household
   default `https://mealshoprecipes.luehr.dev`). The browser never calls the service, so no
   CORS origin is needed for this.
 
+- *Add recipe → Choose from the recipe server* searches the published recipes (words in the
+  title, language). A recipe you open becomes the starting point of the usual review; nothing
+  is saved before you confirm it there, and ingredients are identified only where the
+  service's own check matched them.
+
 Not in the app yet: accepting with a corrected version, corrections of published items,
-ingredient uploads, tags, and browsing published recipes.
+ingredient uploads, tags, and showing the derived tags of published recipes.
 
 ## Run locally
 ```sh

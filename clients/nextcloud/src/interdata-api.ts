@@ -137,8 +137,28 @@ const caseSchema = z.looseObject({
   withdrawal: z.looseObject({ reason: z.string() }).nullable().optional(),
   model_checks: z.array(modelCheckSchema).default([]),
 })
+const publishedEntrySchema = z.object({
+  id: z.string(),
+  revision: z.number(),
+  published_at: z.number(),
+  title: z.string(),
+  language: z.string().nullable(),
+})
+const publishedListSchema = z.object({
+  items: z.array(publishedEntrySchema),
+  next: z.string().nullable(),
+})
+const publishedRecipeSchema = z.looseObject({
+  id: z.string(),
+  revision: z.number(),
+  license: z.string().nullable().optional(),
+  content: contentSchema,
+  checks: reportSchema.optional(),
+})
 const doneSchema = z.looseObject({ published: z.string().nullable().optional() })
 
+export type PublishedRecipe = z.infer<typeof publishedRecipeSchema>
+export type PublishedList = z.infer<typeof publishedListSchema>
 export type Link = z.infer<typeof linkSchema>
 export type Preview = z.infer<typeof previewSchema>
 export type Uploads = z.infer<typeof uploadsSchema>
@@ -191,3 +211,14 @@ export const askModel = (home: string, id: string, stage: 'micro' | 'frontier', 
     method: 'POST',
     data: { stage, reviewer },
   })
+
+export const loadPublished = (home: string, q: string, after: string | null, language: string) => {
+  const query = new URLSearchParams()
+  if (q.trim()) query.set('q', q.trim())
+  if (after) query.set('after', after)
+  if (language) query.set('language', language)
+  const text = query.toString()
+  return api(`${base(home)}/published${text ? `?${text}` : ''}`, publishedListSchema)
+}
+export const loadPublishedRecipe = (home: string, id: string) =>
+  api(`${base(home)}/published/${encodeURIComponent(id)}`, publishedRecipeSchema)

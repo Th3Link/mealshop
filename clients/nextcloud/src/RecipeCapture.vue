@@ -6,6 +6,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import {
   mdiCameraOutline,
+  mdiCloudDownloadOutline,
   mdiDraw,
   mdiRecordCircleOutline,
   mdiTextRecognition,
@@ -22,6 +23,7 @@ import { useTask } from './state'
 import { locale, servingCount, t } from './i18n'
 import { importPreviewSchema, type ImportPreview } from './recipe-import'
 import { parseRecipeText, type TextRecipe } from './recipe-text'
+import PublishedRecipes from './PublishedRecipes.vue'
 import { unitLabel } from './unit-label'
 import { sourceHost, suggestedRecipe, suggestionsSchema, type Suggestion } from './suggestion-api'
 const props = defineProps<{ home: string; listPath: string }>()
@@ -29,7 +31,7 @@ const emit = defineEmits<{
   captured: [recipe: TextRecipe, preview?: ImportPreview, suggestion?: string]
   changed: []
 }>()
-const mode = ref<'choose' | 'text' | 'photo'>('choose')
+const mode = ref<'choose' | 'text' | 'photo' | 'published'>('choose')
 const text = ref(''),
   imageId = ref(''),
   textId = useId()
@@ -148,7 +150,7 @@ async function discard(suggestion: Suggestion) {
     await loadSuggestions()
   })
 }
-async function open(next: 'text' | 'photo') {
+async function open(next: 'text' | 'photo' | 'published') {
   mode.value = next
   await nextTick()
   document.querySelector<HTMLElement>('.recipe-capture h1')?.focus()
@@ -330,6 +332,12 @@ async function proceed() {
         </button>
       </li>
       <li>
+        <button type="button" @click="open('published')">
+          <Icon :path="mdiCloudDownloadOutline" /><strong>{{ t('pubChoice') }}</strong
+          ><span>{{ t('pubChoiceHelp') }}</span>
+        </button>
+      </li>
+      <li>
         <RouterLink :to="`${listPath}/import`" :aria-label="t('importRecipe')">
           <Icon :path="mdiLinkVariant" /><strong>{{ t('captureLink') }}</strong
           ><span>{{ t('captureLinkHelp') }}</span>
@@ -347,6 +355,12 @@ async function proceed() {
       <RouterLink :to="`/h/${home}/assistants`">{{ t('captureAssistantLink') }}</RouterLink>
     </p>
   </section>
+  <PublishedRecipes
+    v-else-if="mode === 'published'"
+    :home="home"
+    @back="mode = 'choose'"
+    @picked="(recipe) => emit('captured', recipe)"
+  />
   <section v-else class="recipe-capture">
     <header class="page-header">
       <div>

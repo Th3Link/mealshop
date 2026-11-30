@@ -2425,3 +2425,14 @@
 .mealshop .rs-token .labeled-field {
   flex: 1 1 18rem;
 }
+
+.mealshop .pub-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: end;
+  margin-block: 1rem;
+}
+.mealshop .pub-search .labeled-field {
+  flex: 1 1 16rem;
+}
