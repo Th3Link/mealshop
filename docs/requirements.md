@@ -228,5 +228,6 @@ rejects and withdraws (ADR 0053). Proposals, not customer decisions: tokens per 
 moderation by the owner only, the service address as an operator setting, no tags on upload.
 Browsing and importing published recipes, corrected acceptance and revisions are open. The
 household MCP endpoint (F17) creates recipes in the household; no assistant tool uploads to
-the recipe service. N03/N06/N09 apply; see
+the recipe service. The customer decided on 2026-11-30 (F44-MCP = A) that this stays so: sharing
+is done by a person. N03/N06/N09 apply; see
 [F44](../specs/0044-nextcloud-recipe-server/specification.md).

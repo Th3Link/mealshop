@@ -15,6 +15,7 @@
 - [ ] Corrections of published recipes (`revises`) and ingredient uploads.
 - [ ] Browse and import published recipes; show derived tags with their rule text.
 - [ ] Condition tags on upload.
-- [ ] Decide whether an assistant may prepare an upload (customer decision F44-MCP).
+
+Decided: no assistant tool prepares or sends an upload (F44-MCP = A, 2026-11-30).
 
 Merge gate: remote CI must pass on the exact PR head.

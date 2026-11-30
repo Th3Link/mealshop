@@ -59,6 +59,9 @@ previews and creates recipes in the household. A recipe created that way is shar
 recipe server by a person through this feature. The recipe service itself has no MCP endpoint,
 and no assistant tool uploads or dedicates a recipe.
 
+Customer decision F44-MCP of 2026-11-30 (A): it stays that way. An assistant creates recipes
+only in the household; sharing and the dedication are done by a person in the app.
+
 ## Links
 Requirement: [F44](../../docs/requirements.md). Delivery tasks: [plan.md](plan.md). Decisions:
 [adrs.md](adrs.md). UX: [ux-notes.md](ux-notes.md). Evidence: [validation.md](validation.md).
