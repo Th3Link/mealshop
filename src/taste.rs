@@ -215,6 +215,70 @@ impl Store {
     }
 }
 
+/// Most points the declared statements can add to one recipe: less than a single five-star
+/// rating adds once cooking history is learned (ADR 0053).
+const MAX_PLUS: usize = 40;
+/// Per attendee, the composition tags of dishes they liked more often than not.
+pub(crate) struct Liked {
+    people: Vec<BTreeSet<&'static str>>,
+}
+impl Liked {
+    /// Reads the statements of the `attendees` of one meal. People without a statement count
+    /// as attendees who declared nothing.
+    pub(crate) fn of(
+        state: &household::Household,
+        attendees: &[String],
+    ) -> Result<Self, &'static str> {
+        let store = state.taste.lock().map_err(|_| "history_storage_failed")?;
+        let people = attendees
+            .iter()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|id| {
+                let dishes = store.data.people.get(id).map(|s| s.dishes.as_slice());
+                crate::composition::TAGS
+                    .into_iter()
+                    .filter(|tag| {
+                        let count = |rating| {
+                            dishes
+                                .unwrap_or_default()
+                                .iter()
+                                .filter(|d| d.rating == rating && d.tags.iter().any(|t| t == tag))
+                                .count()
+                        };
+                        count(Rating::Like) > count(Rating::Dislike)
+                    })
+                    .collect()
+            })
+            .collect();
+        Ok(Self { people })
+    }
+    /// The plus for a recipe with these ingredient lines: the share of attendees who liked a
+    /// dish with one of the recipe's derived tags, scaled to at most [`MAX_PLUS`].
+    pub(crate) fn plus(&self, ingredients: &[&str]) -> crate::feedback::ranking::Declared {
+        let derived = crate::composition::tags(ingredients);
+        let tags: Vec<_> = derived
+            .iter()
+            .copied()
+            .filter(|tag| self.people.iter().any(|liked| liked.contains(tag)))
+            .collect();
+        let sharing = self
+            .people
+            .iter()
+            .filter(|liked| derived.iter().any(|tag| liked.contains(tag)))
+            .count();
+        let points = (sharing * MAX_PLUS)
+            .checked_div(self.people.len())
+            .and_then(|points| i32::try_from(points).ok())
+            .unwrap_or(0);
+        crate::feedback::ranking::Declared {
+            points,
+            rule: (points > 0).then(crate::composition::version),
+            tags,
+        }
+    }
+}
+
 pub(crate) fn routes() -> Router<Shared> {
     Router::new()
         .route("/api/household/taste", get(read))

@@ -90,7 +90,9 @@ from the recipe server on an explicit tap, filtered by the person's hard rules, 
 neutral / not for me, stored as a statement "declared at setup" that can be inspected, repeated
 and removed for every person. Liked dishes are handed in as recipe suggestions that wait under
 **Add recipe** and become recipes only through the reviewed import (FL-TASTE-USE A, 2026-11-30).
-Open in 9 and 10: the order of suggestions does not read the statement yet, the
+The order of meal suggestions reads the statement: recipes whose ingredients establish a
+composition tag that an attendee's liked dishes carry get a bounded plus (FL-RECIPE-TAGS B,
+ADR 0053). Open in 9 and 10: the app itself has no suggestion list that would show this order, the
 liked dishes cannot be ordered by hand, and on 2026-11-29 the customer's recipe server had no
 published recipe, so the step currently explains that there is nothing to show.
 
@@ -102,6 +104,9 @@ published recipe, so the step currently explains that there is nothing to show.
 - FL-MODELS (F42): B — models are fetched once after explicit consent from a pinned source.
 - FL-TASTE-USE (2026-11-30): A — a liked starter dish becomes a waiting recipe suggestion,
   reviewed and saved like an import, plus a soft plus for dishes with the same declared tags.
+- FL-RECIPE-TAGS (2026-11-30): B, corrected from A the same day — a recipe's tags are derived
+  from its ingredients (vegan, vegetarian, fish, beef), for all recipes, only when every
+  ingredient is known.
 - FL-NEXT (2026-11-29): A — goals and consent first, because the recipe server offers no read API
   for the apps yet and its upload secret must not ship inside an app.
 

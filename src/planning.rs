@@ -394,6 +394,19 @@ fn attendees(p: &Plan) -> Vec<String> {
         .or_else(|| p.calendar.as_ref().map(|c| c.member_ids.clone()))
         .unwrap_or_default()
 }
+/// The soft plus of declared starter dishes for one recipe, from all of its ingredient lines.
+fn declared_plus(
+    liked: &crate::taste::Liked,
+    record: &Record,
+) -> crate::feedback::ranking::Declared {
+    let lines: Vec<&str> = record
+        .recipe
+        .lines
+        .iter()
+        .map(|line| line.ingredient_id.as_str())
+        .collect();
+    liked.plus(&lines)
+}
 fn load_recipe(store: &Store, p: &Plan) -> Result<Record, &'static str> {
     store
         .get(&p.recipe.id, Some(p.recipe.revision))
@@ -693,15 +706,18 @@ async fn suggest(
         let feedback = state.feedback.lock().map_err(|_| "history_storage_failed")?;
         let mut feasible = Vec::new();
         let mut rejected = Vec::new();
+        let liked = crate::taste::Liked::of(state, &attendees(&input.template))?;
         for candidate in input.candidates {
             let mut plan = input.template.clone();
             plan.recipe = candidate;
             match preview(state, profiles, recipes, &plans.data, &plan, ingredients) {
                 Ok(value) if value["feasible"] == true => {
+                    let declared = declared_plus(&liked, &load_recipe(recipes, &plan)?);
                     feasible.push(crate::feedback::ranking::Candidate {
                         id: plan.recipe.id,
                         revision: plan.recipe.revision,
                         dislikes: value["review"]["disliked_ingredients"].as_array().map_or(0,Vec::len),
+                        declared,
                     });
                 }
                 Ok(value) => rejected.push(json!({"recipe":plan.recipe,"conflicts":value["conflicts"]})),

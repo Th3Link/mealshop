@@ -15,6 +15,9 @@ function number(value: number) {
 <template>
   <div class="recommendation-reasons">
     <p v-if="value.reasons.includes('declared_dislikes')">{{ t('suggestDislikes') }}</p>
+    <p v-if="value.reasons.includes('declared_taste')">
+      {{ t('suggestDeclaredTaste') }}: {{ value.declared.tags.join(', ') }}
+    </p>
     <strong v-if="value.discovery">{{ t('suggestDiscovery') }}</strong>
     <p>
       {{ t(confidence[value.confidence])

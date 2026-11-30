@@ -129,6 +129,7 @@ mod feedback;
 mod recipe_creation_tests;
 
 mod capture;
+mod composition;
 mod imports;
 mod mcp;
 mod suggestions;

@@ -36,10 +36,11 @@ Branch `story/flutter-guided-onboarding`. One usable slice per PR.
       overview and **People & rules**; repeat and remove.
 - [x] Liked dishes are handed in as waiting recipe suggestions and reviewed from
       **Add recipe** like an import, with their source link (FL-TASTE-USE A, first part).
-- [ ] Soft plus in the order of suggestions (FL-TASTE-USE A, second part): household recipes
-      carry no tags today, so "dishes with the same tags" has nothing to compare with. Needs a
-      decision where recipe tags come from before a prior, its explanation and the offline
-      evaluation against the F11 baseline are built.
+- [x] Soft plus in the order of suggestions (FL-TASTE-USE A, second part; FL-RECIPE-TAGS B,
+      ADR 0053): composition tags derived from a recipe's ingredient lines in the core, a
+      bounded plus per attendee statement in rule and learned mode, explained in the answer and
+      shown by the Nextcloud client. Checked on synthetic recipes only.
+- [ ] Show the suggested order and its reason in the app (it has no suggestion list yet).
 - [ ] Do not hand a dish in again when it was already saved as a recipe.
 - [ ] Drag order of the liked dishes; pictures and tags on the cards (the tag rules are not
       publicly readable yet); starter recipes published on the customer's server.
@@ -59,7 +60,8 @@ which stayed blocked until the recipe server let apps read published recipes (F4
 
 Answered 2026-11-30: FL-TASTE-USE — A, a liked starter dish becomes a waiting recipe suggestion
 that is reviewed and saved like any import, plus a soft plus for dishes with the same declared
-tags. The suggestion part is delivered; the soft plus is not (see slice 3).
+tags. FL-RECIPE-TAGS — B (first answered A, corrected the same day): recipe tags are derived from
+the ingredients, for all recipes, only when every ingredient is known. Both parts are delivered.
 
 ## Verification
 
