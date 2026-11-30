@@ -3,7 +3,7 @@
 //! A decision is stored once and never changed. Accepting may carry a corrected version; the
 //! upload itself stays as it was sent.
 use crate::{
-    Shared, challenge, json_body, model,
+    ModerationView, Shared, challenge, json_body, model,
     models::{self, Failure, Stage},
     now, problem, published, storage,
     store::{self, Decision, Kind, Outcome, Record, Verdict, Withdrawal},
@@ -40,6 +40,16 @@ fn refused(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
             "Send the moderator secret or the access token as \"Authorization: Bearer <secret>\"",
         )
     })
+}
+
+/// The response that turns away a request to look at the moderation state, or `None`. With
+/// `INTERDATA_MODERATION_VIEW=readers` that is whoever may read the published data set.
+fn unseen(shared: &Shared, headers: &HeaderMap) -> Option<Response> {
+    if shared.moderation_view == ModerationView::Readers {
+        crate::unread(shared, headers)
+    } else {
+        refused(shared, headers)
+    }
 }
 
 fn invalid(code: &str, message: &str) -> Response {
@@ -115,7 +125,7 @@ fn line_counts(report: &Value) -> (usize, usize, usize) {
 /// How many written recipe lines the rules leave open over all uploads: the measure of how
 /// much a model stage could still help.
 pub(crate) async fn stats(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
-    if let Some(response) = refused(&shared, &headers) {
+    if let Some(response) = unseen(&shared, &headers) {
         return response;
     }
     let reports = shared.clone();
@@ -159,7 +169,7 @@ pub(crate) async fn queue(
     headers: HeaderMap,
     page: Result<Query<Page>, QueryRejection>,
 ) -> Response {
-    if let Some(response) = refused(&shared, &headers) {
+    if let Some(response) = unseen(&shared, &headers) {
         return response;
     }
     let Ok(Query(page)) = page else {
@@ -203,7 +213,7 @@ pub(crate) async fn read(
     headers: HeaderMap,
     Segment(id): Segment<String>,
 ) -> Response {
-    if let Some(response) = refused(&shared, &headers) {
+    if let Some(response) = unseen(&shared, &headers) {
         return response;
     }
     let found = with_store(shared.clone(), move |store| {

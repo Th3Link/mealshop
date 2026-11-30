@@ -6,7 +6,9 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use mealshop_interdata::{Config, MAX_BODY_BYTES, ModelApi, ModelConfig, ReadAccess, router};
+use mealshop_interdata::{
+    Config, MAX_BODY_BYTES, ModelApi, ModelConfig, ModerationView, ReadAccess, router,
+};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tower::ServiceExt;
@@ -27,6 +29,7 @@ fn app_in(data_dir: PathBuf, cdn: Option<&str>, capacity: usize, per_minute: u32
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        moderation_view: ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         reads_per_minute: 0,
@@ -176,6 +179,7 @@ async fn short_secret_and_bad_cdn_origin_refuse_to_start() {
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        moderation_view: ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         reads_per_minute: 0,
@@ -577,6 +581,7 @@ async fn moderation_needs_its_own_secret() {
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        moderation_view: ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         reads_per_minute: 0,
@@ -1260,6 +1265,7 @@ fn access_with(
         access_token: general.map(str::to_owned),
         read_access,
         read_token: reader.map(str::to_owned),
+        moderation_view: ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         reads_per_minute: 0,
@@ -1286,6 +1292,91 @@ async fn with_token(
         .header("idempotency-key", KEY);
     let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
     send(app, request.body(body).unwrap()).await
+}
+
+fn viewing(name: &str, view: ModerationView, read_access: ReadAccess) -> Router {
+    router(Config {
+        upload_secret: Some(SECRET.to_owned()),
+        moderator_secret: Some(MODERATOR.to_owned()),
+        access_token: None,
+        read_access,
+        read_token: (read_access == ReadAccess::Token).then(|| READER.to_owned()),
+        moderation_view: view,
+        micro_model: None,
+        frontier_model: None,
+        reads_per_minute: 0,
+        cors_origins: None,
+        data_dir: dir(name),
+        cdn_origin: None,
+        capacity: 10,
+        uploads_per_minute: 10,
+    })
+    .unwrap()
+}
+
+#[tokio::test]
+async fn the_moderation_state_can_be_looked_at_by_readers_without_being_changed() {
+    let app = viewing(
+        "moderation-view",
+        ModerationView::Readers,
+        ReadAccess::Public,
+    );
+    let id = submitted(&app, RECIPES, KEY, &open_recipe()).await;
+    let review = format!("/v1/moderation/submissions/{id}");
+    for path in [QUEUE, "/v1/moderation/stats", review.as_str()] {
+        let (answer, body) = public(&app, path).await;
+        assert_eq!(answer, StatusCode::OK, "{path}");
+        assert!(body.is_object());
+    }
+    // Looking never lets anyone decide, withdraw or ask a model.
+    for (path, body) in [
+        (
+            format!("{review}/decision"),
+            json!({"decision": "accept", "reviewer": "x"}),
+        ),
+        (
+            format!("{review}/withdrawal"),
+            json!({"reviewer": "x", "reason": "x"}),
+        ),
+        (
+            format!("{review}/model-checks"),
+            json!({"stage": "frontier", "reviewer": "x"}),
+        ),
+    ] {
+        let (answer, reply) = post(&app, &path, KEY, &body).await;
+        assert_eq!(answer, StatusCode::UNAUTHORIZED, "{path}");
+        assert_eq!(code(&reply), "moderator_secret_required");
+    }
+    // The default keeps the state to moderators.
+    let closed = viewing(
+        "moderation-closed",
+        ModerationView::Moderators,
+        ReadAccess::Public,
+    );
+    let id = submitted(&closed, RECIPES, KEY, &open_recipe()).await;
+    for path in [
+        QUEUE,
+        "/v1/moderation/stats",
+        &format!("/v1/moderation/submissions/{id}"),
+    ] {
+        assert_eq!(
+            public(&closed, path).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{path}"
+        );
+    }
+    // Readers means those who may read: with token-only reading, a read token is needed.
+    let tokens = viewing(
+        "moderation-readers",
+        ModerationView::Readers,
+        ReadAccess::Token,
+    );
+    assert_eq!(public(&tokens, QUEUE).await.0, StatusCode::UNAUTHORIZED);
+    let request = Request::get(QUEUE)
+        .header("authorization", format!("Bearer {READER}"))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(&tokens, request).await.0, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -1780,6 +1871,7 @@ fn with_models(name: &str, micro: Option<ModelConfig>, frontier: Option<ModelCon
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        moderation_view: ModerationView::Moderators,
         micro_model: micro,
         frontier_model: frontier,
         reads_per_minute: 0,
@@ -2063,6 +2155,7 @@ fn model_settings_that_would_leak_a_key_or_cannot_work_refuse_to_start() {
             access_token: None,
             read_access: ReadAccess::Public,
             read_token: None,
+            moderation_view: ModerationView::Moderators,
             micro_model: None,
             frontier_model: Some(ModelConfig {
                 api: ModelApi::Anthropic,
@@ -2097,6 +2190,7 @@ fn read_side(name: &str, reads_per_minute: u32, cors: Option<&str>) -> Result<Ro
         access_token: None,
         read_access: ReadAccess::Public,
         read_token: None,
+        moderation_view: ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         reads_per_minute,

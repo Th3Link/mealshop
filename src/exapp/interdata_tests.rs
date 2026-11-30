@@ -16,6 +16,7 @@ async fn service(fixture: &Fixture) -> String {
         access_token: None,
         read_access: mealshop_interdata::ReadAccess::Public,
         read_token: None,
+        moderation_view: mealshop_interdata::ModerationView::Moderators,
         micro_model: None,
         frontier_model: None,
         data_dir: fixture.root.join("interdata"),

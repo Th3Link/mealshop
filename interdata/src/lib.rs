@@ -58,8 +58,32 @@ impl std::str::FromStr for ReadAccess {
     }
 }
 
+/// Who may look at the moderation state: the queue, its counts and the review of an upload.
+/// Deciding, withdrawing and asking a model always need the moderator secret or access token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModerationView {
+    /// Only the moderator secret or the access token.
+    Moderators,
+    /// Everyone who may read the published data set (see [`ReadAccess`]), read-only.
+    Readers,
+}
+
+impl std::str::FromStr for ModerationView {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "moderators" => Ok(Self::Moderators),
+            "readers" => Ok(Self::Readers),
+            _ => Err("The moderation view is \"moderators\" or \"readers\"".to_owned()),
+        }
+    }
+}
+
 /// Operator configuration of one service instance.
 pub struct Config {
+    /// Who may look at the moderation state without being able to change it.
+    pub moderation_view: ModerationView,
     /// Shared secret an upload presents as a bearer token (F43-ADMISSION). Needed unless an
     /// access token is set.
     pub upload_secret: Option<String>,
@@ -99,6 +123,7 @@ struct Shared {
     general: Option<Vec<u8>>,
     reader: Option<Vec<u8>>,
     read_access: ReadAccess,
+    moderation_view: ModerationView,
     cors: Cors,
     reads_per_minute: u32,
     /// The minute being counted and the reads answered in it.
@@ -208,6 +233,7 @@ pub fn router(config: Config) -> Result<Router, String> {
         general: config.access_token.map(String::into_bytes),
         reader: config.read_token.map(String::into_bytes),
         read_access: config.read_access,
+        moderation_view: config.moderation_view,
         cdn,
         rules,
         store: Mutex::new(store),

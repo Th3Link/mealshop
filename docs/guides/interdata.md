@@ -45,6 +45,7 @@ INTERDATA_UPLOAD_SECRET="$(head -c 32 /dev/urandom | base64)" \
 | `INTERDATA_MODERATOR_SECRET` | unset | Moderator secret, at least 32 bytes, different from the other secrets. Without it and without an access token moderation answers `503`. |
 | `INTERDATA_ACCESS_TOKEN` | unset | One general token, at least 32 bytes, accepted for uploading, moderating and reading. See Access. |
 | `INTERDATA_READ_ACCESS` | `public` | `public`: anyone reads the published data set and the tag vocabulary. `token`: reading needs one of the configured tokens. |
+| `INTERDATA_MODERATION_VIEW` | `moderators` | `moderators`: only the moderator secret or access token may look at the moderation state. `readers`: everyone who may read the published data set can look at the queue, its counts and each upload with its findings, read-only. Deciding, withdrawing and asking a model always need the moderator secret or access token. |
 | `INTERDATA_READ_TOKEN` | unset | Token that only reads, at least 32 bytes. Allowed only with `INTERDATA_READ_ACCESS=token`. |
 | `INTERDATA_MICRO_MODEL`, `_URL`, `_API`, `_KEY` | unset | Self-hosted model for the automatic check stage. See Model checks. |
 | `INTERDATA_FRONTIER_MODEL`, `_URL`, `_API`, `_KEY` | unset | Model that runs only on a moderator's request. See Model checks. |
@@ -414,7 +415,8 @@ filters (tag, language) and shows published recipes through the read API (ADR 00
 outline and open to the rule behind them and its limits. Light and dark themes follow the
 system and can be switched; the choice is remembered in the browser. If reading needs a token
 (`INTERDATA_READ_ACCESS=token`), the page asks for it and keeps it only in that tab. The
-"Moderation" link shows what waits for a decision (the queue, the counts of
+"Moderation" link (open to everyone with `INTERDATA_MODERATION_VIEW=readers`; the page then asks
+for no token) shows what waits for a decision (the queue, the counts of
 `/v1/moderation/stats` and each upload with its findings); it asks for the moderator token or
 the access token. The page only reads: it cannot upload, decide or withdraw. It shows no images and, for structured lines, the
 catalogue id instead of a name.
