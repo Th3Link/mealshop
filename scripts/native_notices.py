@@ -39,8 +39,10 @@ def collect():
     for target in ['x86_64-linux-android', 'aarch64-linux-android', 'armv7-linux-androideabi']:
         metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--offline',
             '--features', 'device', '--format-version', '1', '--filter-platform', target], cwd=ROOT))
-        # Only the root package's graph ships in the APK; other workspace members do not.
-        edges = {n['id']: n['dependencies'] for n in metadata['resolve']['nodes']}
+        # Only the root package's normal and build graph ships in the APK: other workspace members
+        # and dev-dependencies (the tests' use of mealshop-interdata) do not.
+        edges = {n['id']: [d['pkg'] for d in n['deps'] if any(k['kind'] != 'dev' for k in d['dep_kinds'])]
+                 for n in metadata['resolve']['nodes']}
         root = metadata['resolve']['root']
         if root is None: raise SystemExit('Native licence generation requires the root package')
         nodes, pending = set(), [root]
