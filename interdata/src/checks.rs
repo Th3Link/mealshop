@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Version of the rule set; part of every report so that results stay attributable.
-pub(crate) const RULES_VERSION: &str = "interdata-rules-4";
+pub(crate) const RULES_VERSION: &str = "interdata-rules-5";
 const STAGE: &str = "rules";
 /// Units of the catalogue's nutrient ids; the same table as `src/nutrition/nutrients.rs` of
 /// the household server (a test compares them).
@@ -98,6 +98,75 @@ struct Evidence {
     version: String,
     uncertainty: String,
 }
+
+/// `data/density-classes.json`: grams per millilitre of a kind of food, from the household
+/// portions of named USDA foods, for the mass of a spoon or a volume (ADR 0055).
+#[derive(Deserialize)]
+struct DensityFile {
+    version: String,
+    classes: Vec<DensityClass>,
+}
+
+#[derive(Deserialize)]
+struct DensityClass {
+    id: String,
+    g_per_ml: DensityRange,
+    ingredients: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DensityRange {
+    min: String,
+    max: String,
+}
+
+/// The density range of the class one ingredient belongs to, in grams per millilitre.
+struct Density {
+    class: String,
+    min: Micro,
+    max: Micro,
+}
+
+/// The mass of one recipe line: exact, or a range with the basis it rests on (ADR 0055).
+#[derive(Clone, Copy)]
+struct Mass {
+    min: Micro,
+    max: Micro,
+    /// `weighed`, `source_portion` or `rough_estimate`.
+    basis: &'static str,
+}
+
+impl Mass {
+    fn exact(grams: Micro, basis: &'static str) -> Self {
+        Self {
+            min: grams,
+            max: grams,
+            basis,
+        }
+    }
+
+    fn is_exact(self) -> bool {
+        self.min == self.max
+    }
+}
+
+/// How a rule condition stands against the whole range of the recipe's amounts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Verdict {
+    Met,
+    NotMet,
+    Unclear,
+}
+
+/// A line that has what the nutrition sum needs.
+struct Part {
+    line: usize,
+    ingredient: String,
+    mass: Mass,
+}
+
+/// A pinch is a rule of thumb the customer set on 2026-11-30: 0.1 to 0.5 g.
+const PINCH_GRAMS: (&str, &str) = ("0.1", "0.5");
 
 #[derive(Deserialize)]
 struct CompositionFile {
@@ -186,7 +255,7 @@ struct RuleCondition {
     kcal_per_gram: Option<String>,
 }
 
-#[derive(Clone, Copy, Deserialize, serde::Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
 enum RuleKind {
     /// Share of the recipe's energy that comes from the nutrient, in percent.
     #[serde(rename = "energy_share")]
@@ -222,10 +291,10 @@ struct Derivation {
     conditions: Vec<Condition>,
 }
 
-/// Exact sums of a fully resolved recipe: mass times reading per nutrient (10⁻¹² units per
-/// 100 g), and the stated servings.
+/// Sums of a fully resolved recipe: mass times reading per nutrient (10⁻¹² units per 100 g),
+/// as a lowest and a highest value (equal when every mass is exact), and the stated servings.
 struct Sums<'a> {
-    nutrients: BTreeMap<&'a str, u128>,
+    nutrients: BTreeMap<&'a str, (u128, u128)>,
     servings: Option<u32>,
 }
 
@@ -242,6 +311,8 @@ pub(crate) struct Rules {
     nutrients: BTreeSet<String>,
     conversions_version: String,
     conversions: BTreeMap<(String, String), Vec<Conversion>>,
+    density_version: String,
+    densities: BTreeMap<String, Density>,
     tags_version: String,
     tags: BTreeMap<String, String>,
     derivations: Vec<Derivation>,
@@ -308,6 +379,7 @@ fn canonical_unit(written: &str) -> Option<&'static str> {
         "tsp" | "teaspoon" | "teaspoons" | "tl" | "teelöffel" => "tsp",
         "tbsp" | "tablespoon" | "tablespoons" | "el" | "esslöffel" => "tbsp",
         "piece" | "pieces" | "pc" | "pcs" | "stück" | "stk" => "piece",
+        "pinch" | "pinches" | "prise" | "prisen" => "pinch",
         _ => return None,
     })
 }
@@ -383,12 +455,35 @@ struct Matched {
     candidates: Vec<String>,
 }
 
+/// The density range of each ingredient, by the class it belongs to.
+fn densities(file: DensityFile) -> Result<BTreeMap<String, Density>, String> {
+    let mut densities = BTreeMap::new();
+    for class in file.classes {
+        let range = Micro::parse(&class.g_per_ml.min).zip(Micro::parse(&class.g_per_ml.max));
+        let Some((min, max)) = range.filter(|(min, max)| min <= max) else {
+            return Err(format!("density class {}: bad range", class.id));
+        };
+        for ingredient in class.ingredients {
+            densities.insert(
+                ingredient,
+                Density {
+                    class: class.id.clone(),
+                    min,
+                    max,
+                },
+            );
+        }
+    }
+    Ok(densities)
+}
+
 impl Rules {
     /// Loads the reference data compiled into the binary.
     pub(crate) fn embedded() -> Result<Self, String> {
         Self::load(
             include_str!("../../data/catalogue.json"),
             include_str!("../../data/conversions.json"),
+            include_str!("../../data/density-classes.json"),
             include_str!("../../data/composition.json"),
             include_str!("../tags.json"),
         )
@@ -397,9 +492,12 @@ impl Rules {
     fn load(
         catalogue: &str,
         conversions: &str,
+        density: &str,
         composition: &str,
         tags: &str,
     ) -> Result<Self, String> {
+        let density_file: DensityFile =
+            serde_json::from_str(density).map_err(|e| format!("density classes: {e}"))?;
         let composition: CompositionFile =
             serde_json::from_str(composition).map_err(|e| format!("composition: {e}"))?;
         let catalogue: CatalogueFile =
@@ -477,6 +575,8 @@ impl Rules {
                 .push(entry);
         }
         Ok(Self {
+            density_version: density_file.version.clone(),
+            densities: densities(density_file)?,
             catalogue_version: catalogue.version,
             names,
             labels,
@@ -637,29 +737,73 @@ impl Rules {
         }
     }
 
-    /// Grams of a normalized quantity: stated mass, or a conversion with retained evidence.
-    fn grams(&self, amount: Micro, unit: &str, id: Option<&String>) -> (Option<Micro>, Value) {
+    /// The mass of a normalized quantity and what it rests on: a stated mass, a sourced portion
+    /// with retained evidence, or a rough estimate as a range (a pinch, or a spoon or volume of
+    /// an ingredient in a density class). Anything else has no mass.
+    fn mass(&self, amount: Micro, unit: &str, id: Option<&String>) -> (Option<Mass>, Value) {
         if unit == "g" {
-            return (Some(amount), Value::Null);
+            return (Some(Mass::exact(amount, "weighed")), Value::Null);
         }
         let entries = id.and_then(|id| self.conversions.get(&(id.clone(), unit.to_owned())));
-        let Some([only]) = entries.map(Vec::as_slice) else {
-            return (None, Value::Null);
-        };
-        let grams = Micro::parse(&only.evidence.grams_per_base_unit).and_then(|g| amount.times(g));
-        match grams {
-            Some(grams) => (
-                Some(grams),
-                json!({
-                    "conversion_id": only.id,
-                    "grams_per_unit": only.evidence.grams_per_base_unit,
-                    "source_url": only.evidence.source_url,
-                    "version": only.evidence.version,
-                    "uncertainty": only.evidence.uncertainty,
-                }),
-            ),
-            None => (None, Value::Null),
+        if let Some([only]) = entries.map(Vec::as_slice) {
+            let grams =
+                Micro::parse(&only.evidence.grams_per_base_unit).and_then(|g| amount.times(g));
+            return match grams {
+                Some(grams) => (
+                    Some(Mass::exact(grams, "source_portion")),
+                    json!({
+                        "conversion_id": only.id,
+                        "grams_per_unit": only.evidence.grams_per_base_unit,
+                        "source_url": only.evidence.source_url,
+                        "version": only.evidence.version,
+                        "uncertainty": only.evidence.uncertainty,
+                    }),
+                ),
+                None => (None, Value::Null),
+            };
         }
+        let estimate = || {
+            if unit == "pinch" {
+                let (low, high) = Micro::parse(PINCH_GRAMS.0).zip(Micro::parse(PINCH_GRAMS.1))?;
+                let mass = Mass {
+                    min: amount.times_floor(low)?,
+                    max: amount.times_ceil(high)?,
+                    basis: "rough_estimate",
+                };
+                let evidence = json!({
+                    "kind": "convention",
+                    "rule": "pinch",
+                    "grams_per_pinch": {"min": PINCH_GRAMS.0, "max": PINCH_GRAMS.1},
+                    "set_by": "customer, 2026-11-30",
+                    "uncertainty": "A pinch is a rule of thumb, not a measurement",
+                });
+                return Some((mass, evidence));
+            }
+            let millilitres = match unit {
+                "tsp" => amount.times(Micro::whole(5))?,
+                "tbsp" => amount.times(Micro::whole(15))?,
+                "ml" => amount,
+                _ => return None,
+            };
+            let density = id.and_then(|id| self.densities.get(id))?;
+            let mass = Mass {
+                min: millilitres.times_floor(density.min)?,
+                max: millilitres.times_ceil(density.max)?,
+                basis: "rough_estimate",
+            };
+            let evidence = json!({
+                "kind": "density_class",
+                "class": density.class,
+                "g_per_ml": {"min": density.min.to_string(), "max": density.max.to_string()},
+                "millilitres": millilitres.to_string(),
+                "version": self.density_version,
+                "uncertainty": "A rough estimate from the range of household portions of a class of foods (USDA SR Legacy), not from the product used",
+            });
+            Some((mass, evidence))
+        };
+        estimate().map_or((None, Value::Null), |(mass, evidence)| {
+            (Some(mass), evidence)
+        })
     }
 
     fn line(
@@ -668,7 +812,7 @@ impl Rules {
         line: &model::Line,
         servings: Option<u32>,
         f: &mut Findings,
-    ) -> (Value, Result<(String, Micro), &'static str>) {
+    ) -> (Value, Result<Part, &'static str>) {
         let text = written(line.text.as_deref().unwrap_or(""));
         // Structured fields win; a line that states any of them is not read for the others.
         let structured = line.amount.is_some() || line.unit.is_some();
@@ -686,7 +830,7 @@ impl Rules {
                         "unknown_unit",
                         Level::Open,
                         Some(n),
-                        format!("Line {n}: the unit \"{stated}\" is not one of g, kg, ml, l, tsp, tbsp or piece; it is kept as written"),
+                        format!("Line {n}: the unit \"{stated}\" is not one of g, kg, ml, l, tsp, tbsp, pinch or piece; it is kept as written"),
                         json!({"unit": stated}),
                     );
                 }
@@ -702,9 +846,21 @@ impl Rules {
             "l" => a.times(thousand).map(|v| (v, "ml")),
             other => Some((a, other)),
         });
-        let (grams, evidence) = normalized.map_or((None, Value::Null), |(a, u)| {
-            self.grams(a, u, matched.id.as_ref())
+        let (mass, evidence) = normalized.map_or((None, Value::Null), |(a, u)| {
+            self.mass(a, u, matched.id.as_ref())
         });
+        if let Some(mass) = mass.filter(|mass| mass.basis == "rough_estimate") {
+            f.add(
+                "mass_estimated",
+                Level::Info,
+                Some(n),
+                format!(
+                    "Line {n}: the mass is a rough estimate between {} and {} g",
+                    mass.min, mass.max
+                ),
+                evidence.clone(),
+            );
+        }
         if amount.is_some_and(Micro::is_zero) {
             f.add(
                 "zero_amount",
@@ -716,7 +872,8 @@ impl Rules {
         }
         let limit =
             servings.and_then(|s| Micro::whole(GRAMS_PER_SERVING_FLAG).times(Micro::whole(s)));
-        if let (Some(grams), Some(limit)) = (grams, limit)
+        // Flagged only when even the lowest possible mass is too much.
+        if let (Some(grams), Some(limit)) = (mass.map(|mass| mass.min), limit)
             && grams > limit
         {
             f.add(
@@ -728,13 +885,17 @@ impl Rules {
             );
         }
         // What the nutrition sum needs from this line, or what is missing for it.
-        let part = match (&matched.id, grams) {
+        let part = match (&matched.id, mass) {
             (None, _) => Err("ingredient"),
             (Some(_), None) => Err("mass"),
             (Some(id), Some(_)) if !self.has_energy(id) => Err("nutrition_profile"),
-            (Some(id), Some(grams)) => Ok((id.clone(), grams)),
+            (Some(id), Some(mass)) => Ok(Part {
+                line: n,
+                ingredient: id.clone(),
+                mass,
+            }),
         };
-        let value = json!({
+        let mut value = json!({
             "line": n,
             "text": line.text,
             "ingredient": {
@@ -745,9 +906,14 @@ impl Rules {
             "amount": amount_text,
             "unit": line.unit.as_deref().or(unit),
             "normalized": normalized.map(|(a, u)| json!({"amount": a.to_string(), "unit": u})),
-            "grams": grams.map(|g| g.to_string()),
+            "grams": mass.filter(|mass| mass.is_exact()).map(|mass| mass.min.to_string()),
+            "mass_basis": mass.map_or("unknown", |mass| mass.basis),
             "grams_evidence": evidence,
         });
+        if let Some(mass) = mass.filter(|mass| !mass.is_exact()) {
+            value["grams_range"] =
+                json!({"min": mass.min.to_string(), "max": mass.max.to_string()});
+        }
         (value, part)
     }
 
@@ -975,9 +1141,23 @@ impl Rules {
                     "unit": condition.unit,
                 });
                 match Self::evaluate(condition, sums) {
-                    Ok((met, value)) => {
-                        checked["status"] = json!(if met { "met" } else { "not_met" });
-                        checked["value"] = json!(value.to_string());
+                    Ok((verdict, low, high)) => {
+                        checked["status"] = json!(match verdict {
+                            Verdict::Met => "met",
+                            Verdict::NotMet => "not_met",
+                            Verdict::Unclear => "unknown",
+                        });
+                        if low == high {
+                            checked["value"] = json!(low.to_string());
+                        } else {
+                            checked["range"] =
+                                json!({"min": low.to_string(), "max": high.to_string()});
+                        }
+                        if verdict == Verdict::Unclear {
+                            checked["reason"] = json!(
+                                "The amounts are rough estimates and the range reaches both sides of the threshold"
+                            );
+                        }
                     }
                     Err(reason) => {
                         checked["status"] = json!("unknown");
@@ -1003,69 +1183,93 @@ impl Rules {
         })
     }
 
-    /// Whether one condition holds and the figure it was judged on, or why that is unknown.
-    fn evaluate(condition: &Condition, sums: Option<&Sums>) -> Result<(bool, Micro), &'static str> {
+    /// Whether one condition holds on the whole range of the recipe's amounts, with the lowest
+    /// and highest figure it was judged on, or why that is unknown. Exact amounts give one
+    /// figure. Nothing is decided on a midpoint: a range that reaches both sides of the
+    /// threshold is `Unclear`.
+    fn evaluate(
+        condition: &Condition,
+        sums: Option<&Sums>,
+    ) -> Result<(Verdict, Micro, Micro), &'static str> {
         const OVERFLOW: &str = "The amounts are too large to compare exactly";
         let sums = sums.ok_or("The nutrition of the recipe is incomplete")?;
-        let nutrient = *sums
+        let (low, high) = *sums
             .nutrients
             .get(condition.nutrient.as_str())
             .ok_or("An ingredient has no reading for the nutrient this rule needs")?;
-        let energy = || {
+        let (energy_low, energy_high) = if condition.kind == RuleKind::PerServing {
+            (0, 0)
+        } else {
             sums.nutrients
                 .get("energy_kcal")
                 .copied()
-                .filter(|energy| *energy > 0)
-                .ok_or("The recipe has no energy")
+                .filter(|(low, _)| *low > 0)
+                .ok_or("The recipe has no energy")?
+        };
+        let portion = match condition.kind {
+            RuleKind::PerServing => u128::from(
+                sums.servings
+                    .filter(|servings| *servings > 0)
+                    .ok_or("The recipe states no servings")?,
+            ),
+            _ => 0,
         };
         let threshold = condition.threshold.micros();
-        // Each kind gives the two sides of the comparison and the ratio that is shown.
-        let (left, right, shown) = match condition.kind {
-            RuleKind::EnergyShare => {
-                let energy = energy()?;
-                let share = nutrient
-                    .checked_mul(condition.kcal_per_gram.micros())
-                    .and_then(|v| v.checked_mul(100));
-                (
-                    share,
-                    threshold.checked_mul(energy),
-                    share.zip(energy.checked_mul(1_000_000)),
-                )
-            }
-            RuleKind::Per100Kcal => {
-                let energy = energy()?;
-                let per = nutrient.checked_mul(100);
-                (
-                    per.and_then(|v| v.checked_mul(1_000_000)),
-                    threshold.checked_mul(energy),
-                    per.zip(Some(energy)),
-                )
-            }
-            RuleKind::PerServing => {
-                let servings = sums
-                    .servings
-                    .filter(|servings| *servings > 0)
-                    .ok_or("The recipe states no servings")?;
+        // The two sides of the comparison and the ratio that is shown, for one nutrient sum and
+        // one energy sum. More nutrient raises the left side, more energy raises the right.
+        let sides = |nutrient: u128, energy: u128| {
+            let (left, right, numerator, denominator) = match condition.kind {
+                RuleKind::EnergyShare => {
+                    let share = nutrient
+                        .checked_mul(condition.kcal_per_gram.micros())
+                        .and_then(|v| v.checked_mul(100));
+                    (
+                        share,
+                        threshold.checked_mul(energy),
+                        share,
+                        energy.checked_mul(1_000_000),
+                    )
+                }
+                RuleKind::Per100Kcal => {
+                    let per = nutrient.checked_mul(100);
+                    (
+                        per.and_then(|v| v.checked_mul(1_000_000)),
+                        threshold.checked_mul(energy),
+                        per,
+                        Some(energy),
+                    )
+                }
                 // The sum is in 10⁻¹⁴ units, the threshold in millionths: 10⁸ aligns them.
-                let portion = u128::from(servings);
-                (
+                RuleKind::PerServing => (
                     Some(nutrient),
                     threshold
                         .checked_mul(portion)
                         .and_then(|v| v.checked_mul(100_000_000)),
-                    Some(nutrient).zip(PER_100_G.checked_mul(portion)),
-                )
-            }
+                    Some(nutrient),
+                    PER_100_G.checked_mul(portion),
+                ),
+            };
+            Some((left?, right?, numerator?, denominator?))
         };
-        let (left, right) = left.zip(right).ok_or(OVERFLOW)?;
-        let value = shown
-            .and_then(|(numerator, denominator)| Micro::rounded(numerator, denominator))
-            .ok_or(OVERFLOW)?;
-        let met = match condition.compare {
-            Compare::AtLeast => left >= right,
-            Compare::AtMost => left <= right,
+        // Worst case for "at least" is little nutrient and much energy; the best case is the other.
+        let (low_left, low_right, low_num, low_den) = sides(low, energy_high).ok_or(OVERFLOW)?;
+        let (high_left, high_right, high_num, high_den) =
+            sides(high, energy_low).ok_or(OVERFLOW)?;
+        let shown_low = Micro::rounded_down(low_num, low_den).ok_or(OVERFLOW)?;
+        let shown_high = Micro::rounded_up(high_num, high_den).ok_or(OVERFLOW)?;
+        let verdict = match condition.compare {
+            Compare::AtLeast if low_left >= low_right => Verdict::Met,
+            Compare::AtLeast if high_left < high_right => Verdict::NotMet,
+            Compare::AtMost if high_left <= high_right => Verdict::Met,
+            Compare::AtMost if low_left > low_right => Verdict::NotMet,
+            _ => Verdict::Unclear,
         };
-        Ok((met, value))
+        // An exact amount keeps the figure rounded half up that it always had.
+        if low == high && energy_low == energy_high {
+            let exact = Micro::rounded(low_num, low_den).ok_or(OVERFLOW)?;
+            return Ok((verdict, exact, exact));
+        }
+        Ok((verdict, shown_low, shown_high))
     }
 
     fn has_energy(&self, ingredient: &str) -> bool {
@@ -1076,50 +1280,76 @@ impl Rules {
 
     /// Sums the catalogue readings of fully resolved lines. A nutrient is reported only when
     /// every ingredient has a reading for it; otherwise it is listed as unknown, never as zero.
-    fn nutrition<'a>(
-        &self,
-        parts: &'a [(String, Micro)],
-        servings: Option<u32>,
-    ) -> (Value, Sums<'a>) {
-        let mut exact = BTreeMap::new();
+    /// A rough mass makes the sum a range, rounded outward once.
+    fn nutrition<'a>(&self, parts: &'a [Part], servings: Option<u32>) -> (Value, Sums<'a>) {
+        let mut sums = BTreeMap::new();
         let mut nutrients = Vec::new();
         let mut unknown = Vec::new();
+        let exact = parts.iter().all(|part| part.mass.is_exact());
+        let portion = servings
+            .filter(|servings| *servings > 0)
+            .and_then(|servings| PER_100_G.checked_mul(u128::from(servings)));
         for (id, unit) in NUTRIENT_UNITS {
             if !self.nutrients.contains(*id) {
                 continue;
             }
-            let mut sum = Some(0u128);
+            let mut sum = Some((0u128, 0u128));
             let mut lacking = BTreeSet::new();
-            for (ingredient, grams) in parts {
-                match self.profiles.get(ingredient).and_then(|p| p.get(*id)) {
+            for part in parts {
+                match self.profiles.get(&part.ingredient).and_then(|p| p.get(*id)) {
                     Some(reading) => {
-                        sum = sum
-                            .zip(grams.product(*reading))
-                            .and_then(|(sum, part)| sum.checked_add(part));
+                        let low = part.mass.min.product(*reading);
+                        let high = part.mass.max.product(*reading);
+                        sum = sum.zip(low.zip(high)).and_then(|((sl, sh), (l, h))| {
+                            Some((sl.checked_add(l)?, sh.checked_add(h)?))
+                        });
                     }
                     None => {
-                        lacking.insert(ingredient.as_str());
+                        lacking.insert(part.ingredient.as_str());
                     }
                 }
             }
-            let total = sum.and_then(|sum| Micro::rounded(sum, PER_100_G));
-            let (Some(sum), Some(total), true) = (sum, total, lacking.is_empty()) else {
+            let (Some((low, high)), true) = (sum, lacking.is_empty()) else {
                 unknown.push(json!({"id": id, "unit": unit, "ingredients": lacking}));
                 continue;
             };
-            exact.insert(*id, sum);
-            let per_serving = servings
-                .filter(|servings| *servings > 0)
-                .and_then(|servings| PER_100_G.checked_mul(u128::from(servings)))
-                .and_then(|portion| Micro::rounded(sum, portion));
-            nutrients.push(json!({
-                "id": id,
-                "unit": unit,
-                "total": total.to_string(),
-                "per_serving": per_serving.map(|value| value.to_string()),
-            }));
+            let (Some(total_low), Some(total_high)) = (
+                Micro::rounded_down(low, PER_100_G),
+                Micro::rounded_up(high, PER_100_G),
+            ) else {
+                unknown.push(json!({"id": id, "unit": unit, "ingredients": lacking}));
+                continue;
+            };
+            sums.insert(*id, (low, high));
+            if exact {
+                let Some(total) = Micro::rounded(low, PER_100_G) else {
+                    unknown.push(json!({"id": id, "unit": unit, "ingredients": lacking}));
+                    continue;
+                };
+                let per_serving = portion.and_then(|portion| Micro::rounded(low, portion));
+                nutrients.push(json!({
+                    "id": id,
+                    "unit": unit,
+                    "total": total.to_string(),
+                    "per_serving": per_serving.map(|value| value.to_string()),
+                }));
+            } else {
+                let per_serving = portion.and_then(|portion| {
+                    Micro::rounded_down(low, portion).zip(Micro::rounded_up(high, portion))
+                });
+                nutrients.push(json!({
+                    "id": id,
+                    "unit": unit,
+                    "estimated": true,
+                    "total": null,
+                    "per_serving": null,
+                    "total_range": {"min": total_low.to_string(), "max": total_high.to_string()},
+                    "per_serving_range": per_serving
+                        .map(|(low, high)| json!({"min": low.to_string(), "max": high.to_string()})),
+                }));
+            }
         }
-        let nutrition = json!({
+        let mut nutrition = json!({
             "status": "complete",
             "servings": servings,
             "basis": NUTRITION_BASIS,
@@ -1127,10 +1357,19 @@ impl Rules {
             "nutrients": nutrients,
             "unknown": unknown,
         });
+        if !exact {
+            nutrition["estimated_lines"] = json!(
+                parts
+                    .iter()
+                    .filter(|part| !part.mass.is_exact())
+                    .map(|part| part.line)
+                    .collect::<Vec<_>>()
+            );
+        }
         (
             nutrition,
             Sums {
-                nutrients: exact,
+                nutrients: sums,
                 servings,
             },
         )
@@ -1195,6 +1434,7 @@ impl Rules {
             "rules": RULES_VERSION,
             "catalogue": self.catalogue_version,
             "conversions": self.conversions_version,
+            "density": self.density_version,
             "tags": self.tags_version,
             "composition": self.composition_version,
         });
@@ -1281,17 +1521,24 @@ mod tests {
             json!({"amount": "1500", "unit": "g"})
         );
         assert_eq!(lines[1]["grams"], "1500");
-        // A spoon of oil has no retained conversion: the mass stays unknown.
+        // A spoon of oil has no sourced portion: it is a rough estimate from the density class,
+        // as a range with its basis and evidence, never one number.
         assert_eq!(lines[2]["ingredient"]["status"], "matched");
         assert_eq!(lines[2]["grams"], Value::Null);
-        assert_eq!(kinds(&r), ["nutrition_incomplete"]);
+        assert_eq!(lines[2]["mass_basis"], "rough_estimate");
         assert_eq!(
-            r["findings"][0]["evidence"]["lines"],
-            json!([{"line": 3, "missing": "mass"}])
+            lines[2]["grams_range"],
+            json!({"min": "27.36", "max": "28.41"})
         );
-        assert_eq!(r["settled"], false);
+        assert_eq!(lines[2]["grams_evidence"]["class"], "vegetable-oil");
+        assert_eq!(lines[2]["grams_evidence"]["millilitres"], "30");
+        assert_eq!(lines[0]["mass_basis"], "source_portion");
+        assert_eq!(lines[1]["mass_basis"], "weighed");
+        assert_eq!(kinds(&r), ["mass_estimated"]);
+        assert_eq!(r["nutrition"]["estimated_lines"], json!([3]));
         assert_eq!(r["findings"][0]["stage"], "rules");
         assert_eq!(r["versions"]["rules"], RULES_VERSION);
+        assert_eq!(r["versions"]["density"], "density-classes-1");
     }
 
     #[test]
@@ -1358,7 +1605,7 @@ mod tests {
         );
         // Nutrients the catalogue does not carry at all are not listed.
         assert_eq!(reading(&r, "unknown", "salt"), &Value::Null);
-        assert_eq!(r["versions"]["rules"], "interdata-rules-4");
+        assert_eq!(r["versions"]["rules"], RULES_VERSION);
     }
 
     #[test]
@@ -1370,8 +1617,7 @@ mod tests {
         assert_eq!(
             r["nutrition"],
             json!({"status": "incomplete", "missing": [
-                {"line": 2, "missing": "ingredient"},
-                {"line": 3, "missing": "mass"}
+                {"line": 2, "missing": "ingredient"}
             ]}),
         );
         assert!(kinds(&r).contains(&"nutrition_incomplete"));
@@ -1388,6 +1634,103 @@ mod tests {
         // Ingredient uploads have no nutrition block.
         let lentil = report(Kind::Ingredient, &json!({"name": "Zzz new food"}));
         assert_eq!(lentil.get("nutrition"), None);
+    }
+
+    #[test]
+    fn a_pinch_is_a_flagged_range_set_by_the_customer() {
+        let r = recipe(
+            &json!([{"ingredient_id": "table-salt", "amount": "2", "unit": "Prise"},
+                    {"text": "1 pinch table salt"}]),
+            &json!([]),
+        );
+        let lines = r["lines"].as_array().unwrap();
+        assert_eq!(lines[0]["grams"], Value::Null);
+        assert_eq!(lines[0]["grams_range"], json!({"min": "0.2", "max": "1"}));
+        assert_eq!(lines[0]["mass_basis"], "rough_estimate");
+        assert_eq!(lines[0]["grams_evidence"]["kind"], "convention");
+        assert_eq!(
+            lines[0]["grams_evidence"]["grams_per_pinch"],
+            json!({"min": "0.1", "max": "0.5"})
+        );
+        assert_eq!(
+            lines[1]["normalized"],
+            json!({"amount": "1", "unit": "pinch"})
+        );
+        assert_eq!(lines[1]["grams_range"], json!({"min": "0.1", "max": "0.5"}));
+    }
+
+    #[test]
+    fn a_volume_of_an_unclassified_ingredient_stays_without_mass() {
+        // Cinnamon has a sourced portion for spoons but none for millilitres and no class.
+        let r = recipe(
+            &json!([{"ingredient_id": "cinnamon-ground", "amount": "50", "unit": "ml"}]),
+            &json!([]),
+        );
+        let line = &r["lines"][0];
+        assert_eq!(line["ingredient"]["status"], "matched");
+        assert_eq!(line["grams"], Value::Null);
+        assert_eq!(line["mass_basis"], "unknown");
+        assert_eq!(line["grams_range"], Value::Null);
+        assert_eq!(r["nutrition"]["status"], "incomplete");
+    }
+
+    #[test]
+    fn nutrient_totals_of_a_rough_mass_are_a_range_rounded_outward() {
+        // 10 ml of olive oil is between 9.12 and 9.47 g: 9.12 * 8.84 / 100 and 9.47 * 8.84 / 100
+        // of fat would be exact only if the reading were; the range must contain both ends.
+        let r = recipe(
+            &json!([{"ingredient_id": "olive-oil", "amount": "10", "unit": "ml"}]),
+            &json!([]),
+        );
+        let fat = reading(&r, "nutrients", "energy_kcal");
+        assert_eq!(fat["estimated"], true);
+        assert_eq!(fat["total"], Value::Null);
+        let low: f64 = fat["total_range"]["min"].as_str().unwrap().parse().unwrap();
+        let high: f64 = fat["total_range"]["max"].as_str().unwrap().parse().unwrap();
+        // 899 kcal per 100 g: 9.12 g and 9.47 g.
+        assert!((low - 81.98).abs() < 0.011, "{low}");
+        assert!((high - 85.14).abs() < 0.011, "{high}");
+        assert!(low < high);
+    }
+
+    #[test]
+    fn nutrition_tags_are_decided_only_on_the_whole_range() {
+        let rules = Rules::embedded().unwrap();
+        let protein = rules
+            .derivations
+            .iter()
+            .find(|d| d.tag == "high-protein")
+            .unwrap();
+        let g = PER_100_G;
+        let at = |low: u128, high: u128| {
+            let sums = Sums {
+                nutrients: BTreeMap::from([
+                    ("protein", (low * g, high * g)),
+                    ("energy_kcal", (400 * g, 400 * g)),
+                ]),
+                servings: Some(1),
+            };
+            let tag = rules.derive(protein, Some(&sums));
+            (tag["status"].clone(), tag["conditions"][0].clone())
+        };
+        // 20 % of 400 kcal is 20 g of protein at 4 kcal/g: the threshold is 20 g either way.
+        assert_eq!(at(21, 25).0, "met");
+        assert_eq!(at(10, 15).0, "not_met");
+        let (status, condition) = at(15, 25);
+        assert_eq!(status, "unknown");
+        assert_eq!(condition["status"], "unknown");
+        assert_eq!(condition["value"], Value::Null);
+        assert!(condition["range"]["min"].is_string() && condition["range"]["max"].is_string());
+        assert!(
+            condition["reason"]
+                .as_str()
+                .unwrap()
+                .contains("rough estimates")
+        );
+        // An exact amount behaves as before and shows one figure.
+        let (status, condition) = at(20, 20);
+        assert_eq!(status, "met");
+        assert!(condition["value"].is_string());
     }
 
     #[test]
@@ -1693,8 +2036,11 @@ mod tests {
         let at = |protein_grams: u128, servings: u32| {
             let sums = Sums {
                 nutrients: BTreeMap::from([
-                    ("protein", protein_grams * PER_100_G),
-                    ("energy_kcal", 400 * PER_100_G),
+                    (
+                        "protein",
+                        (protein_grams * PER_100_G, protein_grams * PER_100_G),
+                    ),
+                    ("energy_kcal", (400 * PER_100_G, 400 * PER_100_G)),
                 ]),
                 servings: Some(servings),
             };
@@ -1737,6 +2083,7 @@ mod tests {
             [
                 "ingredient_ambiguous",
                 "ingredient_unmatched",
+                "mass_estimated",
                 "unknown_unit",
                 "unknown_ingredient_id",
                 "zero_amount",
@@ -1757,14 +2104,16 @@ mod tests {
             kinds(&r),
             [
                 "ingredient_unmatched",
+                "mass_estimated",
                 "nutrition_incomplete",
                 "declared_tag_unconfirmed",
                 "condition_tag_unverified",
                 "unknown_tag"
             ]
         );
-        assert_eq!(r["findings"][2]["open"], true);
-        assert_eq!(r["findings"][3]["open"], false);
+        assert_eq!(r["findings"][1]["open"], false);
+        assert_eq!(r["findings"][3]["open"], true);
+        assert_eq!(r["findings"][4]["open"], false);
         assert_eq!(r["settled"], false);
     }
 

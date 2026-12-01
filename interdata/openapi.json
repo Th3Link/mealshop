@@ -1939,6 +1939,7 @@
                   "ml",
                   "tsp",
                   "tbsp",
+                  "pinch",
                   "piece"
                 ]
               }
@@ -1953,14 +1954,39 @@
                 "type": "null"
               }
             ],
-            "description": "Stated mass, or a spoon or piece converted with the evidence in `grams_evidence`. Null means unknown; volume is never converted to mass implicitly."
+            "description": "The exact mass: stated, or a sourced portion with its record in `grams_evidence`. Null when the mass is unknown or only a rough estimate (see `grams_range`)."
           },
           "grams_evidence": {
             "type": [
               "object",
               "null"
             ],
-            "description": "The retained conversion record: `conversion_id`, `grams_per_unit`, `source_url`, `version`, `uncertainty`."
+            "description": "The retained evidence: for a sourced portion `conversion_id`, `grams_per_unit`, `source_url`, `version`, `uncertainty`; for a rough estimate `kind` (`density_class` with `class`, `g_per_ml`, `millilitres`, `version`, or `convention` for the pinch), and `uncertainty`."
+          },
+          "mass_basis": {
+            "enum": [
+              "weighed",
+              "source_portion",
+              "rough_estimate",
+              "unknown"
+            ],
+            "description": "What the mass rests on (ADR 0055). `rough_estimate` is a range: a pinch (0.1 to 0.5 g, a rule of thumb set by the customer) or a spoon or millilitres of an ingredient in a density class."
+          },
+          "grams_range": {
+            "type": "object",
+            "required": [
+              "min",
+              "max"
+            ],
+            "description": "Lowest and highest mass of a rough estimate, in grams. Absent for an exact or unknown mass.",
+            "properties": {
+              "min": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "max": {
+                "$ref": "#/components/schemas/Decimal"
+              }
+            }
           }
         }
       },
@@ -2840,6 +2866,39 @@
                     "null"
                   ],
                   "description": "`null` without servings."
+                },
+                "estimated": {
+                  "type": "boolean",
+                  "description": "True when the total is a range because a mass is a rough estimate; `total` and `per_serving` are then null."
+                },
+                "total_range": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "$ref": "#/components/schemas/Decimal"
+                    },
+                    "max": {
+                      "$ref": "#/components/schemas/Decimal"
+                    }
+                  }
+                },
+                "per_serving_range": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "$ref": "#/components/schemas/Decimal"
+                        },
+                        "max": {
+                          "$ref": "#/components/schemas/Decimal"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -2869,6 +2928,13 @@
                 }
               }
             }
+          },
+          "estimated_lines": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Present when a line has only a rough mass: the numbers of those lines. Their nutrients are ranges."
           }
         }
       },
@@ -3247,6 +3313,7 @@
                     "l",
                     "tsp",
                     "tbsp",
+                    "pinch",
                     "piece",
                     null
                   ]

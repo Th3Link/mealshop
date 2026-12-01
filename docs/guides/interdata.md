@@ -197,14 +197,22 @@ For a recipe, `lines` holds one entry per ingredient line:
 - A line without `amount` and `unit` is read from `text` if it looks like
   `<decimal> [unit] <name>`: `250 g Olivenöl`, `1,5 kg Mehl`, `2 EL Olivenöl`. Fractions and
   ranges are not read.
-- Known units are `g kg ml l tsp tbsp piece` and common English and German spellings (`EL`,
-  `TL`, `Stück`). `normalized` turns kg into g and l into ml exactly.
-- `grams` is the stated mass, or a spoon or piece converted with the conversion record in
-  `grams_evidence`. Otherwise it is `null`: volume is never turned into mass without evidence.
+- Known units are `g kg ml l tsp tbsp pinch piece` and common English and German spellings
+  (`EL`, `TL`, `Prise`, `Stück`). `normalized` turns kg into g and l into ml exactly.
+- `mass_basis` says what a line's mass rests on (ADR 0055). `grams` is the exact mass: stated
+  (`weighed`) or a spoon or piece converted with the sourced portion in `grams_evidence`
+  (`source_portion`). Where there is no sourced portion the mass can be a `rough_estimate`, given
+  as `grams_range` (`min`, `max`) with `grams` `null`: a **pinch** is 0.1 to 0.5 g (a rule of
+  thumb the customer set, not a measurement); a **spoon** (the metric 5 or 15 ml) or **millilitres**
+  of an ingredient in a density class (liquid oils, water and milk, flour of wheat, spelt, rye and
+  barley, white sugar, table salt, butter and margarine, cocoa) is the volume times the range of
+  grams per millilitre of named USDA SR Legacy foods (`data/density-classes.json`, with every
+  portion retained). Any other ingredient stays `unknown`, and `grams` is then `null` too.
 
 Finding kinds: `ingredient_unmatched`, `ingredient_ambiguous`, `unknown_ingredient_id`,
 `unknown_unit`, `zero_amount`, `amount_implausible` (more than 2000 g of one ingredient per
-serving), `nutrition_incomplete` (which lines lack an ingredient, a mass or a nutrition
+serving even at its lowest mass), `mass_estimated` (a line's mass is a rough estimate, with
+its evidence), `nutrition_incomplete` (which lines lack an ingredient, a mass or a nutrition
 profile), `servings_missing`, `steps_missing`, `unknown_tag`, `declared_tag_unconfirmed`
 (a composition or nutrition tag that could not be derived), `tag_confirmed` and
 `tag_contradicted` (a declared composition or nutrition tag against what was derived) and
@@ -214,7 +222,8 @@ ingredient upload: `already_in_catalogue`, `identity_only`, `unknown_nutrient`.
 ### Nutrition
 For a recipe the report has a `nutrition` block. It is `complete` only when every line has a
 matched ingredient, a mass and a catalogue profile; otherwise it is `incomplete`, names the
-lines and what each lacks, and holds no values. Nothing is estimated.
+lines and what each lacks, and holds no values. A line whose mass is a rough estimate counts
+as resolved (see Estimates below); an ingredient reading that is missing is never estimated yet.
 
 A complete block lists per nutrient its `unit`, the `total` of the recipe and the value
 `per_serving` (`null` without servings). A nutrient for which one of the ingredients has no
@@ -225,7 +234,16 @@ reference compositions, not measurements of the products used, without cooking l
 yield. `carbohydrate` (includes fibre) and `available_carbohydrate` (excludes fibre) are
 different nutrients and are never merged.
 
+#### Estimates
+When a line has only a rough mass, the sums are **ranges**: the nutrient has `estimated: true`,
+`total` and `per_serving` are `null`, and `total_range` and `per_serving_range` give the lowest
+and highest value (rounded outward). `estimated_lines` names the lines. Exact masses give the
+single values above, unchanged. A reported reading always wins over a guess, and a range is never
+replaced by its midpoint.
+
 ### Nutrition tags
+With rough masses a condition is judged on the **whole range**: it is met only when every value in the range meets it, not met only when none does, and otherwise `unknown` (with `reason` and the `range` it was judged on). Nothing is decided on a midpoint.
+
 The four nutrition tags are **Mealshop's own classification of recipes as main meals**. They
 are not legal definitions and not nutrition claims. Each tag needs two conditions at once: a
 relative one and an absolute amount per serving.

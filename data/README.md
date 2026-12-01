@@ -185,3 +185,13 @@ The optional archive check verifies archive/workbook hashes and original selecte
 units and acquisition metadata directly, without network access. Manufacturer facts are factual
 manual selections from the linked primary declarations; package updates require a new reviewed
 release. No household health data are included in these public evidence files.
+
+## Density classes for rough masses (Interdata)
+`density-classes.json` gives, per kind of food (liquid oils, water and milk, flour, sugar, salt,
+butter and margarine, cocoa), the range of grams per millilitre of named USDA SR Legacy foods
+(CC0-1.0) from their household portions, with every portion retained. Interdata uses it for the
+mass of a spoon or a volume of an ingredient in a class, as a flagged range (`rough_estimate`);
+an ingredient with a sourced portion in `conversions.json` never uses it. It is derived by
+`scripts/build_density_classes.py <archive>` from the pinned archive (13.5 MB, sha256 in
+`sources/usda-selected.json`, not committed) and checked offline by
+`python3 scripts/verify_density_classes.py [archive]`. ADR 0055.
