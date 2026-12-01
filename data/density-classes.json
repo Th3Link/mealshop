@@ -1,0 +1,602 @@
+{
+  "version": "density-classes-1",
+  "license": "CC0-1.0",
+  "source": {
+    "dataset": "USDA SR Legacy",
+    "release": "2018-04",
+    "download_url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip",
+    "archive_sha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef",
+    "retrieved_on": "2026-12-01"
+  },
+  "method": "g_per_ml = gramWeight / (amount * ml_per_unit) for each listed household portion; the class range is the minimum rounded down and the maximum rounded up to three decimals. A spoon is the metric 5 ml (tsp) or 15 ml (tbsp) of ADR 0039. This is a rough estimate of an ingredient in a class, not a measurement of the product used.",
+  "ml_per_unit": {
+    "tsp": "4.92892159375",
+    "tbsp": "14.78676478125",
+    "fl oz": "29.5735295625",
+    "cup": "236.5882365"
+  },
+  "classes": [
+    {
+      "id": "vegetable-oil",
+      "label": "Liquid vegetable oils",
+      "ingredients": [
+        "coconut-oil",
+        "olive-oil",
+        "rapeseed-oil",
+        "sesame-oil",
+        "sunflower-oil"
+      ],
+      "g_per_ml": {
+        "min": "0.912",
+        "max": "0.947"
+      },
+      "evidence": [
+        {
+          "fdc_id": 171413,
+          "description": "Oil, olive, salad or cooking",
+          "portion_id": 88668,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "216.0",
+          "g_per_ml": "0.913"
+        },
+        {
+          "fdc_id": 171413,
+          "description": "Oil, olive, salad or cooking",
+          "portion_id": 88669,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.5",
+          "g_per_ml": "0.913"
+        },
+        {
+          "fdc_id": 172336,
+          "description": "Oil, canola",
+          "portion_id": 90374,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.0",
+          "g_per_ml": "0.9468"
+        },
+        {
+          "fdc_id": 172336,
+          "description": "Oil, canola",
+          "portion_id": 90375,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "218.0",
+          "g_per_ml": "0.9214"
+        },
+        {
+          "fdc_id": 172336,
+          "description": "Oil, canola",
+          "portion_id": 90376,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.5",
+          "g_per_ml": "0.913"
+        },
+        {
+          "fdc_id": 171412,
+          "description": "Oil, coconut",
+          "portion_id": 88664,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "13.6",
+          "g_per_ml": "0.9197"
+        },
+        {
+          "fdc_id": 171412,
+          "description": "Oil, coconut",
+          "portion_id": 88665,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "218.0",
+          "g_per_ml": "0.9214"
+        },
+        {
+          "fdc_id": 171412,
+          "description": "Oil, coconut",
+          "portion_id": 88666,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.5",
+          "g_per_ml": "0.913"
+        },
+        {
+          "fdc_id": 171016,
+          "description": "Oil, sesame, salad or cooking",
+          "portion_id": 87778,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "218.0",
+          "g_per_ml": "0.9214"
+        },
+        {
+          "fdc_id": 171016,
+          "description": "Oil, sesame, salad or cooking",
+          "portion_id": 87779,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.5",
+          "g_per_ml": "0.913"
+        },
+        {
+          "fdc_id": 171017,
+          "description": "Oil, sunflower, linoleic (less than 60%)",
+          "portion_id": 87780,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "13.6",
+          "g_per_ml": "0.9197"
+        },
+        {
+          "fdc_id": 171017,
+          "description": "Oil, sunflower, linoleic (less than 60%)",
+          "portion_id": 87781,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "218.0",
+          "g_per_ml": "0.9214"
+        },
+        {
+          "fdc_id": 171017,
+          "description": "Oil, sunflower, linoleic (less than 60%)",
+          "portion_id": 87782,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.5",
+          "g_per_ml": "0.913"
+        }
+      ]
+    },
+    {
+      "id": "water-like-liquid",
+      "label": "Water, milk and vinegar",
+      "ingredients": [
+        "apple-cider-vinegar",
+        "drinking-water",
+        "milk-1-5-lactose-free-pasteurised",
+        "milk-1-5-lactose-free-uht",
+        "milk-1-5-pasteurised",
+        "milk-1-5-uht",
+        "milk-3-5-lactose-free-pasteurised",
+        "milk-3-5-lactose-free-uht",
+        "milk-3-5-pasteurised",
+        "milk-3-5-uht",
+        "milk-skimmed-lactose-free-pasteurised",
+        "milk-skimmed-lactose-free-uht",
+        "milk-skimmed-pasteurised",
+        "milk-skimmed-uht",
+        "spirit-vinegar"
+      ],
+      "g_per_ml": {
+        "min": "1",
+        "max": "1.036"
+      },
+      "evidence": [
+        {
+          "fdc_id": 174158,
+          "description": "Water, bottled, generic",
+          "portion_id": 93845,
+          "amount": "1.0",
+          "modifier": "fl oz",
+          "gram_weight": "29.6",
+          "g_per_ml": "1.0009"
+        },
+        {
+          "fdc_id": 174158,
+          "description": "Water, bottled, generic",
+          "portion_id": 93846,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "237.0",
+          "g_per_ml": "1.0017"
+        },
+        {
+          "fdc_id": 172217,
+          "description": "Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D",
+          "portion_id": 90101,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "244.0",
+          "g_per_ml": "1.0313"
+        },
+        {
+          "fdc_id": 172217,
+          "description": "Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D",
+          "portion_id": 90102,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "15.0",
+          "g_per_ml": "1.0144"
+        },
+        {
+          "fdc_id": 172217,
+          "description": "Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D",
+          "portion_id": 90103,
+          "amount": "1.0",
+          "modifier": "fl oz",
+          "gram_weight": "30.5",
+          "g_per_ml": "1.0313"
+        },
+        {
+          "fdc_id": 173432,
+          "description": "Milk, nonfat, fluid, without added vitamin A and vitamin D (fat free or skim)",
+          "portion_id": 92516,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "245.0",
+          "g_per_ml": "1.0356"
+        },
+        {
+          "fdc_id": 172237,
+          "description": "Vinegar, distilled",
+          "portion_id": 90136,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.9",
+          "g_per_ml": "1.0077"
+        },
+        {
+          "fdc_id": 172237,
+          "description": "Vinegar, distilled",
+          "portion_id": 90137,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "238.0",
+          "g_per_ml": "1.006"
+        },
+        {
+          "fdc_id": 172237,
+          "description": "Vinegar, distilled",
+          "portion_id": 90138,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "5.0",
+          "g_per_ml": "1.0144"
+        },
+        {
+          "fdc_id": 173469,
+          "description": "Vinegar, cider",
+          "portion_id": 92598,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.9",
+          "g_per_ml": "1.0077"
+        },
+        {
+          "fdc_id": 173469,
+          "description": "Vinegar, cider",
+          "portion_id": 92599,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "239.0",
+          "g_per_ml": "1.0102"
+        },
+        {
+          "fdc_id": 173469,
+          "description": "Vinegar, cider",
+          "portion_id": 92600,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "5.0",
+          "g_per_ml": "1.0144"
+        }
+      ]
+    },
+    {
+      "id": "wheat-rye-barley-flour",
+      "label": "Flour of wheat, spelt, rye and barley",
+      "ingredients": [
+        "barley-flour",
+        "rye-flour-type-1150",
+        "rye-flour-type-1370",
+        "rye-flour-type-1740",
+        "rye-flour-type-815",
+        "rye-flour-type-997",
+        "rye-wholemeal-flour",
+        "spelt-flour-type-1050",
+        "spelt-flour-type-630",
+        "spelt-flour-type-812",
+        "spelt-wholemeal-flour",
+        "wheat-flour-type-1050",
+        "wheat-flour-type-1600",
+        "wheat-flour-type-405",
+        "wheat-flour-type-550",
+        "wheat-flour-type-812",
+        "wheat-wholemeal-flour"
+      ],
+      "g_per_ml": {
+        "min": "0.431",
+        "max": "0.626"
+      },
+      "evidence": [
+        {
+          "fdc_id": 168893,
+          "description": "Wheat flour, whole-grain (Includes foods for USDA's Food Distribution Program)",
+          "portion_id": 83943,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "120.0",
+          "g_per_ml": "0.5072"
+        },
+        {
+          "fdc_id": 168894,
+          "description": "Wheat flour, white, all-purpose, enriched, bleached",
+          "portion_id": 83944,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "125.0",
+          "g_per_ml": "0.5283"
+        },
+        {
+          "fdc_id": 168885,
+          "description": "Rye flour, dark",
+          "portion_id": 83935,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "128.0",
+          "g_per_ml": "0.541"
+        },
+        {
+          "fdc_id": 168886,
+          "description": "Rye flour, medium",
+          "portion_id": 83936,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "102.0",
+          "g_per_ml": "0.4311"
+        },
+        {
+          "fdc_id": 168887,
+          "description": "Rye flour, light",
+          "portion_id": 83937,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "102.0",
+          "g_per_ml": "0.4311"
+        },
+        {
+          "fdc_id": 169739,
+          "description": "Barley flour or meal",
+          "portion_id": 85436,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "148.0",
+          "g_per_ml": "0.6256"
+        }
+      ]
+    },
+    {
+      "id": "granulated-sugar",
+      "label": "White granulated sugar",
+      "ingredients": [
+        "sugar-white"
+      ],
+      "g_per_ml": {
+        "min": "0.845",
+        "max": "0.853"
+      },
+      "evidence": [
+        {
+          "fdc_id": 169655,
+          "description": "Sugars, granulated",
+          "portion_id": 85287,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.2",
+          "g_per_ml": "0.8521"
+        },
+        {
+          "fdc_id": 169655,
+          "description": "Sugars, granulated",
+          "portion_id": 85288,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "200.0",
+          "g_per_ml": "0.8454"
+        }
+      ]
+    },
+    {
+      "id": "table-salt",
+      "label": "Table salt",
+      "ingredients": [
+        "table-salt",
+        "table-salt-iodised"
+      ],
+      "g_per_ml": {
+        "min": "1.217",
+        "max": "1.235"
+      },
+      "evidence": [
+        {
+          "fdc_id": 173468,
+          "description": "Salt, table",
+          "portion_id": 92594,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "6.0",
+          "g_per_ml": "1.2173"
+        },
+        {
+          "fdc_id": 173468,
+          "description": "Salt, table",
+          "portion_id": 92595,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "18.0",
+          "g_per_ml": "1.2173"
+        },
+        {
+          "fdc_id": 173468,
+          "description": "Salt, table",
+          "portion_id": 92596,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "292.0",
+          "g_per_ml": "1.2342"
+        }
+      ]
+    },
+    {
+      "id": "butter-margarine",
+      "label": "Butter and margarine of about 80 % fat",
+      "ingredients": [
+        "butter-mildly-soured",
+        "butter-salted",
+        "butter-sour-cream",
+        "butter-sweet-cream",
+        "margarine-full-fat-fortified",
+        "sunflower-margarine-full-fat"
+      ],
+      "g_per_ml": {
+        "min": "0.946",
+        "max": "0.961"
+      },
+      "evidence": [
+        {
+          "fdc_id": 173410,
+          "description": "Butter, salted",
+          "portion_id": 92457,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.2",
+          "g_per_ml": "0.9603"
+        },
+        {
+          "fdc_id": 173410,
+          "description": "Butter, salted",
+          "portion_id": 92458,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "227.0",
+          "g_per_ml": "0.9595"
+        },
+        {
+          "fdc_id": 173430,
+          "description": "Butter, without salt",
+          "portion_id": 92512,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.2",
+          "g_per_ml": "0.9603"
+        },
+        {
+          "fdc_id": 173430,
+          "description": "Butter, without salt",
+          "portion_id": 92513,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "227.0",
+          "g_per_ml": "0.9595"
+        },
+        {
+          "fdc_id": 172346,
+          "description": "Margarine, regular, 80% fat, composite, stick, with salt",
+          "portion_id": 90401,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.0",
+          "g_per_ml": "0.9468"
+        },
+        {
+          "fdc_id": 172346,
+          "description": "Margarine, regular, 80% fat, composite, stick, with salt",
+          "portion_id": 90402,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "227.0",
+          "g_per_ml": "0.9595"
+        },
+        {
+          "fdc_id": 172346,
+          "description": "Margarine, regular, 80% fat, composite, stick, with salt",
+          "portion_id": 90403,
+          "amount": "1.0",
+          "modifier": "tsp",
+          "gram_weight": "4.7",
+          "g_per_ml": "0.9536"
+        },
+        {
+          "fdc_id": 172349,
+          "description": "Margarine, regular, 80% fat, composite, tub, without salt",
+          "portion_id": 90411,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "14.2",
+          "g_per_ml": "0.9603"
+        },
+        {
+          "fdc_id": 172349,
+          "description": "Margarine, regular, 80% fat, composite, tub, without salt",
+          "portion_id": 90412,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "227.0",
+          "g_per_ml": "0.9595"
+        }
+      ]
+    },
+    {
+      "id": "cocoa-powder",
+      "label": "Unsweetened cocoa powder",
+      "ingredients": [
+        "cocoa-powder-partly-defatted",
+        "cocoa-powder-strongly-defatted"
+      ],
+      "g_per_ml": {
+        "min": "0.338",
+        "max": "0.366"
+      },
+      "evidence": [
+        {
+          "fdc_id": 169593,
+          "description": "Cocoa, dry powder, unsweetened",
+          "portion_id": 85186,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "86.0",
+          "g_per_ml": "0.3635"
+        },
+        {
+          "fdc_id": 169593,
+          "description": "Cocoa, dry powder, unsweetened",
+          "portion_id": 85187,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "5.4",
+          "g_per_ml": "0.3652"
+        },
+        {
+          "fdc_id": 169594,
+          "description": "Cocoa, dry powder, unsweetened, processed with alkali",
+          "portion_id": 85188,
+          "amount": "1.0",
+          "modifier": "cup",
+          "gram_weight": "86.0",
+          "g_per_ml": "0.3635"
+        },
+        {
+          "fdc_id": 169594,
+          "description": "Cocoa, dry powder, unsweetened, processed with alkali",
+          "portion_id": 85189,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "5.4",
+          "g_per_ml": "0.3652"
+        },
+        {
+          "fdc_id": 168774,
+          "description": "Cocoa, dry powder, unsweetened, HERSHEY'S European Style Cocoa",
+          "portion_id": 83756,
+          "amount": "1.0",
+          "modifier": "tbsp",
+          "gram_weight": "5.0",
+          "g_per_ml": "0.3381"
+        }
+      ]
+    }
+  ]
+}

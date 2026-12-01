@@ -10,6 +10,7 @@ python3 scripts/generate_docs.py --check
 python3 scripts/import_catalogue.py --check
 python3 scripts/verify_catalogue.py
 python3 scripts/verify_composition.py
+python3 scripts/verify_density_classes.py
 node --check src/web/demo.mjs
 node --test tests/i18n.test.mjs
 cargo fmt --all --check

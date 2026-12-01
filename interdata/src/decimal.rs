@@ -52,6 +52,38 @@ impl Micro {
         hundredths.checked_mul(SCALE / 100).map(Self)
     }
 
+    /// `numerator / denominator` rounded down to two decimal places: the lower end of a range.
+    pub(crate) fn rounded_down(numerator: u128, denominator: u128) -> Option<Self> {
+        let hundredths = numerator.checked_mul(100)?.checked_div(denominator)?;
+        hundredths.checked_mul(SCALE / 100).map(Self)
+    }
+
+    /// `numerator / denominator` rounded up to two decimal places: the upper end of a range.
+    pub(crate) fn rounded_up(numerator: u128, denominator: u128) -> Option<Self> {
+        let hundredths = numerator
+            .checked_mul(100)?
+            .checked_add(denominator.checked_sub(1)?)?
+            .checked_div(denominator)?;
+        hundredths.checked_mul(SCALE / 100).map(Self)
+    }
+
+    /// The product rounded down to six fractional digits, or `None` on overflow. For the
+    /// lower end of a range.
+    pub(crate) fn times_floor(self, other: Self) -> Option<Self> {
+        self.0
+            .checked_mul(other.0)
+            .map(|product| Self(product / SCALE))
+    }
+
+    /// The product rounded up to six fractional digits, or `None` on overflow. For the upper
+    /// end of a range.
+    pub(crate) fn times_ceil(self, other: Self) -> Option<Self> {
+        let product = self.0.checked_mul(other.0)?;
+        product
+            .checked_add(SCALE - 1)
+            .map(|rounded| Self(rounded / SCALE))
+    }
+
     /// The product, or `None` when it does not fit six fractional digits exactly.
     pub(crate) fn times(self, other: Self) -> Option<Self> {
         let product = self.0.checked_mul(other.0)?;

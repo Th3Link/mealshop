@@ -12,13 +12,13 @@ use std::{sync::Arc, time::Duration};
 
 /// Most lines sent to a model in one call; a longer recipe is cut and says so.
 const MAX_LINES: usize = 60;
-const UNITS: [&str; 7] = ["g", "kg", "ml", "l", "tsp", "tbsp", "piece"];
+const UNITS: [&str; 8] = ["g", "kg", "ml", "l", "tsp", "tbsp", "pinch", "piece"];
 /// Version sent to the Messages API; a newer one may change the request shape.
 const ANTHROPIC_VERSION: &str = "2026-10-21";
 const INSTRUCTIONS: &str = "You read ingredient lines of cooking recipes. For each line you get its number, its text and a list of candidate ingredients, each with an id and a name. Decide per line: \
 ingredient_id: the id of the candidate that is the same food as the line names, or null. A similar food is not the same food; when unsure answer null. Never answer an id that is not among the candidates of that line. \
 amount: the amount written in the text as a decimal string with at most six decimal places and a dot, or null. Write fractions as decimals (1/2 is \"0.5\"). Answer null for a range, for words like \"some\", and for a fraction that needs more than six decimal places. Never calculate or estimate an amount. \
-unit: one of g, kg, ml, l, tsp, tbsp, piece when the text states that unit (also abbreviated or in another language), otherwise null. Do not convert between units. \
+unit: one of g, kg, ml, l, tsp, tbsp, pinch, piece when the text states that unit (also abbreviated or in another language), otherwise null. Do not convert between units. \
 Answer with JSON only, in this shape: {\"lines\":[{\"line\":1,\"ingredient_id\":null,\"amount\":null,\"unit\":null}]} with one entry per line you were given.";
 
 /// Which request shape a model endpoint speaks.

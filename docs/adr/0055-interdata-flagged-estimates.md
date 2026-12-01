@@ -1,7 +1,7 @@
 # ADR 0055: Interdata nutrition may use flagged estimates, calculated as ranges
 
-Status: Proposed for F43 (F43-UNITS, F43-NUTRITION); the first slice is built after review
-Date: 2026-11-30
+Status: Accepted for F43 (F43-UNITS, F43-NUTRITION, F43-COMPOSITE); slices 5d and 5e are built, 5f and 5g are designed
+Date: 2026-11-30, amended 2026-12-01
 
 ## Context
 Interdata calculates nutrition exactly from matched lines and leaves it incomplete when a line
@@ -15,6 +15,9 @@ uploaded ingredient may report only a few nutrients. On 2026-11-30 the customer 
 The household app already allows this under ADR 0019 (ranges, `estimated`) and ADR 0039
 (`mass_basis`); AGENTS forbids inventing nutrition, so every estimate needs evidence and its
 uncertainty shown.
+
+On 2026-12-01 the customer decided F43-COMPOSITE C and allowed the download of the pinned USDA
+SR Legacy archive (F43-USDA A), see Composite ingredients below.
 
 ## Alternatives
 - *Keep it incomplete.* Honest, but almost no recipe ever gets a nutrition tag.
@@ -51,7 +54,25 @@ uncertainty shown.
 7. **Published items and clients** show that a value is estimated and its range; a reported
    value is never replaced.
 
+## Composite ingredients (F43-COMPOSITE C, designed, not built)
+A composite ingredient such as sourdough is individual for every baker, so it is never one fixed
+value. Two ways are allowed side by side:
+- **Components with ranges.** An ingredient may name its components, each with a minimum and a
+  maximum share of the mass (water 40-60 %, flour 40-60 %), labelled "typical, not your own". Its
+  composition tags (vegan, gluten, lactose) follow exactly from its components' identities and
+  are unknown when one is; its nutrients are the range over the components' readings and shares,
+  through the range calculation above. This is the default.
+- **Parts of the recipe.** A recipe may carry the preparation as its own part with its real lines
+  (ADR 0018 of the household app), which is exact and used instead of the typical ranges.
+Built after the range calculation (plan 5g); it needs a spec for the upload shape.
+
 ## Consequences
+- Slices 5d and 5e are built: `mass_basis` and `grams_range` per line, nutrient totals as ranges
+  (`estimated`, `total_range`, `per_serving_range`, `estimated_lines`), tags decided on the whole
+  range, `Prise`/`pinch`, `data/density-classes.json` (seven classes, 48 ingredients, 50
+  portions of USDA SR Legacy 2018-04) with `scripts/build_density_classes.py` and
+  `scripts/verify_density_classes.py`. Rule set `interdata-rules-5`.
+- A volume in `ml` of an ingredient in a class is estimated the same way as a spoon.
 - More recipes reach a nutrition value or tag; wide ranges still end as unknown, which is the
   honest answer.
 - Rule set and tag vocabulary versions change (`interdata-rules-5`); items accepted earlier keep
@@ -59,6 +80,7 @@ uncertainty shown.
 - Two new reviewed data files (density classes, groups) with their sources; a verifier checks
   every entry against the retained primary records.
 - Built in slices: (1) ranges in the calculation, the pinch and the `mass_basis` fields;
-  (2) density classes from USDA SR Legacy; (3) nutrient group estimates.
-- The USDA SR Legacy release already pinned in `data/sources/usda-selected.json` (CC0) is the
-  source for slice 2; it needs the full archive, which is not in the repository.
+  (2) density classes from USDA SR Legacy; (3) nutrient group estimates; (4) composite
+  ingredients.
+- The full USDA SR Legacy archive (not in the repository; sha256 pinned in
+  `data/sources/usda-selected.json`) is needed only to regenerate the density classes.

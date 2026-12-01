@@ -400,6 +400,7 @@ async fn rule_report_is_read_per_submission_and_changes_nothing() {
         [
             "unknown_ingredient_id",
             "ingredient_unmatched",
+            "mass_estimated",
             "nutrition_incomplete",
             "declared_tag_unconfirmed",
             "condition_tag_unverified"
