@@ -25,6 +25,28 @@ const anchor = computed({
     selectedDate.value = iso(value)
   },
 })
+// A running preparation shows only its next and its last step, never the whole schedule.
+function runSteps(date: string) {
+  const shown: {
+    run: CookingList['runs'][number]
+    entry: { step_id: string; at: number; name: string | null }
+    last: boolean
+  }[] = []
+  for (const run of props.runs.filter((r) => r.status === 'active')) {
+    const entries = run.calendar_entries ?? []
+    const final = entries.reduce<(typeof entries)[number] | undefined>(
+      (best, e) => (!best || e.at > best.at ? e : best),
+      undefined,
+    )
+    const next = entries.find((e) => e.step_id === run.next?.step_id)
+    for (const entry of [next, final]) {
+      if (!entry || localInput(entry.at, run.timezone).slice(0, 10) !== date) continue
+      if (shown.some((s) => s.run.id === run.id && s.entry.step_id === entry.step_id)) continue
+      shown.push({ run, entry, last: entry === final && entry !== next })
+    }
+  }
+  return shown
+}
 const slots = ['preparation', 'breakfast', 'lunch', 'snack', 'dinner'] satisfies Array<
   'preparation' | 'breakfast' | 'lunch' | 'snack' | 'dinner'
 >
@@ -155,23 +177,29 @@ function people(plan: Plan, present: boolean) {
           v-for="cell in day.cells"
           :key="cell.slot"
           class="meal-slot"
-          :class="{ planned: Boolean(cell.plan) || cell.preparations.length > 0 }"
+          :class="{
+            planned:
+              Boolean(cell.plan) ||
+              cell.preparations.length > 0 ||
+              (cell.slot === 'preparation' && runSteps(day.iso).length > 0),
+          }"
           :data-date="day.iso"
           :data-meal="cell.slot"
         >
           <h4>{{ cell.label }}</h4>
           <template v-if="cell.slot === 'preparation'">
-            <template v-for="run in runs.filter((r) => r.status === 'active')" :key="run.id">
-              <div
-                v-for="entry in (run.calendar_entries ?? []).filter(
-                  (e) => localInput(e.at, run.timezone).slice(0, 10) === day.iso,
-                )"
-                :key="entry.step_id"
-                class="calendar-preparation"
-              >
-                <strong>{{ run.name }}</strong>
-                <p>{{ localInput(entry.at, run.timezone).slice(11, 16) }} · {{ entry.name }}</p>
-                <NcButton :to="`/h/${home}/cooking/${run.id}`">{{ t('details') }}</NcButton>
+            <template
+              v-for="item in runSteps(day.iso)"
+              :key="`${item.run.id}-${item.entry.step_id}`"
+            >
+              <div class="calendar-preparation">
+                <strong>{{ item.run.name }}</strong>
+                <p class="run-step">
+                  {{ localInput(item.entry.at, item.run.timezone).slice(11, 16) }} ·
+                  {{ item.last ? t('calendarLastStep') : t('calendarNextStep')
+                  }}<template v-if="item.entry.name">: {{ item.entry.name }}</template>
+                </p>
+                <NcButton :to="`/h/${home}/cooking/${item.run.id}`">{{ t('details') }}</NcButton>
               </div>
             </template>
           </template>

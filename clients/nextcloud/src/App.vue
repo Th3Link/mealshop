@@ -24,10 +24,12 @@ import {
 } from '@mdi/js'
 import Icon from './Icon.vue'
 import HouseholdSwitcher from './HouseholdSwitcher.vue'
-import { homes, loadHomes } from './state'
+import { homes, lastHousehold, loadHomes } from './state'
 import { locale, t } from './i18n'
 const route = useRoute()
 const home = computed(() => homes.value.find((h) => h.id === route.params.home))
+// The menu keeps the last chosen household while the household list or the shared list is open.
+const active = computed(() => home.value ?? homes.value.find((h) => h.id === lastHousehold.value))
 const links = [
   { key: 'recipes', icon: mdiBookOpenPageVariantOutline },
   { key: 'collections', icon: mdiFolderMultipleOutline },
@@ -73,10 +75,10 @@ onMounted(() => {
           ><template #icon><Icon :path="mdiShareVariantOutline" /></template
         ></NcAppNavigationItem>
         <NcAppNavigationItem
-          v-for="item in home ? links : []"
+          v-for="item in active ? links : []"
           :key="item.key"
           :name="t(item.key)"
-          :to="`/h/${home?.id}/${item.key === 'shoppingList' ? 'shopping' : item.key === 'cookingSessions' ? 'cooking' : item.key === 'recipeServer' ? 'recipe-server' : item.key}`"
+          :to="`/h/${active?.id}/${item.key === 'shoppingList' ? 'shopping' : item.key === 'cookingSessions' ? 'cooking' : item.key === 'recipeServer' ? 'recipe-server' : item.key}`"
           ><template #icon><Icon :path="item.icon" /></template
         ></NcAppNavigationItem>
       </template>
