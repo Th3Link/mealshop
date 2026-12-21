@@ -9,7 +9,7 @@ COPY clients/nextcloud/ ./
 COPY data/allergens.json data/intolerance-triggers.json /build/data/
 RUN npm run build
 
-FROM rust:1.100-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS server
+FROM rust:1.100-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS server
 RUN apk add --no-cache musl-dev build-base
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
